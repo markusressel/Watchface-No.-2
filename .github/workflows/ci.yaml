@@ -7,6 +7,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # pebble-tool 5.3 builds with CMake when a CMakeLists.txt exists. Ours is only there for
+      # CLion, the SDK builds with waf (wscript).
+      PEBBLE_USE_WAF: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: extractions/setup-just@v4
