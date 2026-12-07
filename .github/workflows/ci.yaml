@@ -14,6 +14,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y cppcheck
       - uses: spr4bhu/pebble-actions@v1
         id: pebble
+        with:
+          # "latest" resolves to SDK 4.44 now, which fails with "This project builds with
+          # CMake, which the current SDK does not have". 4.9.169 is the SDK of the last green build.
+          sdk-version: "4.9.169"
       - run: just release
       - run: echo "Built with SDK ${{ steps.pebble.outputs.sdk-version }}"
       - run: just test
