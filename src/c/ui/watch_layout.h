@@ -29,6 +29,4 @@ LayerBuilder watch_layout_make_builder(
 
 void build_layout_from_settings(ClaySettings *settings);
 
-void main_reload_layout(ClaySettings *settings, Window *window);
-
 WatchLayout *watch_layout_get_layout();

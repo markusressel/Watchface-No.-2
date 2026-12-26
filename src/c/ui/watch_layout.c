@@ -1,8 +1,6 @@
-#include "../ui/watch_layout.h"
+#include "watch_layout.h"
 #include "../settings/clay_settings.h"
-#include "../ui/widget_table.h"
-#include "../ui/theme.h"
-#include "../ui/window.h"
+#include "widget_table.h"
 
 // Layout is built at runtime from settings (see build_layout_from_settings).
 static WatchLayout s_layout;
@@ -172,15 +170,6 @@ void build_layout_from_settings(ClaySettings *settings) {
     for (int i = 0; i < WATCH_LAYOUT_MAX_ROWS; i++) {
         s_layout.rows[i].widget = (WidgetId) settings->RowWidgets[i];
     }
-}
-
-void main_reload_layout(ClaySettings *settings, Window *window) {
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "main_reload_layout");
-
-    window_unload(window);
-    apply_theme_from_settings(settings, window);
-    build_layout_from_settings(settings);
-    window_load(window);
 }
 
 WatchLayout *watch_layout_get_layout() {

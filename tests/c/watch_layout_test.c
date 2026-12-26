@@ -11,15 +11,6 @@
 ClaySettings s_settings;
 ClaySettings *clay_get_settings() { return &s_settings; }
 
-void window_unload(Window *window) {
-}
-
-void window_load(Window *window) {
-}
-
-void apply_theme_from_settings(ClaySettings *settings, Window *window) {
-}
-
 LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {
     return (LayerBuilder)
     {
@@ -94,18 +85,10 @@ void test_watch_layout_make_builder_auto_scale(void) {
     TEST_ASSERT_TRUE(builder1.bounds.size.h > 0);
 }
 
-void test_main_reload_layout(void) {
-    Window *window = (Window *) 0x1234;
-    main_reload_layout(&s_settings, window);
-    WatchLayout *layout = watch_layout_get_layout();
-    TEST_ASSERT_EQUAL_INT(5, layout->row_count);
-}
-
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_build_layout_from_settings);
     RUN_TEST(test_watch_layout_make_builder_manual_scale);
     RUN_TEST(test_watch_layout_make_builder_auto_scale);
-    RUN_TEST(test_main_reload_layout);
     return UNITY_END();
 }

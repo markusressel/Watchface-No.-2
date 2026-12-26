@@ -83,7 +83,7 @@ uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 108;
 // Mock dependencies
 #include "../../src/c/settings/clay_settings.h"
 #include "../../src/c/ui/layer/weather.h"
-#include "../../src/c/ui/watch_layout.h"
+#include "../../src/c/ui/window.h"
 
 // Mock weather data
 static WeatherData s_test_weather_data;
@@ -94,7 +94,7 @@ WeatherData *weather_get_data() { return &s_test_weather_data; }
 #define s_test_settings (*clay_get_settings())
 
 // Mock main functions
-void main_reload_layout(ClaySettings *settings, Window *window) {
+void window_reload_layout(ClaySettings *settings, Window *window) {
 }
 
 Window *main_get_window() { return (Window *) 1; }

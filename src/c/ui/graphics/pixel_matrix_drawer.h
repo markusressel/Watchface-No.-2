@@ -1,7 +1,7 @@
 #pragma once
 #include <pebble.h>
 
-#include "../layer/dotted_text_layer.h"
+#include "dot_metrics.h"
 
 // Draws a character onto the canvas at the specified position
 //

@@ -1,5 +1,6 @@
 #pragma once
 #include <pebble.h>
+#include "../graphics/dot_metrics.h"
 
 // A text layer that renders characters individually using the pebble graphics api
 // in a dotted style
@@ -21,11 +22,6 @@ typedef enum VerticalAlignment {
     VERTICAL_ALIGN_CENTER = 1,
     VERTICAL_ALIGN_BOTTOM = 2,
 } VerticalAlignment;
-
-typedef enum DottedTextRenderingMode {
-    DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT = 0,
-    DOTTED_TEXT_RENDERING_MODE_SUBPIXEL = 1,
-} DottedTextRenderingMode;
 
 typedef struct DottedTextLayerData {
     char *text;

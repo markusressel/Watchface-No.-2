@@ -7,9 +7,17 @@
 #include "../../src/c/ui/watch_layout.h"
 WatchLayout *watch_layout_get_layout() { return NULL; }
 
+// Order of the calls while reloading the layout
+static char s_calls[8];
+static void record_call(char call) { s_calls[strlen(s_calls)] = call; }
+void build_layout_from_settings(ClaySettings *settings) { record_call('b'); }
+
+#include "../../src/c/ui/theme.h"
+void apply_theme_from_settings(ClaySettings *settings, Window *window) { record_call('t'); }
+
 #include "../../src/c/ui/ui_state.h"
-void ui_state_create_layers(WatchLayout *layout) {}
-void ui_state_destroy_layers() {}
+void ui_state_create_layers(WatchLayout *layout) { record_call('c'); }
+void ui_state_destroy_layers() { record_call('d'); }
 
 #include "../../src/c/system/tick_listener.h"
 void register_tick_listener() {}
@@ -41,7 +49,7 @@ void weather_stop_updates() { s_weather_updates_running = false; }
 
 #include "../../src/c/ui/window.c"
 
-void setUp(void) {}
+void setUp(void) { memset(s_calls, 0, sizeof(s_calls)); }
 void tearDown(void) {}
 
 void test_window_load_unload(void) {
@@ -68,8 +76,22 @@ void test_window_load_unload(void) {
     TEST_ASSERT_EQUAL_INT(0, mock_memory_alloc_count());
 }
 
+void test_window_reload_layout_builds_the_layout_between_unload_and_load(void) {
+    ClaySettings settings = {0};
+    Window *window = window_create();
+    window_load(window);
+    memset(s_calls, 0, sizeof(s_calls));
+
+    window_reload_layout(&settings, window);
+    TEST_ASSERT_EQUAL_STRING("dtbc", s_calls);
+
+    window_unload(window);
+    window_destroy(window);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_window_load_unload);
+    RUN_TEST(test_window_reload_layout_builds_the_layout_between_unload_and_load);
     return UNITY_END();
 }

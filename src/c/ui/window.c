@@ -2,6 +2,7 @@
 
 #include <pebble.h>
 #include "watch_layout.h"
+#include "theme.h"
 #include "ui_state.h"
 #include "../system/tick_listener.h"
 #include "../system/battery_listener.h"
@@ -49,4 +50,13 @@ void window_unload(Window *window) {
 
     status_layer_destroy();
     ui_state_destroy_layers();
+}
+
+void window_reload_layout(ClaySettings *settings, Window *window) {
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "window_reload_layout");
+
+    window_unload(window);
+    apply_theme_from_settings(settings, window);
+    build_layout_from_settings(settings);
+    window_load(window);
 }

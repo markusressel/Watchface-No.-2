@@ -6,7 +6,7 @@
 #include "forecast_series.h"
 #include "../ui/layer/weather.h"
 #include "../settings/clay_settings.h"
-#include "../ui/watch_layout.h"
+#include "../ui/window.h"
 #include "../ui/layer/weather_forecast.h"
 
 // Requests for the phone. The outbox can only hold a single message, so requests are collected here, sent together in one
@@ -477,7 +477,7 @@ static void handle_settings_message(DictionaryIterator *iterator) {
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
         clay_save_settings(settings);
-        main_reload_layout(settings, main_get_window());
+        window_reload_layout(settings, main_get_window());
     }
 }
 
