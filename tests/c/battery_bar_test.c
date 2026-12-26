@@ -58,14 +58,11 @@ void setUp(void) {
     s_active_battery_layers = 0;
     charging_animation = NULL;
 
+    mock_animation_reset();
     reset_graphics_fill_rect_calls();
 }
 
 void tearDown(void) {
-    if (charging_animation) {
-        free(charging_animation);
-        charging_animation = NULL;
-    }
 }
 
 void test_battery_bar_layer_create_destroy(void) {
@@ -111,13 +108,63 @@ void test_battery_bar_update_proc_full(void) {
 }
 
 void test_battery_bar_animation_state(void) {
+    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
+    Layer *layer = create_battery_bar_layer(builder);
+    TEST_ASSERT_FALSE(s_mock_animation_exists);
+
     s_battery_charging = true;
-    ensure_battery_animation_state();
-    TEST_ASSERT_NOT_NULL(charging_animation);
+    update_battery_bar();
+    TEST_ASSERT_TRUE(s_mock_animation_exists);
+    TEST_ASSERT_EQUAL_UINT32(ANIMATION_PLAY_COUNT_INFINITE, s_mock_animation_play_count);
 
     s_battery_charging = false;
-    ensure_battery_animation_state();
-    TEST_ASSERT_NULL(charging_animation);
+    update_battery_bar();
+    TEST_ASSERT_FALSE(s_mock_animation_exists);
+    // The animation must only be destroyed once
+    TEST_ASSERT_EQUAL_INT(0, s_mock_animation_invalid_destroy_count);
+
+    destroy_battery_bar_layer(layer);
+}
+
+void test_battery_bar_no_animation_without_layer(void) {
+    s_battery_charging = true;
+    update_battery_bar();
+    TEST_ASSERT_FALSE(s_mock_animation_exists);
+}
+
+static int count_drawn_rects(Layer *layer) {
+    reset_graphics_fill_rect_calls();
+    battery_update_proc(layer, NULL);
+    return get_graphics_fill_rect_call_count();
+}
+
+void test_battery_bar_shows_real_level_after_animation(void) {
+    s_battery_level = 30;
+    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
+    Layer *layer = create_battery_bar_layer(builder);
+    update_battery_bar();
+    const int rects_at_real_level = count_drawn_rects(layer);
+
+    s_battery_charging = true;
+    update_battery_bar();
+    batteryChargingAnimUpdate(charging_animation, ANIMATION_NORMALIZED_MAX);
+    TEST_ASSERT_GREATER_THAN_INT(rects_at_real_level, count_drawn_rects(layer));
+
+    // Unplugged
+    s_battery_charging = false;
+    update_battery_bar();
+    TEST_ASSERT_EQUAL_INT(rects_at_real_level, count_drawn_rects(layer));
+
+    // A layout reload in the middle of the animation starts at the real level again
+    s_battery_charging = true;
+    update_battery_bar();
+    batteryChargingAnimUpdate(charging_animation, ANIMATION_NORMALIZED_MAX);
+    destroy_battery_bar_layer(layer);
+    TEST_ASSERT_FALSE(s_mock_animation_exists);
+    layer = create_battery_bar_layer(builder);
+    TEST_ASSERT_EQUAL_INT(rects_at_real_level, count_drawn_rects(layer));
+
+    destroy_battery_bar_layer(layer);
 }
 
 void test_update_battery_bar_triggers_mark_dirty(void) {
@@ -166,6 +213,8 @@ int main() {
     RUN_TEST(test_battery_bar_setters);
     RUN_TEST(test_battery_bar_update_proc_full);
     RUN_TEST(test_battery_bar_animation_state);
+    RUN_TEST(test_battery_bar_no_animation_without_layer);
+    RUN_TEST(test_battery_bar_shows_real_level_after_animation);
     RUN_TEST(test_update_battery_bar_triggers_mark_dirty);
     RUN_TEST(test_battery_bar_layer_bounds_by_width);
     return UNITY_END();

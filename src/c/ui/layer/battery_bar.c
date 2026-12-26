@@ -27,7 +27,7 @@ static Animation *charging_animation;
 static int s_battery_charging_animation_duration_ms = 2000;
 // delay between a full battery charging animation cycle
 static int s_battery_charging_animation_delay_ms = 600;
-static const int s_battery_charging_animation_repeat_count = ANIMATION_DURATION_INFINITE;
+static const uint32_t s_battery_charging_animation_repeat_count = ANIMATION_PLAY_COUNT_INFINITE;
 
 static float auto_scale_for_height(
     const ClaySettings *settings,
@@ -178,11 +178,13 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
 }
 
 static void destroy_battery_charging_animation() {
-    animation_unschedule(charging_animation);
-
-    // destroy animation related data
+    // This also unschedules the animation. Don't call animation_unschedule() before: it already destroys the
+    // animation, which makes the handle invalid.
     animation_destroy(charging_animation);
     charging_animation = NULL;
+
+    // show the real level instead of the last animated one
+    s_current_battery_level = s_battery_level;
 }
 
 static void initialize_battery_charging_animation() {
@@ -199,7 +201,8 @@ static void initialize_battery_charging_animation() {
 }
 
 void ensure_battery_animation_state(void) {
-    if (s_battery_charging) {
+    // Without a visible battery bar the animation would only drain the battery
+    if (s_battery_charging && s_active_battery_layers > 0) {
         if (!charging_animation) {
             initialize_battery_charging_animation();
         }
