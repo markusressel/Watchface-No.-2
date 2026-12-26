@@ -4,33 +4,47 @@ import clayConfig from './generated/configPage';
 import customClay from './config/custom-clay';
 import * as config from './config/config';
 import * as weather from './weather/weather';
+import {sendDictToWatch} from './app_messaging';
 
-const clay = new Clay(clayConfig, customClay);
+// Clay's own event handlers don't tell when the settings have reached the watch, but we have to wait for that
+// before sending weather data. So we handle the events ourselves.
+const clay = new Clay(clayConfig, customClay, {autoHandleEvents: false});
 
+Pebble.addEventListener('showConfiguration', function () {
+    Pebble.openURL(clay.generateUrl());
+});
 
-
-// When the config page is closed, Clay saves settings to 'clay-settings' in
-// localStorage (and sends watch-bound keys to the watch). We add our own
-// webviewclosed listener here to react to JS-only settings like WeatherApiKey.
+// When the config page is closed, store the new settings, send them to the watch and refresh the weather, as the
+// settings may affect it.
 Pebble.addEventListener('webviewclosed', function (e) {
     if (!e || !e.response) {
         return;
     }
 
-    // Refresh weather
-    // Clay has already saved the new settings to LocalStorage, 
-    // but we want to intercept that to apply our own logic,
-    // like clearing weather data
-    const settingsJson = JSON.parse(e.response);
-    const settings = new config.getClaySettings().constructor(settingsJson);
-    config.saveClaySettings(settings);
-
-    if (settingsJson.ClearWeatherCache) {
-        logger.info("ClearWeatherCache flag detected, clearing weather data.");
-        weather.clearWeatherData();
+    let settingsDictionary;
+    try {
+        // This also stores the settings in localStorage
+        settingsDictionary = clay.getSettings(e.response);
+    } catch (error) {
+        logger.error('Could not read the settings of the config page: ' + error);
+        return;
     }
 
-    weather.getWeather(true);
+    const clearWeather = config.consumeClearWeatherCacheRequest();
+
+    sendDictToWatch(
+        settingsDictionary,
+        'Settings sent to Pebble successfully!',
+        'Error sending settings to Pebble!',
+        function () {
+            if (clearWeather) {
+                logger.info("ClearWeatherCache flag detected, clearing weather data.");
+                weather.clearWeatherData(() => weather.getWeather());
+            } else {
+                weather.getWeather();
+            }
+        }
+    );
 });
 
 // Listen for when the watchface is opened
@@ -84,7 +98,7 @@ function onAppReady() {
 }
 
 function onRequestWeatherData() {
-    weather.getWeather(true);
+    weather.getWeather();
 }
 
 function onRequestSettings() {

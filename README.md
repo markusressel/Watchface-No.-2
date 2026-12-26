@@ -10,28 +10,29 @@ A dot-styled, pixel-perfect, highly configurable watchface for the Pebble smartw
 
 Watchface No. 2 is designed to look clean, modern, and highly styled across all Pebble generations.
 
-| Time 2 (Emery / Basalt Color) | Core 2 Duo (Diorite Dark & Light) |
+| Pebble Time 2 (emery) | Pebble 2 (diorite, dark & light) |
 |:---:|:---:|
-| <img src="/screenshots/framed_time_2_custom_scaled.png" width="240" alt="Emery color preview"> | <img src="/screenshots/framed_diorite_dark.png" width="180" alt="Diorite dark preview">&nbsp;&nbsp;<img src="/screenshots/framed_diorite_light.png" width="180" alt="Diorite light preview"> |
+| <img src="/screenshots/framed_time_2_custom_scaled.png" width="240" alt="Pebble Time 2 preview"> | <img src="/screenshots/framed_diorite_dark.png" width="180" alt="Pebble 2 dark preview">&nbsp;&nbsp;<img src="/screenshots/framed_diorite_light.png" width="180" alt="Pebble 2 light preview"> |
 
 ## The Core Concept: Dynamic Pixel Rendering
 
 Unlike traditional watchfaces, Watchface No. 2 **does not use a pre-rendered font**. Instead:
 
-- Every digit (`0-9`), weekday name, separator, and character is defined by a **5x5 boolean pixel matrix**.
+- Every digit (`0-9`), letter and separator is defined by a **boolean pixel matrix** with 5 rows.
 - Gaps, dot sizes, and vertical/horizontal spaces are **interpolated and rendered dynamically at runtime**.
 - This guarantees pixel-perfect rendering at any size or ratio and allows the font metrics to be customized directly from the settings page!
 
-Check out [dotted_text_layer.c](file:///home/markus/CLionProjects/Watchface-No.-2/src/c/ui/layer/dotted_text_layer.c) and [pixel_matrix_drawer.h](file:///home/markus/CLionProjects/Watchface-No.-2/src/c/ui/graphics/pixel_matrix_drawer.h) to see how it works under the hood.
+Check out [dotted_text_layer.c](./src/c/ui/layer/dotted_text_layer.c) and [pixel_matrix_drawer.h](./src/c/ui/graphics/pixel_matrix_drawer.h) to see how it works under the hood.
 
 ## Layout Customization
 
 You have complete control over how many rows are shown and what each row contains.
 
-- **Row Count Selector**: Set the watchface to display **5, 6, or 7 rows**.
+- **Row Count Selector**: On the Pebble Time 2 (emery), set the watchface to display **5, 6, or 7 rows** (6 by default).
+  All other watches show the first 5 rows.
 - **Widget Routing**: Freely map any widget to any row.
 
-### Default Row Configuration (7-Row Mode)
+### Default Row Configuration
 | Row | Default Widget | Description |
 |:---:|:---|:---|
 | **1** | Weather Forecast | Displays the hourly forecast graph (temperature & rain) |
@@ -51,20 +52,20 @@ Every widget is highly configurable to suit your information needs:
 * Toggling **Show Seconds** is available (though discouraged to preserve battery).
 
 ### 📅 Date Widget
-* Shows the day of the month, month, year, and weekday.
+* Shows the day and month, and optionally the year and weekday.
 * **Separated Colors**: Configure the text color for the date, weekday name, and separator independently.
-* **Zero Padding**: Toggle between `01.01.26` and `1.1.26` format.
-* **Custom Layouts**: Toggle weekday abbreviations (e.g. `MO`, `TU`) and enforce UPPERCASE formatting.
+* **Zero Padding**: Toggle between `01.01` and `1.1` format.
+* **Weekday**: Toggle the two-letter weekday (e.g. `Mo`, `Tu`) and enforce UPPERCASE formatting.
 
 ### 🌤️ Weather Widget (Powered by Open-Meteo)
 * Features **3 customizable slots** (Left, Middle, Right).
-* Assign **Current Temperature**, **Max Temp**, or **Min Temp** to any slot.
+* Assign **Current Temperature**, **Max Temp**, or **Min Temp** to any slot, or leave it empty.
 * Separators between slots can be customized with their own color.
 
 ### 📈 Weather Forecast Graph Widget
 * Displays a detailed graphical view of the forecast over a **1 to 24-hour preview window**.
 * Renders a custom **temperature curve** and **precipitation bar graph**.
-* Features interactive **color-coded gradient stops** for both temperature (from -10°C to 40°C) and rain levels (0mm to 10mm+) which interpolate dynamically.
+* On color watches, features **color-coded gradient stops** for both temperature (from -10°C to 40°C) and rain levels (0mm to 10mm+) which interpolate dynamically.
 * Indicates the current hour with a customizable vertical marker line.
 
 ### 👟 Step Count Widget
@@ -72,7 +73,7 @@ Every widget is highly configurable to suit your information needs:
 * Customizable color mapping to blend in with your theme.
 
 ### 💓 Heart Rate Widget
-* Displays real-time or last-recorded heart rate bpm data from Pebble Health.
+* Displays the current heart rate in bpm from Pebble Health, on watches with a heart rate sensor (Pebble 2 and Pebble Time 2).
 
 ### 🔋 Battery Bar Widget
 * Features a clean border frame and charge level indicator.
@@ -95,13 +96,13 @@ Fine-tune the character style:
 ### Colors & Themes
 * **Light Theme**: Black dots on white background.
 * **Dark Theme**: White dots on black background.
-* **Custom Theme**: Customize every single color element including background, text, separators, battery states, weather values, and forecast chart gradients. (Refer to [COLORS.md](file:///home/markus/CLionProjects/Watchface-No.-2/COLORS.md) for Pebble's supported color palette).
+* **Custom Theme**: Customize every single color element including background, text, separators, battery states, weather values, and forecast chart gradients. (Refer to [COLORS.md](./COLORS.md) for Pebble's supported color palette).
 
 ## Engineered for Pebble Hardware (Efficiency)
 
 Watchface No. 2 is designed to run smoothly on original Pebble hardware with strict limits:
 - **Deferred Weather Persistence**: To avoid wearing down the watch's flash storage, weather forecast data is kept in RAM and only written to flash memory during app de-initialization or when the watchface closes.
-- **Smart Data Caching**: Weather queries are cached locally to reduce API requests and phone-watch Bluetooth communications, saving battery on both devices.
+- **Smart Data Caching**: The watch keeps the weather forecast and only asks the phone for new data when it is older than the configured lifetime, saving battery on both devices.
 - **Dynamic Config Tracking**: Checks the code version to avoid redundant settings synchronization requests on watch startup.
 
 ## Supported Platforms
@@ -109,8 +110,8 @@ Watchface No. 2 is designed to run smoothly on original Pebble hardware with str
 Built natively for Pebble SDK 3 / 4, targeting:
 * **basalt** (Pebble Time, Pebble Time Steel)
 * **diorite** (Pebble 2, Pebble 2 SE)
-* **flint** (Pebble Time Round)
-* **emery** (Pebble Time 2 / Emulator)
+* **flint** (Pebble 2 Duo, formerly Core 2 Duo)
+* **emery** (Pebble Time 2, formerly Core Time 2)
 
 ## Development
 
@@ -127,7 +128,7 @@ just setup
 
 ### Build & Deploy
 ```shell
-# Standard build (generates message keys and transpiles modern JS)
+# Standard build (generates code and transpiles modern JS)
 just build
 
 # Clean and build
@@ -146,7 +147,7 @@ just test
 just test-c
 just test-js
 
-# Run C coverage instrumentation
+# Run C and JS tests with coverage
 just coverage
 ```
 
@@ -157,6 +158,6 @@ just coverage
 
 ## License
 
-MIT License - Copyright (c) 2017 Markus Ressel. See [LICENSE](file:///home/markus/CLionProjects/Watchface-No.-2/LICENSE) for full details.
+MIT License - Copyright (c) 2017 Markus Ressel. See [LICENSE](./LICENSE) for full details.
 
 

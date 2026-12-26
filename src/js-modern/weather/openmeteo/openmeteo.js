@@ -1,5 +1,7 @@
 import {logger} from '../../logger.js';
 
+const REQUEST_TIMEOUT_MS = 30 * 1000;
+
 /**
  * Fetches weather data from the OpenMeteo API.
  * @param {number} latitude - The latitude coordinate for weather data.
@@ -16,7 +18,8 @@ export async function fetchWeatherData(latitude, longitude, forecast_hours) {
         models: "best_match",
         forecast_days: 1,
         forecast_minutely_15: 4 * forecast_hours,
-        timezone: "auto"
+        // Unix timestamps are always UTC. ISO timestamps would be local to the requested location, without an offset.
+        timeformat: "unixtime"
     };
     const url = createUrl(baseUrl, queryParams);
 
@@ -49,17 +52,30 @@ function createUrl(baseUrl, queryParams) {
 }
 
 
+/**
+ * Sends an HTTP request.
+ * @param {string} url - The URL to request.
+ * @param {string} type - The HTTP method.
+ * @returns {Promise<string>} A promise that resolves with the response body, and rejects if there is no successful response.
+ */
 const xhrRequest = async function (url, type) {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.onload = function () {
-            resolve(this.responseText);
+            if (xhr.status >= 200 && xhr.status < 300) {
+                resolve(xhr.responseText);
+            } else {
+                reject(new Error("HTTP status " + xhr.status + ": " + xhr.responseText));
+            }
         };
         xhr.onerror = function () {
-            logger.error("Network error");
             reject(new Error("Network error"));
         };
+        xhr.ontimeout = function () {
+            reject(new Error("Request timed out"));
+        };
         xhr.open(type, url);
+        xhr.timeout = REQUEST_TIMEOUT_MS;
         xhr.send();
     });
 };

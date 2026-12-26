@@ -6,6 +6,7 @@
 # - Added PEBBLE_RELEASE
 # - Added dynamic generation of generated_settings.js based on package.json messageKeys
 # - Added Babel transpilation step for modern JavaScript
+# - Added minification of the JavaScript in release builds
 # - Added cppcheck static analysis
 #
 
@@ -13,11 +14,7 @@ import os
 import subprocess
 import shutil
 
-try:
-    from sh import CommandNotFound, jshint, cat, ErrorReturnCode_2, ErrorReturnCode
-    hint = jshint
-except (ImportError, CommandNotFound):
-    hint = None
+from sh import CommandNotFound, ErrorReturnCode
 
 top = '.'
 out = 'build'
@@ -36,7 +33,7 @@ def run_cppcheck(ctx):
         from sh import cppcheck
         print("Running cppcheck...")
         try:
-            cppcheck(
+            findings = cppcheck(
                 '--enable=all',
                 '--inconclusive',
                 '--std=c99',
@@ -48,6 +45,8 @@ def run_cppcheck(ctx):
                 _tty_out=False,
                 _err_to_out=True
             )
+            # cppcheck exits with 0 even if it found something
+            print(findings)
         except ErrorReturnCode as e:
             ctx.fatal(f"\ncppcheck failed:\n" + e.stdout.decode('utf-8'))
     except (ImportError, CommandNotFound):
@@ -55,7 +54,7 @@ def run_cppcheck(ctx):
 
 def run_lint_js(ctx):
     try:
-        from sh import npx, CommandNotFound, ErrorReturnCode
+        from sh import npx
         print("Running eslint...")
         try:
             npx('eslint', 'src/js-modern/', _tty_out=False)
@@ -80,7 +79,24 @@ def run_babel_transpilation(ctx):
     env.pop('PYTHONPATH', None)
     subprocess.run([npm_bin, "run", "babel"], env=env, check=True)
 
+def run_js_minification(ctx):
+    # Has to run before the files are bundled into the .pbw
+    print("Minifying JavaScript with terser...")
+    terser_bin = os.path.join('node_modules', '.bin', 'terser')
+    if not os.path.exists(terser_bin):
+        ctx.fatal("terser not found. Please run 'npm install'.")
+    env = os.environ.copy()
+    env.pop('PYTHONHOME', None)
+    env.pop('PYTHONPATH', None)
+    for root, _, files in os.walk(os.path.join('build', 'generated', 'pkjs')):
+        for filename in files:
+            if filename.endswith('.js'):
+                path = os.path.join(root, filename)
+                subprocess.run([terser_bin, path, '-o', path, '-c', '-m'], env=env, check=True)
+
 def build(ctx):
+    release_build = os.environ.get('PEBBLE_RELEASE') == '1'
+
     env = os.environ.copy()
     env.pop('PYTHONHOME', None)
     env.pop('PYTHONPATH', None)
@@ -89,16 +105,11 @@ def build(ctx):
     run_cppcheck(ctx)
     run_lint_js(ctx)
     run_babel_transpilation(ctx)
-
-    if False and hint is not None:
-        try:
-            hint([node.abspath() for node in ctx.path.ant_glob("src/**/*.js")], _tty_out=False) # no tty because there are none in the cloudpebble sandbox.
-        except ErrorReturnCode_2 as e:
-            ctx.fatal("\nJavaScript linting failed (you can disable this in Project Settings):\n" + e.stdout)
+    if release_build:
+        run_js_minification(ctx)
 
     ctx.load('pebble_sdk')
 
-    release_build = os.environ.get('PEBBLE_RELEASE') == '1'
     if release_build:
         print('Building release mode (PEBBLE_RELEASE=1): APP_LOG disabled')
     else:

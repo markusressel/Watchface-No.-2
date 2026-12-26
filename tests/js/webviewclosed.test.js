@@ -1,0 +1,165 @@
+/**
+ * Tests saving the settings with the real Clay, from the config page's response to the messages for the watch.
+ */
+jest.mock('message_keys', () => new Proxy({}, {get: (_, key) => String(key) + ':'}), {virtual: true});
+jest.mock('@rebble/clay', () => jest.requireActual('@rebble/clay/dist/js/index.js'));
+
+const mockTimeline = {
+    utc_offset_seconds: 0,
+    minutely_15: {time: [1678881600], temperature_2m: [7], apparent_temperature: [5], precipitation: [0]}
+};
+
+const SETTINGS_KEY = 'clay-settings';
+const flushPromises = () => new Promise(resolve => setImmediate(resolve));
+
+describe('index.js webviewclosed', () => {
+    let listeners;
+    let store;
+    let pendingMessages;
+    let requestedUrls;
+
+    beforeEach(() => {
+        listeners = {};
+        store = {};
+        pendingMessages = [];
+        requestedUrls = [];
+
+        global.Pebble = {
+            addEventListener: (event, callback) => (listeners[event] = listeners[event] || []).push(callback),
+            sendAppMessage: jest.fn((message, success, failure) => pendingMessages.push({message, success, failure})),
+            getAccountToken: () => '',
+            getWatchToken: () => '',
+            getActiveWatchInfo: () => ({platform: 'emery', firmware: {major: 4, minor: 0}}),
+            openURL: jest.fn(),
+        };
+        global.localStorage = {
+            getItem: key => key in store ? store[key] : null,
+            setItem: (key, value) => {
+                store[key] = String(value);
+            },
+            removeItem: key => {
+                delete store[key];
+            },
+        };
+        global.navigator = {
+            geolocation: {getCurrentPosition: success => success({coords: {latitude: 1, longitude: 2}})}
+        };
+        global.XMLHttpRequest = class {
+            open(method, url) {
+                requestedUrls.push(url);
+            }
+
+            send() {
+                this.status = 200;
+                this.responseText = JSON.stringify(mockTimeline);
+                this.onload();
+            }
+        };
+
+        jest.resetModules();
+        require('../../src/js-modern/index');
+    });
+
+    const trigger = (event, e) => listeners[event].forEach(callback => callback(e));
+    const save = (settings, encode = false) => {
+        const response = JSON.stringify(settings);
+        trigger('webviewclosed', {response: encode ? encodeURIComponent(response) : response});
+    };
+    const acknowledge = async (succeed = true) => {
+        const {message, success, failure} = pendingMessages.shift();
+        (succeed ? success : failure)({});
+        await flushPromises();
+        return message;
+    };
+    const isWeather = message => 'WEATHER_TEMPERATURE_CURRENT' in message;
+
+    const SETTINGS = {
+        Theme: {value: 'DARK'},
+        LayoutRowCount: {value: 5},
+        Row0Widget: {value: '0'},
+        BackgroundColor: {value: 0xFF0000},
+        ShowSeconds: {value: true},
+        WeatherUseApparentTemp: {value: false},
+        SliderWeatherForecastPreviewHoursCount: {value: 12},
+        ClearWeatherCache: {value: false},
+    };
+    const STORED_SETTINGS = {
+        Theme: 'DARK',
+        LayoutRowCount: 5,
+        Row0Widget: '0',
+        BackgroundColor: 0xFF0000,
+        ShowSeconds: true,
+        WeatherUseApparentTemp: false,
+        SliderWeatherForecastPreviewHoursCount: 12,
+        ClearWeatherCache: false,
+    };
+
+    describe.each([['plain', false], ['URL-encoded', true]])('with a %s response', (name, encode) => {
+        test('stores the settings, sends them once and refreshes the weather', async () => {
+            save(SETTINGS, encode);
+            await flushPromises();
+            expect(JSON.parse(store[SETTINGS_KEY])).toEqual(STORED_SETTINGS);
+
+            // one message at a time: the watch drops a message that arrives while it is busy
+            expect(pendingMessages).toHaveLength(1);
+            const settingsMessage = await acknowledge();
+            expect(settingsMessage['Theme:0']).toBe('DARK');
+            expect(settingsMessage['ShowSeconds:0']).toBe(1);
+
+            expect(pendingMessages).toHaveLength(1);
+            const weatherMessage = await acknowledge();
+            expect(weatherMessage.WEATHER_TEMPERATURE_CURRENT).toBe(7);
+            expect(weatherMessage.WEATHER_FORECAST_START_TS).toBe(1678881600);
+            expect(requestedUrls).toHaveLength(1);
+            expect(requestedUrls[0]).toContain('forecast_minutely_15=48');
+            expect(pendingMessages).toHaveLength(0);
+        });
+    });
+
+    test('clears the weather only for the save that asked for it', async () => {
+        save({...SETTINGS, ClearWeatherCache: {value: true}});
+        await flushPromises();
+
+        expect(JSON.parse(store[SETTINGS_KEY])).toEqual(STORED_SETTINGS);
+        expect(pendingMessages).toHaveLength(1);
+        expect(isWeather(await acknowledge())).toBe(false);
+
+        expect(pendingMessages).toHaveLength(1);
+        expect((await acknowledge()).WEATHER_FORECAST_START_TS).toBe(0);
+
+        expect(pendingMessages).toHaveLength(1);
+        expect((await acknowledge()).WEATHER_FORECAST_START_TS).toBe(1678881600);
+        expect(pendingMessages).toHaveLength(0);
+
+        save(SETTINGS);
+        await flushPromises();
+        await acknowledge();
+        expect((await acknowledge()).WEATHER_FORECAST_START_TS).toBe(1678881600);
+        expect(pendingMessages).toHaveLength(0);
+    });
+
+    test('refreshes the weather even if the watch rejects the settings', async () => {
+        save(SETTINGS);
+        await flushPromises();
+        await acknowledge(false);
+        expect(isWeather(await acknowledge())).toBe(true);
+    });
+
+    test.each([[undefined], [''], ['CANCELLED'], ['%7Bbroken']])('ignores the response %p', async response => {
+        store[SETTINGS_KEY] = '{"Theme":"DARK"}';
+
+        expect(() => trigger('webviewclosed', {response})).not.toThrow();
+        await flushPromises();
+
+        expect(store[SETTINGS_KEY]).toBe('{"Theme":"DARK"}');
+        expect(pendingMessages).toHaveLength(0);
+    });
+
+    test('opens the config page with the watch info', () => {
+        trigger('ready', {});
+        trigger('showConfiguration', {});
+
+        expect(Pebble.openURL).toHaveBeenCalledTimes(1);
+        expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('platform:"emery"');
+    });
+});
