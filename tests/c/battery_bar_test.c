@@ -29,9 +29,9 @@ bool battery_is_charging() { return s_battery_charging; }
 // layer_factory.h mocks
 #include "../../src/c/ui/layer_factory.h"
 static GRect s_last_builder_bounds;
-Layer* layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUpdateProc update_proc, size_t data_size) {
+Layer* layer_factory_create_custom_layer(LayerBuilder builder, LayerUpdateProc update_proc) {
     s_last_builder_bounds = builder.bounds;
-    Layer *layer = layer_create_with_data(builder.bounds, data_size);
+    Layer *layer = layer_create(builder.bounds);
     layer_set_update_proc(layer, update_proc);
     return layer;
 }
@@ -69,23 +69,6 @@ void test_battery_bar_layer_create_destroy(void) {
 
     destroy_battery_bar_layer(layer);
     TEST_ASSERT_EQUAL_INT(0, s_active_battery_layers);
-}
-
-void test_battery_bar_setters(void) {
-    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
-    Layer *layer = create_battery_bar_layer(builder);
-    
-    battery_bar_layer_set_horizontal_alignment(layer, HORIZONTAL_ALIGN_LEFT);
-    BatteryLayerData *data = layer_get_data(layer);
-    TEST_ASSERT_EQUAL(HORIZONTAL_ALIGN_LEFT, data->horizontal_alignment);
-
-    battery_bar_layer_set_vertical_alignment(layer, VERTICAL_ALIGN_BOTTOM);
-    TEST_ASSERT_EQUAL(VERTICAL_ALIGN_BOTTOM, data->vertical_alignment);
-
-    battery_bar_layer_set_rendering_mode(layer, DOTTED_TEXT_RENDERING_MODE_SUBPIXEL);
-    TEST_ASSERT_EQUAL(DOTTED_TEXT_RENDERING_MODE_SUBPIXEL, data->rendering_mode);
-
-    destroy_battery_bar_layer(layer);
 }
 
 void test_battery_bar_update_proc_full(void) {
@@ -206,7 +189,6 @@ void test_battery_bar_layer_bounds_by_width(void) {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_battery_bar_layer_create_destroy);
-    RUN_TEST(test_battery_bar_setters);
     RUN_TEST(test_battery_bar_update_proc_full);
     RUN_TEST(test_battery_bar_animation_state);
     RUN_TEST(test_battery_bar_no_animation_without_layer);

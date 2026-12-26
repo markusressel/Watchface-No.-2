@@ -57,7 +57,6 @@ void test_dotted_text_layer_setters(void) {
     dotted_text_layer_set_character_offset(layer, 5, DOTTED_TEXT_OFFSET_UNIT_BLOCKS);
     dotted_text_layer_set_auto_scale(layer, true);
     dotted_text_layer_set_custom_metrics(layer, 4, 4, 2, 2);
-    dotted_text_layer_set_digit_width(layer, 5);
     
     DottedTextLayerData *data = layer_get_data(layer);
     TEST_ASSERT_EQUAL(HORIZONTAL_ALIGN_CENTER, data->horizontal_alignment);
@@ -70,7 +69,6 @@ void test_dotted_text_layer_setters(void) {
     TEST_ASSERT_TRUE(data->auto_scale);
     TEST_ASSERT_TRUE(data->use_custom_metrics);
     TEST_ASSERT_EQUAL(4, data->custom_dot_width);
-    TEST_ASSERT_EQUAL(5, data->custom_digit_width);
     
     dotted_text_layer_destroy(layer);
 }

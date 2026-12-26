@@ -17,7 +17,7 @@ void tearDown(void) {
 
 // Test function for set_theme with DARK theme
 void test_set_theme_dark(void) {
-    set_theme(DARK, false);
+    set_theme(DARK);
     Theme *theme = theme_get_theme();
 
     TEST_ASSERT_EQUAL(DARK, theme->CurrentThemeEnum);
@@ -55,7 +55,7 @@ void test_set_theme_dark(void) {
 
 // Test function for set_theme with LIGHT theme
 void test_set_theme_light(void) {
-    set_theme(LIGHT, false);
+    set_theme(LIGHT);
     Theme *theme = theme_get_theme();
 
     TEST_ASSERT_EQUAL(LIGHT, theme->CurrentThemeEnum);
@@ -125,7 +125,6 @@ void test_init_custom_theme(void) {
 
     custom_theme.StepcountTextColor = GColorOrange;
     custom_theme.HeartrateTextColor = GColorPurple;
-    theme_set_fonts(&custom_theme, false);
 
     set_custom_theme(&custom_theme);
     Theme *theme = theme_get_theme();
@@ -144,26 +143,6 @@ void test_init_custom_theme(void) {
     TEST_ASSERT_EQUAL_HEX(GColorPurple.argb, theme->HeartrateTextColor.argb);
 }
 
-// Test font selection with showSeconds = true
-void test_set_theme_show_seconds_true(void) {
-    set_theme(DARK, true);
-    Theme *theme = theme_get_theme();
-    // Assuming a specific font is loaded when showSeconds is true
-    // This might require knowing the exact font loaded by the Pebble SDK
-    // For now, we can just assert it's not NULL if a font is expected.
-    // In a real scenario, you might compare font pointers if possible.
-    TEST_ASSERT_NOT_NULL(theme->TimeFont);
-}
-
-// Test font selection with showSeconds = false
-void test_set_theme_show_seconds_false(void) {
-    set_theme(DARK, false);
-    Theme *theme = theme_get_theme();
-    // Assuming a specific font is loaded when showSeconds is false
-    TEST_ASSERT_NOT_NULL(theme->TimeFont);
-}
-
-// Test apply_theme_from_settings with LIGHT theme
 void test_apply_theme_from_settings_light(void) {
     ClaySettings settings;
     memset(&settings, 0, sizeof(ClaySettings));
@@ -234,8 +213,6 @@ int main() {
     RUN_TEST(test_set_theme_dark);
     RUN_TEST(test_set_theme_light);
     RUN_TEST(test_init_custom_theme);
-    RUN_TEST(test_set_theme_show_seconds_true);
-    RUN_TEST(test_set_theme_show_seconds_false);
     RUN_TEST(test_apply_theme_from_settings_light);
     RUN_TEST(test_apply_theme_from_settings_dark);
     RUN_TEST(test_apply_theme_from_settings_custom);

@@ -4,17 +4,6 @@
 
 static Theme s_theme;
 
-Theme *theme_set_fonts(Theme *theme, bool showSeconds) {
-    GFont timeFont;
-    if (showSeconds) {
-        timeFont = fonts_get_system_font(FONT_KEY_LECO_32_BOLD_NUMBERS);
-    } else {
-        timeFont = fonts_get_system_font(FONT_KEY_LECO_42_NUMBERS);
-    }
-    theme->TimeFont = timeFont;
-    return theme;
-}
-
 static void set_colors(Theme *theme, enum ThemeEnum themeEnum) {
     GColor mainTextColor;
     GColor foregroundColor;
@@ -76,14 +65,13 @@ Theme *theme_get_theme() {
     return &s_theme;
 }
 
-void set_theme(enum ThemeEnum themeEnum, bool showSeconds) {
+static void set_theme(enum ThemeEnum themeEnum) {
     s_theme.CurrentThemeEnum = themeEnum;
 
     set_colors(&s_theme, themeEnum);
-    theme_set_fonts(&s_theme, showSeconds);
 }
 
-void set_custom_theme(Theme *theme) {
+static void set_custom_theme(const Theme *theme) {
     s_theme = *theme;
 }
 
@@ -137,11 +125,10 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
 
         custom_theme.StepcountTextColor = settings->StepcountTextColor;
         custom_theme.HeartrateTextColor = settings->HeartrateTextColor;
-        theme_set_fonts(&custom_theme, settings->ShowSeconds);
 
         set_custom_theme(&custom_theme);
     } else {
-        set_theme(theme, settings->ShowSeconds);
+        set_theme(theme);
     }
 
     // Safely update the window background if the window exists

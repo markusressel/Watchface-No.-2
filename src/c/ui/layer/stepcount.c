@@ -18,7 +18,6 @@ static void update_stepcount_for_layer(DottedTextLayer *stepcount_layer) {
     dotted_text_layer_set_text(stepcount_layer, s_buffer);
 }
 
-// Backward compatible wrapper (called by health listener)
 void update_stepcount() {
     ui_state_for_each_layer(WIDGET_STEPCOUNT, update_stepcount_for_layer);
 }

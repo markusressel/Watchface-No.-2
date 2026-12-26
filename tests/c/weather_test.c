@@ -92,16 +92,6 @@ LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {
     };
 }
 
-LayerBuilder layer_builder(Layer *parent, LayerLayout layout) {
-    return (LayerBuilder)
-    {
-        .
-        parent = parent,
-        .
-        bounds = GRect(layout.x, layout.y, 144, 168)
-    };
-}
-
 bool phone_connection_is_connected() { return s_mock_connected; }
 
 static int s_weather_request_count = 0;

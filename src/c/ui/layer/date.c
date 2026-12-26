@@ -178,7 +178,6 @@ static void update_date_for_layer(Layer *container_layer) {
     layer_mark_dirty(container_layer);
 }
 
-// Backward compatible wrapper (called by tick listener)
 void update_date() {
     ui_state_for_each_layer(WIDGET_DATE, update_date_for_layer);
 }

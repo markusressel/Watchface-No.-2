@@ -1,6 +1,5 @@
 #include "battery_bar.h"
 
-#include "dotted_text_layer.h"
 #include "../graphics/dot_metrics.h"
 #include "../../system/battery_listener.h"
 #include "../../ui/theme.h"
@@ -8,11 +7,8 @@
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
 
-typedef struct {
-    uint8_t horizontal_alignment;
-    uint8_t vertical_alignment;
-    uint8_t rendering_mode;
-} BatteryLayerData;
+// Row of the dot matrix that contains the fill level and the tip pole
+#define BATTERY_FILL_ROW 2
 
 static int s_active_battery_layers = 0;
 
@@ -46,91 +42,52 @@ static void batteryChargingAnimUpdate(Animation *animation, const AnimationProgr
     draw_battery_fill(fill_percent);
 }
 
-// draw the battery layer
+// draw the battery layer, aligned to the top right
 static void battery_update_proc(Layer *layer, GContext *ctx) {
     const GRect bounds = layer_get_bounds(layer);
-    BatteryLayerData *data = layer_get_data(layer);
-
-    const HorizontalAlignment horizontal_alignment = data ? data->horizontal_alignment : HORIZONTAL_ALIGN_RIGHT;
-    const VerticalAlignment vertical_alignment = data ? data->vertical_alignment : VERTICAL_ALIGN_TOP;
-    const DottedTextRenderingMode rendering_mode = data ? data->rendering_mode : DOTTED_TEXT_RENDERING_MODE_SUBPIXEL;
-
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
+    const Theme *theme = theme_get_theme();
     const DotMetrics dots = dot_metrics_scale(
         dot_metrics_base_from_settings(settings),
         settings->DotAutoScale,
         settings->DotScaleFactor,
         bounds.size.h,
-        rendering_mode
+        DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
     );
-    const float dw = dots.dot_width;
-    const float dh = dots.dot_height;
-    const float gh = dots.gap_horizontal;
-    const float gv = dots.gap_vertical;
+    // Whole numbers in the pixel perfect mode
+    const int dot_width = (int) dots.dot_width;
+    const int dot_height = (int) dots.dot_height;
+    const int step_x = dot_width + (int) dots.gap_horizontal;
+    const int step_y = dot_height + (int) dots.gap_vertical;
 
-    const float sx = dw + gh;
-    const float sy = dh + gv;
+    const int column_count = (bounds.size.w + (int) dots.gap_horizontal) / step_x;
+    if (column_count < 5) return;
 
-    const int width_dots_count = (int) (((float) bounds.size.w + gh) / sx);
-    if (width_dots_count < 5) return;
+    // The columns are counted from the right, the leftmost one is the tip pole
+    const int right_x = bounds.size.w - dot_width;
+    const int tip_column = column_count - 1;
+    const int left_border_column = column_count - 2;
 
-    const float battery_width = dw + ((float) (width_dots_count - 1) * sx);
-    const float battery_height = dh + (4.0f * sy);
-    float start_x = 0, start_y = 0;
-
-    if (horizontal_alignment == HORIZONTAL_ALIGN_CENTER) start_x = ((float) bounds.size.w - battery_width) / 2.0f;
-    else if (horizontal_alignment == HORIZONTAL_ALIGN_RIGHT) start_x = (float) bounds.size.w - battery_width;
-
-    if (vertical_alignment == VERTICAL_ALIGN_CENTER) start_y = ((float) bounds.size.h - battery_height) / 2.0f;
-    else if (vertical_alignment == VERTICAL_ALIGN_BOTTOM) start_y = (float) bounds.size.h - battery_height;
-
-    graphics_context_set_stroke_color(ctx, theme_get_theme()->BatteryOutlineColor);
-    graphics_context_set_fill_color(ctx, theme_get_theme()->BatteryOutlineColor);
-
-    for (int row = 0; row < 5; row++) {
-        const float y_f = start_y + (float) row * sy;
-        const int y = (int) (y_f + 0.5f);
-        const int h = (rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL) ? (int) (y_f + dh + 0.5f) - y : (int) (dh + 0.5f);
-
-        if (row == 2) {
-            // Tip pole on the LEFT
-            const int x = (int) (start_x + 0.5f);
-            const int w = (rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL) ? (int) (start_x + dw + 0.5f) - x : (int) (dw + 0.5f);
-            graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
-        }
-
-        if (row == 0 || row == 4) {
-            for (int col = 0; col < width_dots_count - 1; col++) {
-                const float x_f = start_x + battery_width - dw - (float) col * sx;
-                const int x = (int) (x_f + 0.5f);
-                const int w = (rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL) ? (int) (x_f + dw + 0.5f) - x : (int) (dw + 0.5f);
-                graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
-            }
-        } else {
-            // Left & Right borders
-            for (int i = 0; i < 2; i++) {
-                const float x_f = (i == 0) ? start_x + sx : start_x + battery_width - dw;
-                const int x = (int) (x_f + 0.5f);
-                const int w = (rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL) ? (int) (x_f + dw + 0.5f) - x : (int) (dw + 0.5f);
-                graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
+    graphics_context_set_fill_color(ctx, theme->BatteryOutlineColor);
+    for (int row = 0; row < DOT_MATRIX_ROWS; row++) {
+        const bool is_edge = row == 0 || row == DOT_MATRIX_ROWS - 1;
+        for (int column = 0; column < column_count; column++) {
+            const bool is_outline = column == tip_column
+                                        ? row == BATTERY_FILL_ROW
+                                        : is_edge || column == 0 || column == left_border_column;
+            if (is_outline) {
+                const GRect dot = GRect(right_x - column * step_x, row * step_y, dot_width, dot_height);
+                graphics_fill_rect(ctx, dot, 0, GCornerNone);
             }
         }
     }
 
-    if (s_current_battery_level <= settings->LowBatteryThreshold) {
-        graphics_context_set_fill_color(ctx, theme_get_theme()->BatteryLowColor);
-    } else {
-        graphics_context_set_fill_color(ctx, theme_get_theme()->BatteryFillColor);
-    }
-    const int fill_dots = (s_current_battery_level * (width_dots_count - 5)) / 100;
-    const float y_f = start_y + 2.0f * sy;
-    const int y = (int) (y_f + 0.5f);
-    const int h = (rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL) ? (int) (y_f + dh + 0.5f) - y : (int) (dh + 0.5f);
-    for (int col = 0; col < fill_dots; col++) {
-        const float x_f = start_x + battery_width - dw - (float) (col + 2) * sx;
-        const int x = (int) (x_f + 0.5f);
-        const int w = (rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL) ? (int) (x_f + dw + 0.5f) - x : (int) (dw + 0.5f);
-        graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
+    const bool is_low = s_current_battery_level <= settings->LowBatteryThreshold;
+    graphics_context_set_fill_color(ctx, is_low ? theme->BatteryLowColor : theme->BatteryFillColor);
+    const int fill_dots = (s_current_battery_level * (column_count - 5)) / 100;
+    for (int i = 0; i < fill_dots; i++) {
+        const GRect dot = GRect(right_x - (i + 2) * step_x, BATTERY_FILL_ROW * step_y, dot_width, dot_height);
+        graphics_fill_rect(ctx, dot, 0, GCornerNone);
     }
 }
 
@@ -157,7 +114,7 @@ static void initialize_battery_charging_animation() {
     animation_schedule(charging_animation);
 }
 
-void ensure_battery_animation_state(void) {
+static void ensure_battery_animation_state(void) {
     // Without a visible battery bar the animation would only drain the battery
     if (battery_is_charging() && s_active_battery_layers > 0) {
         if (!charging_animation) {
@@ -170,7 +127,6 @@ void ensure_battery_animation_state(void) {
     }
 }
 
-// Backward compatible wrapper (called by battery listener)
 void update_battery_bar() {
     ensure_battery_animation_state();
 
@@ -179,12 +135,6 @@ void update_battery_bar() {
 
     // Update all battery layers (and redraw)
     ui_state_for_each_layer(WIDGET_BATTERY_BAR, layer_mark_dirty);
-}
-
-void update_battery_bar_layer(Layer *layer) {
-    if (layer) {
-        layer_mark_dirty(layer);
-    }
 }
 
 Layer *create_battery_bar_layer(LayerBuilder builder) {
@@ -199,86 +149,19 @@ Layer *create_battery_bar_layer(LayerBuilder builder) {
     builder.bounds.origin.x = builder.bounds.origin.x + (original_width - new_width);
     builder.bounds.size.w = new_width;
 
-    Layer *layer = layer_factory_create_custom_layer_with_data(builder, battery_update_proc, sizeof(BatteryLayerData));
+    Layer *layer = layer_factory_create_custom_layer(builder, battery_update_proc);
     if (!layer) {
         return NULL;
     }
-    BatteryLayerData *data = layer_get_data(layer);
-
-    data->horizontal_alignment = HORIZONTAL_ALIGN_RIGHT;
-    data->vertical_alignment = VERTICAL_ALIGN_TOP;
-    data->rendering_mode = DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT;
-
-
     s_active_battery_layers++;
 
     // ensure animation state is correct
     ensure_battery_animation_state();
 
     // update on create
-    update_battery_bar_layer(layer);
+    layer_mark_dirty(layer);
 
     return layer;
-}
-
-void battery_bar_layer_set_horizontal_alignment(Layer *layer, HorizontalAlignment alignment) {
-    if (!layer) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Battery bar layer is NULL!");
-        return;
-    }
-    if (alignment != HORIZONTAL_ALIGN_LEFT &&
-        alignment != HORIZONTAL_ALIGN_CENTER &&
-        alignment != HORIZONTAL_ALIGN_RIGHT) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Invalid horizontal alignment!");
-        return;
-    }
-
-    BatteryLayerData *data = layer_get_data(layer);
-    if (!data) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Battery bar layer data not found!");
-        return;
-    }
-
-    data->horizontal_alignment = alignment;
-    layer_mark_dirty(layer);
-}
-
-void battery_bar_layer_set_vertical_alignment(Layer *layer, VerticalAlignment alignment) {
-    if (!layer) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Battery bar layer is NULL!");
-        return;
-    }
-    if (alignment != VERTICAL_ALIGN_TOP &&
-        alignment != VERTICAL_ALIGN_CENTER &&
-        alignment != VERTICAL_ALIGN_BOTTOM) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Invalid vertical alignment!");
-        return;
-    }
-
-    BatteryLayerData *data = layer_get_data(layer);
-    if (!data) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Battery bar layer data not found!");
-        return;
-    }
-
-    data->vertical_alignment = alignment;
-    layer_mark_dirty(layer);
-}
-
-void battery_bar_layer_set_rendering_mode(Layer *layer, DottedTextRenderingMode mode) {
-    if (!layer) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Battery bar layer is NULL!");
-        return;
-    }
-
-    BatteryLayerData *data = layer_get_data(layer);
-    if (!data) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Battery bar layer data not found!");
-        return;
-    }
-
-    data->rendering_mode = mode;
-    layer_mark_dirty(layer);
 }
 
 void destroy_battery_bar_layer(Layer *layer) {

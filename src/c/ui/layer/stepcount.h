@@ -1,7 +1,7 @@
 #pragma once
 #include "../../ui/layer_factory.h"
 
-// update all stepcount layer instances (backward compatible wrapper, called by listeners)
+// update all stepcount layer instances (called by listeners)
 void update_stepcount();
 
 // create the layer (returns the created layer)
