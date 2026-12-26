@@ -156,11 +156,36 @@ void test_draw_char_align_right(void) {
 }
 
 
+void test_char_outside_of_ascii_uses_default_glyph(void) {
+    GContext *ctx = (GContext *) 1;
+
+    for (int code = 128; code < 256; code++) {
+        TEST_ASSERT_EQUAL_INT(5, pixel_matrix_drawer_char_width((char) code, 4));
+
+        reset_graphics_fill_rect_calls();
+        pixel_matrix_drawer_draw_char(
+            ctx, 0, 0, (char) code, GColorBlack, 1, 1, 0, 0, false, 4, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        );
+        TEST_ASSERT_EQUAL_INT(25, get_graphics_fill_rect_call_count());
+    }
+}
+
+void test_draw_char_dots_are_at_least_one_pixel(void) {
+    pixel_matrix_drawer_draw_char(
+        (GContext *) 1, 0, 0, 'X', GColorBlack, 0.3f, 0.4f, 1, 1, false, 4, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+    );
+
+    TEST_ASSERT_TRUE(GRect_equal(get_graphics_fill_rect_calls()[0].rect, GRect(0, 0, 1, 1)));
+    TEST_ASSERT_TRUE(GRect_equal(get_graphics_fill_rect_calls()[24].rect, GRect(8, 8, 1, 1)));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_char_width);
     RUN_TEST(test_draw_char_X);
     RUN_TEST(test_draw_char_0_size_4);
     RUN_TEST(test_draw_char_align_right);
+    RUN_TEST(test_char_outside_of_ascii_uses_default_glyph);
+    RUN_TEST(test_draw_char_dots_are_at_least_one_pixel);
     return UNITY_END();
 }

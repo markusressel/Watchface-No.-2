@@ -74,6 +74,20 @@ DotMetrics dot_metrics_scale(
         metrics.dot_height = (float) round_to_int(metrics.dot_height);
         metrics.gap_horizontal = (float) round_to_int(metrics.gap_horizontal);
         metrics.gap_vertical = (float) round_to_int(metrics.gap_vertical);
+
+        // Small dots must not be rounded to 0, they would be invisible
+        if (metrics.dot_width < 1.0f) {
+            metrics.dot_width = 1.0f;
+        }
+        if (metrics.dot_height < 1.0f) {
+            metrics.dot_height = 1.0f;
+            // The scale didn't account for the larger dots, take their height from the gaps
+            const int height_for_gaps = available_height - DOT_MATRIX_ROWS;
+            const int max_gap = height_for_gaps > 0 ? height_for_gaps / DOT_MATRIX_GAPS : 0;
+            if (metrics.gap_vertical > (float) max_gap) {
+                metrics.gap_vertical = (float) max_gap;
+            }
+        }
     }
 
     return metrics;
