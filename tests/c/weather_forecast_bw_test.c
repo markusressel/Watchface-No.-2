@@ -50,14 +50,12 @@ void tearDown(void) {
 }
 
 static void draw_rain(int first, int second) {
-    static int s_rain[2];
-    s_rain[0] = first;
-    s_rain[1] = second;
-    s_weather_data.RainForecastMmX10 = s_rain;
+    s_weather_data.RainForecastMmX10[0] = first;
+    s_weather_data.RainForecastMmX10[1] = second;
     s_weather_data.RainForecastMmX10Count = 2;
     // The temperature is drawn as a line only, so all filled pixels belong to the rain area
-    static int s_temperature[2] = {20, 20};
-    s_weather_data.TemperatureForecast = s_temperature;
+    s_weather_data.TemperatureForecast[0] = 20;
+    s_weather_data.TemperatureForecast[1] = 20;
     s_weather_data.TemperatureForecastCount = 2;
 
     reset_graphics_fill_rect_calls();

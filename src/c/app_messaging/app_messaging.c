@@ -197,8 +197,6 @@ static void process_weather_data(
     Tuple *rain_forecast_encoded_tuple,
     Tuple *forecast_start_ts_tuple
 ) {
-    static int s_forecast_scratch[WEATHER_FORECAST_MAX_POINTS];
-
     weather_init_data(); // Ensure initialized flag is set if it wasn't already
     WeatherData *weatherData = weather_get_data();
 
@@ -227,50 +225,13 @@ static void process_weather_data(
         weatherData->RainPopPercent = tuple_to_int(rain_pop_percent_tuple);
     }
 
-    if (weatherData->is_temp_forecast_dynamic_alloc) {
-        if (weatherData->TemperatureForecast) {
-            free(weatherData->TemperatureForecast);
-        }
-        weatherData->is_temp_forecast_dynamic_alloc = false;
-    }
-
-    if (weatherData->is_rain_forecast_dynamic_alloc) {
-        if (weatherData->RainForecastMmX10) {
-            free(weatherData->RainForecastMmX10);
-        }
-        weatherData->is_rain_forecast_dynamic_alloc = false;
-    }
-
-    weatherData->TemperatureForecast = NULL;
-    weatherData->TemperatureForecastCount = 0;
-    weatherData->RainForecastMmX10 = NULL;
-    weatherData->RainForecastMmX10Count = 0;
-
-    if (temp_forecast_encoded_tuple) {
-        int count = parse_forecast_tuple_to_array(temp_forecast_encoded_tuple, s_forecast_scratch, WEATHER_FORECAST_MAX_POINTS);
-
-        if (count > 0) {
-            weatherData->TemperatureForecast = malloc(count * sizeof(int));
-            if (weatherData->TemperatureForecast) {
-                memcpy(weatherData->TemperatureForecast, s_forecast_scratch, count * sizeof(int));
-                weatherData->TemperatureForecastCount = count;
-                weatherData->is_temp_forecast_dynamic_alloc = true;
-            }
-        }
-    }
-
-    if (rain_forecast_encoded_tuple) {
-        int count = parse_forecast_tuple_to_array(rain_forecast_encoded_tuple, s_forecast_scratch, WEATHER_FORECAST_MAX_POINTS);
-
-        if (count > 0) {
-            weatherData->RainForecastMmX10 = malloc(count * sizeof(int));
-            if (weatherData->RainForecastMmX10) {
-                memcpy(weatherData->RainForecastMmX10, s_forecast_scratch, count * sizeof(int));
-                weatherData->RainForecastMmX10Count = count;
-                weatherData->is_rain_forecast_dynamic_alloc = true;
-            }
-        }
-    }
+    // The count is 0 if the message contains no forecast
+    weatherData->TemperatureForecastCount = parse_forecast_tuple_to_array(
+        temp_forecast_encoded_tuple, weatherData->TemperatureForecast, WEATHER_FORECAST_MAX_POINTS
+    );
+    weatherData->RainForecastMmX10Count = parse_forecast_tuple_to_array(
+        rain_forecast_encoded_tuple, weatherData->RainForecastMmX10, WEATHER_FORECAST_MAX_POINTS
+    );
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,

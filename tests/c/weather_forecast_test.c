@@ -69,9 +69,9 @@ void test_weather_forecast_update_proc_with_data(void) {
     
     int temp_forecast[] = {20, 21, 22, 23};
     int rain_forecast[] = {0, 5, 10, 0};
-    s_weather_data.TemperatureForecast = temp_forecast;
+    memcpy(s_weather_data.TemperatureForecast, temp_forecast, sizeof(temp_forecast));
     s_weather_data.TemperatureForecastCount = 4;
-    s_weather_data.RainForecastMmX10 = rain_forecast;
+    memcpy(s_weather_data.RainForecastMmX10, rain_forecast, sizeof(rain_forecast));
     s_weather_data.RainForecastMmX10Count = 4;
     s_weather_data.ForecastStartTimestamp = time(NULL) - 1800; // 30 mins ago
     
@@ -129,20 +129,14 @@ void test_weather_forecast_update_proc_fallback_paths(void) {
     Layer *layer = create_weather_forecast_layer(builder);
     
     // Fallback: temperature and rain counts <= 0
-    s_weather_data.TemperatureForecast = NULL;
     s_weather_data.TemperatureForecastCount = 0;
-    s_weather_data.RainForecastMmX10 = NULL;
     s_weather_data.RainForecastMmX10Count = 0;
     s_weather_data.ForecastStartTimestamp = 0; // hide indicator line
     
     update_proc(layer, NULL);
     
     // Fallback: counts > max_forecast_points
-    int temp_forecast[35];
-    int rain_forecast[35];
-    s_weather_data.TemperatureForecast = temp_forecast;
     s_weather_data.TemperatureForecastCount = 35;
-    s_weather_data.RainForecastMmX10 = rain_forecast;
     s_weather_data.RainForecastMmX10Count = 35;
     
     update_proc(layer, NULL);

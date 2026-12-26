@@ -224,11 +224,36 @@ void test_inbox_received_weather_data(void) {
     TEST_ASSERT_EQUAL_INT(20, s_test_weather_data.TemperatureForecast[0]);
     TEST_ASSERT_EQUAL_INT(21, s_test_weather_data.TemperatureForecast[1]);
     TEST_ASSERT_EQUAL_INT(22, s_test_weather_data.TemperatureForecast[2]);
+}
 
-    // Cleanup dynamic alloc from mock malloc
-    if (s_test_weather_data.is_temp_forecast_dynamic_alloc) {
-        free(s_test_weather_data.TemperatureForecast);
-    }
+static void receive_weather(const char *temp_forecast, const char *rain_forecast, int start_timestamp) {
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_CURRENT, 22);
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_MIN, 15);
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_MAX, 28);
+    add_mock_string_tuple(MESSAGE_KEY_WEATHER_CONDITION, "");
+    add_mock_string_tuple(MESSAGE_KEY_WEATHER_TEMP_FORECAST_ENCODED, temp_forecast);
+    add_mock_string_tuple(MESSAGE_KEY_WEATHER_RAIN_FORECAST_MM_X10_ENCODED, rain_forecast);
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_FORECAST_START_TS, start_timestamp);
+    inbox_received_callback(NULL, NULL);
+}
+
+void test_weather_data_does_not_use_the_heap(void) {
+    mock_memory_reset();
+    receive_weather("20,21,22", "1,2,3", 1000);
+    // weather.c clears expired data with memset(), so nothing in there may own heap memory
+    TEST_ASSERT_EQUAL_INT(0, mock_memory_alloc_count());
+}
+
+void test_clear_message_removes_the_forecast(void) {
+    receive_weather("20,21,22", "1,2,3", 1000);
+    TEST_ASSERT_EQUAL_INT(3, s_test_weather_data.RainForecastMmX10Count);
+    TEST_ASSERT_EQUAL_INT(3, s_test_weather_data.RainForecastMmX10[2]);
+
+    receive_weather("", "", 0);
+    TEST_ASSERT_EQUAL_INT(0, s_test_weather_data.TemperatureForecastCount);
+    TEST_ASSERT_EQUAL_INT(0, s_test_weather_data.RainForecastMmX10Count);
+    TEST_ASSERT_EQUAL_INT(0, s_test_weather_data.ForecastStartTimestamp);
 }
 
 void test_inbox_received_weather_does_not_clear_sync_pending(void) {
@@ -357,6 +382,8 @@ int main() {
     RUN_TEST(test_app_messaging_send_app_ready);
     RUN_TEST(test_inbox_received_settings_update);
     RUN_TEST(test_inbox_received_weather_data);
+    RUN_TEST(test_weather_data_does_not_use_the_heap);
+    RUN_TEST(test_clear_message_removes_the_forecast);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);
     RUN_TEST(test_app_messaging_initialize);
     RUN_TEST(test_settings_request_is_sent_after_the_message_in_flight);

@@ -40,7 +40,7 @@ static void update_proc(Layer *layer, GContext *ctx) {
     int rain_value_count = weather_data->RainForecastMmX10Count;
     const int *rain_render_values = weather_data->RainForecastMmX10;
     int rain_fallback_value[1];
-    if (rain_value_count <= 0 || !rain_render_values) {
+    if (rain_value_count <= 0) {
         rain_fallback_value[0] = weather_data->RainNextHourMmX10;
         rain_render_values = rain_fallback_value;
         rain_value_count = 1;
@@ -54,7 +54,7 @@ static void update_proc(Layer *layer, GContext *ctx) {
     int temp_value_count = weather_data->TemperatureForecastCount;
     const int *temp_render_values = weather_data->TemperatureForecast;
     int temp_fallback_value[1];
-    if (temp_value_count <= 0 || !temp_render_values) {
+    if (temp_value_count <= 0) {
         temp_fallback_value[0] = weather_data->CurrentTemperature;
         temp_render_values = temp_fallback_value;
         temp_value_count = 1;

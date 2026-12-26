@@ -155,24 +155,22 @@ void test_weather_get_current_temp_no_forecast(void) {
 }
 
 void test_weather_get_current_temp_before_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time + 100, // Forecast starts in future
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     TEST_ASSERT_EQUAL_INT(20, weather_get_current_temp(&data));
 }
 
 void test_weather_get_current_temp_at_start(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time,
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // At exactly the start, it should still return CurrentTemperature (index 0)
@@ -180,12 +178,11 @@ void test_weather_get_current_temp_at_start(void) {
 }
 
 void test_weather_get_current_temp_closest_to_first_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (7 * 60), // 7 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // 7 mins is < 7.5 mins (half of 15), so index 0
@@ -193,12 +190,11 @@ void test_weather_get_current_temp_closest_to_first_forecast(void) {
 }
 
 void test_weather_get_current_temp_closest_to_second_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (8 * 60), // 8 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // 8 mins is > 7.5 mins, so index 1
@@ -206,12 +202,11 @@ void test_weather_get_current_temp_closest_to_second_forecast(void) {
 }
 
 void test_weather_get_current_temp_later_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (30 * 60), // 30 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // 30 mins is exactly index 2
@@ -219,12 +214,11 @@ void test_weather_get_current_temp_later_forecast(void) {
 }
 
 void test_weather_get_current_temp_clamped(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (100 * 60), // 100 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // Should be clamped to last index
@@ -245,13 +239,9 @@ void test_weather_persistence_save_restore(void) {
         .CurrentConditions = "Sunny",
         .is_dirty = true
     };
-    int temp_forecast[70];
-    for (int i = 0; i < 70; i++) temp_forecast[i] = i;
-    data.TemperatureForecast = temp_forecast;
+    for (int i = 0; i < 70; i++) data.TemperatureForecast[i] = i;
 
-    int rain_forecast[10];
-    for (int i = 0; i < 10; i++) rain_forecast[i] = i * 2;
-    data.RainForecastMmX10 = rain_forecast;
+    for (int i = 0; i < 10; i++) data.RainForecastMmX10[i] = i * 2;
 
     // 2. Save
     save_current_weather_data(&data);
@@ -259,7 +249,6 @@ void test_weather_persistence_save_restore(void) {
     // 3. Reset runtime state
     memset(&s_weather_data, 0, sizeof(WeatherData));
     s_weather_data_initialized = false;
-    ensure_runtime_forecast_storage();
 
     // 4. Restore
     restore_saved_weather_data();
@@ -465,10 +454,6 @@ void test_weather_deinit_data(void) {
     s_weather_data.CurrentTemperature = 35;
     s_weather_data.ForecastStartTimestamp = s_mock_time;
     s_weather_data.is_dirty = true;
-    s_weather_data.TemperatureForecast = malloc(10 * sizeof(int));
-    s_weather_data.is_temp_forecast_dynamic_alloc = true;
-    s_weather_data.RainForecastMmX10 = malloc(10 * sizeof(int));
-    s_weather_data.is_rain_forecast_dynamic_alloc = true;
 
     // deinit_weather_data should now save to persist because is_dirty is true
     deinit_weather_data();
@@ -477,10 +462,6 @@ void test_weather_deinit_data(void) {
     persist_read_data(WEATHER_DATA_KEY, &persisted, sizeof(PersistedWeatherData));
     TEST_ASSERT_EQUAL_INT(35, persisted.CurrentTemperature);
 
-    TEST_ASSERT_NULL(s_weather_data.TemperatureForecast);
-    TEST_ASSERT_NULL(s_weather_data.RainForecastMmX10);
-    TEST_ASSERT_FALSE(s_weather_data.is_temp_forecast_dynamic_alloc);
-    TEST_ASSERT_FALSE(s_weather_data.is_rain_forecast_dynamic_alloc);
     TEST_ASSERT_FALSE(s_weather_data.is_dirty);
 }
 
@@ -737,19 +718,14 @@ void test_weather_save_restore_large_rain_forecast(void) {
         .CurrentConditions = "Rainy",
         .is_dirty = true
     };
-    int temp_forecast[10];
-    for (int i = 0; i < 10; i++) temp_forecast[i] = i;
-    data.TemperatureForecast = temp_forecast;
+    for (int i = 0; i < 10; i++) data.TemperatureForecast[i] = i;
 
-    int rain_forecast[70];
-    for (int i = 0; i < 70; i++) rain_forecast[i] = i * 2;
-    data.RainForecastMmX10 = rain_forecast;
+    for (int i = 0; i < 70; i++) data.RainForecastMmX10[i] = i * 2;
 
     save_current_weather_data(&data);
 
     memset(&s_weather_data, 0, sizeof(WeatherData));
     s_weather_data_initialized = false;
-    ensure_runtime_forecast_storage();
 
     restore_saved_weather_data();
 

@@ -14,8 +14,6 @@ static char s_buffer[32];
 
 static WeatherData s_weather_data;
 // static WeatherData s_mock_weather_data;
-static int s_runtime_temp_forecast[WEATHER_FORECAST_MAX_POINTS];
-static int s_runtime_rain_forecast[WEATHER_FORECAST_MAX_POINTS];
 
 static const uint16_t WEATHER_DATA_PERSIST_VERSION = 3;
 
@@ -66,17 +64,6 @@ static void update_weather_ui();
 
 static void weather_clear_data();
 
-static void ensure_runtime_forecast_storage() {
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "ensuring runtime forecast storage");
-    // Only set default pointers if they are not dynamically allocated
-    if (!s_weather_data.is_temp_forecast_dynamic_alloc && s_weather_data.TemperatureForecast == NULL) {
-        s_weather_data.TemperatureForecast = s_runtime_temp_forecast;
-    }
-    if (!s_weather_data.is_rain_forecast_dynamic_alloc && s_weather_data.RainForecastMmX10 == NULL) {
-        s_weather_data.RainForecastMmX10 = s_runtime_rain_forecast;
-    }
-}
-
 static int clamp_forecast_count(const int value) {
     if (value < 0) {
         return 0;
@@ -88,8 +75,6 @@ static int clamp_forecast_count(const int value) {
 }
 
 static void sanitize_weather_data() {
-    ensure_runtime_forecast_storage();
-
     s_weather_data.TemperatureForecastCount = clamp_forecast_count(s_weather_data.TemperatureForecastCount);
     s_weather_data.RainForecastMmX10Count = clamp_forecast_count(s_weather_data.RainForecastMmX10Count);
 
@@ -124,7 +109,6 @@ WeatherData *weather_get_data() {
     //     return &s_mock_weather_data;
     // }
 
-    ensure_runtime_forecast_storage();
     return &s_weather_data;
 }
 
@@ -134,8 +118,6 @@ static void restore_saved_weather_data() {
     if (s_weather_data_initialized) {
         return;
     }
-
-    ensure_runtime_forecast_storage();
 
     if (!persist_exists(WEATHER_DATA_KEY)) {
         s_weather_data_initialized = true;
@@ -349,8 +331,6 @@ static void save_current_weather_data(WeatherData *weather_data) {
         return;
     }
 
-    ensure_runtime_forecast_storage();
-
     // PersistedWeatherData is too big to be allocated on the stack (will likely result in stackoverflow), so we use malloc here to allocate it on the heap instead
     PersistedWeatherData *persisted = malloc(sizeof(PersistedWeatherData));
     if (persisted == NULL) {
@@ -377,7 +357,7 @@ static void save_current_weather_data(WeatherData *weather_data) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "Saving forecast arrays in fragmented chunks");
 
     // Save TemperatureForecast
-    if (weather_data->TemperatureForecast && persisted->TemperatureForecastCount > 0) {
+    if (persisted->TemperatureForecastCount > 0) {
         int count = persisted->TemperatureForecastCount;
         if (count > 64) {
             persist_write_data(PERSIST_KEY_WEATHER_FORECAST_TEMP_0, weather_data->TemperatureForecast, 64 * sizeof(int));
@@ -388,7 +368,7 @@ static void save_current_weather_data(WeatherData *weather_data) {
     }
 
     // Save RainForecast
-    if (weather_data->RainForecastMmX10 && persisted->RainForecastMmX10Count > 0) {
+    if (persisted->RainForecastMmX10Count > 0) {
         int count = persisted->RainForecastMmX10Count;
         if (count > 64) {
             persist_write_data(PERSIST_KEY_WEATHER_FORECAST_RAIN_0, weather_data->RainForecastMmX10, 64 * sizeof(int));
@@ -630,7 +610,7 @@ static int weather_get_current_temp(WeatherData *data) {
         return 0;
     }
 
-    if (data->ForecastStartTimestamp <= 0 || data->TemperatureForecastCount <= 0 || data->TemperatureForecast == NULL) {
+    if (data->ForecastStartTimestamp <= 0 || data->TemperatureForecastCount <= 0) {
         return data->CurrentTemperature;
     }
 
@@ -752,17 +732,4 @@ void deinit_weather_data() {
     }
 
     save_current_weather_data(&s_weather_data);
-
-    if (s_weather_data.is_temp_forecast_dynamic_alloc && s_weather_data.TemperatureForecast) {
-        free(s_weather_data.TemperatureForecast);
-        s_weather_data.is_temp_forecast_dynamic_alloc = false;
-    }
-    if (s_weather_data.is_rain_forecast_dynamic_alloc && s_weather_data.RainForecastMmX10) {
-        free(s_weather_data.RainForecastMmX10);
-        s_weather_data.is_rain_forecast_dynamic_alloc = false;
-    }
-    s_weather_data.TemperatureForecast = NULL;
-    s_weather_data.RainForecastMmX10 = NULL;
-    s_weather_data.TemperatureForecastCount = 0;
-    s_weather_data.RainForecastMmX10Count = 0;
 }
