@@ -1,5 +1,3 @@
-import * as config from '../../src/js-modern/config/config';
-
 jest.mock('@rebble/clay', () => {
     const mockClay = jest.fn();
     mockClay.prepareSettingsForAppMessage = jest.fn((settings) => {

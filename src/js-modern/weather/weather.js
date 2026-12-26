@@ -280,16 +280,18 @@ function shouldFetchWeatherFromApi() {
 }
 
 /**
- * Sends a dictionary to the watch and logs the result.
- * @param weatherData {WeatherData}
- * @param successMessage {string}
- * @param errorMessage {string}
+ * Sends weather data to the watch and logs the result.
+ * @param {WeatherData} weatherData
+ * @param {string} successMessage
+ * @param {string} errorMessage
+ * @param {function(): void} [onDone] - Called after the message was received or failed.
+ * @returns {void}
  */
-export function sendWeatherToWatch(weatherData, successMessage, errorMessage) {
+export function sendWeatherToWatch(weatherData, successMessage, errorMessage, onDone) {
     if (!(weatherData instanceof WeatherData)) {
         throw new Error('sendWeatherToWatch expects a WeatherData object');
     }
-    appMessaging.sendDictToWatch(weatherData.toDict(), successMessage, errorMessage);
+    appMessaging.sendDictToWatch(weatherData.toDict(), successMessage, errorMessage, onDone);
 }
 
 
@@ -311,7 +313,12 @@ async function fetchWeatherData(latitude, longitude) {
     return null;
 }
 
-export function clearWeatherData() {
+/**
+ * Clears the weather data on the watch.
+ * @param {function(): void} [onDone] - Called after the watch received the message, or sending it failed.
+ * @returns {void}
+ */
+export function clearWeatherData(onDone) {
     clearCache();
 
     // Send empty weather data to clear the display on the watchface
@@ -329,7 +336,8 @@ export function clearWeatherData() {
     sendWeatherToWatch(
         clearDictionary,
         "Weather data cleared successfully!",
-        "Error clearing weather data!"
+        "Error clearing weather data!",
+        onDone
     );
 }
 

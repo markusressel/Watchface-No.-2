@@ -334,7 +334,7 @@ describe('weather.js', () => {
         weather.sendWeatherToWatch(exampleData, "success", "error");
 
         expect(mockAppMessaging.sendDictToWatch).toHaveBeenCalledTimes(1);
-        expect(mockAppMessaging.sendDictToWatch).toHaveBeenCalledWith(exampleData.toDict(), "success", "error");
+        expect(mockAppMessaging.sendDictToWatch).toHaveBeenCalledWith(exampleData.toDict(), "success", "error", undefined);
     });
 
     test('sendWeatherToWatch throws error if not passed a WeatherData instance', () => {
