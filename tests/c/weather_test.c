@@ -119,6 +119,10 @@ void weather_forecast_tick_update() {
 void setUp(void) {
     s_mock_time = 1000000; // Arbitrary start time
     s_mock_connected = true;
+    s_weather_request_count = 0;
+    s_mock_active_timer_count = 0;
+    s_update_timer = NULL;
+    memset(&s_weather_data, 0, sizeof(WeatherData));
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.WeatherUpdateIntervalMinutes = 15;
     s_settings.LayoutRowCount = 1;
@@ -714,10 +718,73 @@ void test_weather_save_restore_large_rain_forecast(void) {
     }
 }
 
-void test_weather_cancel_timer(void) {
-    s_update_timer = (AppTimer *)1;
-    cancel_update_timer();
-    TEST_ASSERT_NULL(s_update_timer);
+void test_weather_updates_scheduled_with_forecast_widget_only(void) {
+    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST;
+
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    // Every trigger requests an update and schedules exactly one next trigger
+    mock_timer_fire();
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    weather_stop_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_weather_updates_not_scheduled_without_weather_widget(void) {
+    s_settings.Row0Widget = WIDGET_TIME;
+
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+    weather_stop_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_weather_updates_survive_layout_reload_with_a_single_timer(void) {
+    weather_start_updates();
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    // Layout reload: the weather widget is replaced by the forecast widget
+    weather_stop_updates();
+    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST;
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    // Layout reload: all weather widgets are removed
+    weather_stop_updates();
+    s_settings.Row0Widget = WIDGET_TIME;
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_weather_expired_data_is_requested_once(void) {
+    s_settings.SliderWeatherForecastPreviewHoursCount = 6;
+    s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600);
+
+    weather_tick_update();
+    TEST_ASSERT_EQUAL_INT(0, s_weather_data.ForecastStartTimestamp);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
+
+    // The phone doesn't answer: leave it to the scheduled updates instead of requesting on every tick
+    for (int i = 0; i < 10; i++) {
+        s_mock_time += 60;
+        weather_tick_update();
+    }
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
+}
+
+void test_weather_expired_data_is_requested_if_the_layer_is_drawn_before_the_tick(void) {
+    s_settings.SliderWeatherForecastPreviewHoursCount = 6;
+    s_weather_data_initialized = true;
+    s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600);
+
+    weather_get_data(); // called when a layer is drawn
+    weather_tick_update();
+
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_layer_update_proc_separators_null(void) {
@@ -774,7 +841,11 @@ int main() {
     RUN_TEST(test_save_weather_simulation_or_null);
     RUN_TEST(test_weather_get_data_already_initialized);
     RUN_TEST(test_weather_save_restore_large_rain_forecast);
-    RUN_TEST(test_weather_cancel_timer);
+    RUN_TEST(test_weather_updates_scheduled_with_forecast_widget_only);
+    RUN_TEST(test_weather_updates_not_scheduled_without_weather_widget);
+    RUN_TEST(test_weather_updates_survive_layout_reload_with_a_single_timer);
+    RUN_TEST(test_weather_expired_data_is_requested_once);
+    RUN_TEST(test_weather_expired_data_is_requested_if_the_layer_is_drawn_before_the_tick);
     RUN_TEST(test_weather_layer_update_proc_separators_null);
     return UNITY_END();
 }

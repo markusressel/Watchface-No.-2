@@ -100,10 +100,16 @@ static void sanitize_weather_data() {
 }
 
 static AppTimer *s_update_timer = NULL;
-static int s_active_weather_layers = 0;
 
+static bool is_weather_widget_active();
+
+static void restore_saved_weather_data();
+
+// Expired data is not cleared here, but in weather_tick_update(), which also requests new data.
 WeatherData *weather_get_data() {
-    weather_init_data();
+    if (is_weather_widget_active()) {
+        restore_saved_weather_data();
+    }
 
     // if (clay_get_settings()->WeatherUseSimulation) {
     //     memcpy(&s_mock_weather_data, &s_mock_weather_data_template, sizeof(WeatherData));
@@ -313,8 +319,11 @@ void weather_tick_update() {
         return;
     }
     if (time(NULL) > max_valid_time) {
-        APP_LOG(APP_LOG_LEVEL_INFO, "Weather data expired. Clearing.");
+        // Without data the following ticks return early, so this requests new data only once.
+        // If the phone doesn't answer, the scheduled updates continue to ask for it.
+        APP_LOG(APP_LOG_LEVEL_INFO, "Weather data expired. Clearing and requesting new data.");
         weather_clear_data();
+        weather_request_update();
     } else {
         update_weather_ui();
     }
@@ -471,6 +480,17 @@ static void on_scheduled_update_triggered(void *data) {
     //Register next execution
     const int next_request_ms = compute_next_weather_update_request_ms();
     schedule_next_update(next_request_ms, on_scheduled_update_triggered);
+}
+
+void weather_start_updates() {
+    if (!is_weather_widget_active()) {
+        return;
+    }
+    schedule_next_update(compute_next_weather_update_request_ms(), on_scheduled_update_triggered);
+}
+
+void weather_stop_updates() {
+    cancel_update_timer();
 }
 
 typedef enum WeatherValueType {
@@ -702,29 +722,12 @@ Layer *create_weather_layer(LayerBuilder builder) {
         }
     }
 
-    s_active_weather_layers++;
-
     update_weather_for_layer(container);
-
-    if (s_update_timer == NULL) {
-        const int next_request_ms = compute_next_weather_update_request_ms();
-        s_update_timer = app_timer_register(next_request_ms, on_scheduled_update_triggered, NULL);
-    }
 
     return container;
 }
 
 void destroy_weather_layer(Layer *layer) {
-    s_active_weather_layers--;
-
-    if (s_update_timer) {
-        // cancel weather update timer only if this is the last instance
-        if (s_active_weather_layers <= 0) {
-            app_timer_cancel(s_update_timer);
-            s_update_timer = NULL;
-        }
-    }
-
     WeatherLayerData *data = layer_get_data(layer);
     for (int i = 0; i < 3; i++) {
         if (data->slots[i]) {

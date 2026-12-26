@@ -35,6 +35,9 @@ void status_layer_destroy() {}
 
 #include "../../src/c/ui/layer/weather.h"
 void weather_check_and_request_update() {}
+static bool s_weather_updates_running = false;
+void weather_start_updates() { s_weather_updates_running = true; }
+void weather_stop_updates() { s_weather_updates_running = false; }
 
 #include "../../src/c/ui/window.c"
 
@@ -54,7 +57,10 @@ void test_window_load_unload(void) {
     TEST_ASSERT_TRUE(mock_memory_peak_allocated_bytes() > 0);
     TEST_ASSERT_TRUE(mock_memory_alloc_count() > 0);
 
+    TEST_ASSERT_TRUE(s_weather_updates_running);
+
     window_unload(window);
+    TEST_ASSERT_FALSE(s_weather_updates_running);
     window_destroy(window);
 
     // Assert that everything is cleaned up and there are no memory leaks

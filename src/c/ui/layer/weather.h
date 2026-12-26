@@ -33,6 +33,12 @@ void weather_check_and_request_update();
 
 void weather_request_update();
 
+// start requesting weather updates periodically, if the layout contains any weather widget
+void weather_start_updates();
+
+// stop the periodic weather updates
+void weather_stop_updates();
+
 void weather_tick_update();
 
 // update all weather layer instances (backward compatible wrapper)
