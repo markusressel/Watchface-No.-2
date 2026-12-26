@@ -27,7 +27,7 @@ npm install
 just setup
 ```
 
-`just build` also needs `cppcheck` on the `PATH`, `just test-c` needs `gcc`.
+`just build` needs the Pebble SDK 4.44 or later and `cppcheck` on the `PATH`, `just test-c` needs `gcc`.
 
 # Build & Deploy
 
@@ -133,6 +133,12 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
   - `generated/`: Auto-generated JS helpers (Do not edit).
 - `scripts/`: Build and utility scripts (Python).
 - `tests/`: Unity (C) and Jest (JS) test suites.
+
+# Permissions
+
+The Pebble app blocks everything that `pebble.usesPermissions` in `package.json` doesn't declare: network requests to
+other domains, the location and health data. The emulator only logs a warning. Declare a permission in the same change
+that needs it, with a `reason` for the user. `just check-bundle` fails if one is missing.
 
 # Platform Limitations
 
