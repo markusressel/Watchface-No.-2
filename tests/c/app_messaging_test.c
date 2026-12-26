@@ -6,6 +6,7 @@
 
 // Mock MESSAGE_KEYs
 uint32_t MESSAGE_KEY_AppReady = 1;
+uint32_t MESSAGE_KEY_PhoneReady = 110;
 uint32_t MESSAGE_KEY_RequestSettings = 2;
 uint32_t MESSAGE_KEY_RequestWeatherData = 109;
 uint32_t MESSAGE_KEY_Theme = 3;
@@ -161,6 +162,7 @@ static void reset_messaging(void) {
             mock_timer_fire();
         }
     }
+    s_unanswered_requests = 0;
     s_mock_outbox_key_count = 0;
     s_app_message_outbox_send_count = 0;
 }
@@ -205,13 +207,17 @@ void test_inbox_received_settings_update(void) {
 }
 
 void test_inbox_received_row_count_uses_platform_limits(void) {
-    // Only emery supports more than 5 rows
+#if defined(PBL_PLATFORM_EMERY)
+    const int max_rows = 7;
+#else
+    const int max_rows = 5;
+#endif
     add_mock_int_tuple(MESSAGE_KEY_LayoutRowCount, 7);
     inbox_received_callback(NULL, NULL);
-    TEST_ASSERT_EQUAL_INT(5, s_test_settings.LayoutRowCount);
+    TEST_ASSERT_EQUAL_INT(max_rows, s_test_settings.LayoutRowCount);
 
     // The same value has to be shown after a restart
-    TEST_ASSERT_EQUAL_INT(5, clay_load_settings()->LayoutRowCount);
+    TEST_ASSERT_EQUAL_INT(max_rows, clay_load_settings()->LayoutRowCount);
 
     reset_mock_dict();
     add_mock_int_tuple(MESSAGE_KEY_LayoutRowCount, 1);
@@ -490,6 +496,58 @@ void test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect(void
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 }
 
+static void receive_phone_ready(void) {
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_PhoneReady, 1);
+    inbox_received_callback(NULL, NULL);
+}
+
+// The phone acknowledges messages that arrive before its JavaScript runs, but nobody answers them
+void test_unanswered_requests_are_repeated_when_the_phone_is_ready(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_OK);
+    mock_outbox_complete(APP_MSG_OK);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(2, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+    TEST_ASSERT_FALSE(s_test_settings.InitialSyncDone);
+}
+
+void test_answered_requests_are_not_repeated_when_the_phone_is_ready(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_OK);
+    mock_outbox_complete(APP_MSG_OK);
+
+    add_mock_int_tuple(MESSAGE_KEY_ShowSeconds, 1);
+    inbox_received_callback(NULL, NULL);
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+    mock_outbox_complete(APP_MSG_OK);
+
+    receive_weather("", "", 0);
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
+}
+
+void test_phone_ready_sends_a_waiting_retry_immediately(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
 void test_app_messaging_initialize(void) {
     // Should call app_message_open and return success if mock returns OK
     app_messaging_initialize();
@@ -517,6 +575,9 @@ int main() {
     RUN_TEST(test_pending_requests_are_sent_once_on_reconnect);
     RUN_TEST(test_pending_settings_request_is_sent_on_reconnect_without_weather);
     RUN_TEST(test_disconnect_stops_retries_and_reconnect_resets_the_delay);
+    RUN_TEST(test_unanswered_requests_are_repeated_when_the_phone_is_ready);
+    RUN_TEST(test_answered_requests_are_not_repeated_when_the_phone_is_ready);
+    RUN_TEST(test_phone_ready_sends_a_waiting_retry_immediately);
     RUN_TEST(test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect);
     return UNITY_END();
 }

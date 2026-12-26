@@ -52,18 +52,6 @@ static const char *PHONE_ONLY[] = {"ClearWeatherCache"};
 
 // Known problems, reported without failing. Remove an entry once it is fixed, don't add new ones.
 static const char *KNOWN_PROBLEMS[] = {
-    "default:BackgroundColor",
-    "default:BatteryFrameColor",
-    "default:ForecastRainColor10",
-    "default:ForecastRainColor100",
-    "default:ForecastRainColor3",
-    "default:ForecastTempColor0",
-    "default:ForecastTempColorM10",
-    "default:TimeTextColor",
-    "default:WeatherCurrentTempColor",
-    "default:WeatherMinTempColor",
-    "default:WeatherTextColor",
-    "default:WeatherUpdateIntervalMinutes",
     NULL
 };
 

@@ -58,10 +58,27 @@ Pebble.addEventListener('ready',
         // logger.info("Wiping Clay settings...");
         // localStorage.clear();
 
-        // We no longer send weather here immediately. We wait for the AppReady message,
-        // to avoid overwhelming a not-yet-initialized watchface.
+        sendPhoneReady();
     }
 );
+
+const PHONE_READY_ATTEMPTS = 5;
+const PHONE_READY_RETRY_DELAY_MS = 2000;
+
+/**
+ * Tells the watch that messages are received from now on. Requests that the watch sent earlier are lost, so it repeats
+ * those that were not answered yet.
+ * @param {number} [attemptsLeft] - How often to try, as the watch may be busy.
+ * @returns {void}
+ */
+function sendPhoneReady(attemptsLeft = PHONE_READY_ATTEMPTS) {
+    Pebble.sendAppMessage({PhoneReady: 1}, () => {}, () => {
+        logger.error('The watch did not receive PhoneReady, attempts left: ' + (attemptsLeft - 1));
+        if (attemptsLeft > 1) {
+            setTimeout(() => sendPhoneReady(attemptsLeft - 1), PHONE_READY_RETRY_DELAY_MS);
+        }
+    });
+}
 
 function sendAllSettings() {
     const settings = config.getClaySettings()

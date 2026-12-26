@@ -527,6 +527,8 @@ static inline void dict_write_end(DictionaryIterator *iter) {
 static int s_app_message_outbox_send_count = 0;
 static AppMessageResult s_mock_app_message_outbox_send_result = APP_MSG_OK;
 
+// Sending can fail at any time, so the watch code has to check the result
+__attribute__((warn_unused_result))
 static inline AppMessageResult app_message_outbox_send() {
     s_app_message_outbox_send_count++;
     if (s_mock_outbox_tracks_in_flight && s_mock_app_message_outbox_send_result == APP_MSG_OK) {

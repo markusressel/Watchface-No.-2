@@ -21,9 +21,9 @@ from utils import print_color
 
 SCREENSHOT_DIR = "build/screenshots"
 
-# Logged by window.c and index.js. "received settings update" (app_messaging.c) would also cover the messages in both
-# directions, but the emulator loses the request for the settings: the watch sends it before the JavaScript is ready.
-EXPECTED_LOGS = ["main_window_load", "PebbleKit JS ready!"]
+# Logged by window.c, index.js and app_messaging.c. The last one needs messages in both directions: the watch requests the
+# settings and the phone answers.
+EXPECTED_LOGS = ["main_window_load", "PebbleKit JS ready!", "received settings update"]
 # Logged by the firmware if an app crashes, and by the phone side for an uncaught exception
 FAILURE_LOG = re.compile(r"App fault!|pkjs> \w*Error: ")
 

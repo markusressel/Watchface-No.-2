@@ -45,7 +45,7 @@ just deploy debug emery
 ```
 
 - `just build` generates code, runs cppcheck and ESLint, transpiles with Babel and compiles all target platforms.
-  cppcheck findings are printed, but don't fail the build.
+  Findings of cppcheck fail the build, unless they are listed in `scripts/lint-baseline.txt`.
 - Target platforms are `basalt`, `diorite`, `flint` and `emery` (`targetPlatforms` in `package.json`). The recipes also
   accept `chalk`, but the app isn't built for it.
 - A build can rewrite `package-lock.json` with newer dependency versions. Don't commit that with unrelated changes.
@@ -70,6 +70,9 @@ just test
 just test-c
 just test-js
 ```
+
+`just check` runs everything that CI checks: lints, tests, a release build, the bundle check and `just smoke-test`, which
+starts the watchface in all emulators and waits until the phone has answered the request for the settings.
 
 - **C Tests**: Use Unity framework in `tests/c`. Every `*_test.c` file is found automatically and compiled into its own
   executable. A test `#include`s the production `.c` file, so it can reach `static` functions, and mocks that file's
@@ -137,6 +140,8 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 - **Clay events**: `index.js` handles `showConfiguration` and `webviewclosed` itself (`autoHandleEvents: false`), because
   the watch drops messages while it is busy: send several messages one after the other with the `onDone` callback of
   `sendDictToWatch()`.
+- **Launch**: The phone acknowledges messages of the watch before its JavaScript runs, but they are lost. So `index.js`
+  sends `PhoneReady`, and the watch then repeats all requests that were not answered.
 - **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
   in the config page's webview. It must be self-contained: imports and module variables don't exist there.

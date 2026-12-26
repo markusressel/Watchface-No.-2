@@ -240,6 +240,7 @@ void test_clay_default_colors_match_config_page(void) {
     ASSERT_DEFAULT_COLOR(WeatherSeparatorColor);
     ASSERT_DEFAULT_COLOR(StepcountTextColor);
     ASSERT_DEFAULT_COLOR(HeartrateTextColor);
+#if defined(PBL_COLOR)
     ASSERT_DEFAULT_COLOR(ForecastTempColorM10);
     ASSERT_DEFAULT_COLOR(ForecastTempColor0);
     ASSERT_DEFAULT_COLOR(ForecastTempColor10);
@@ -251,6 +252,7 @@ void test_clay_default_colors_match_config_page(void) {
     ASSERT_DEFAULT_COLOR(ForecastRainColor10);
     ASSERT_DEFAULT_COLOR(ForecastRainColor50);
     ASSERT_DEFAULT_COLOR(ForecastRainColor100);
+#endif
 }
 
 void test_clay_sanitize_falls_back_to_default_update_interval(void) {

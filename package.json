@@ -15,6 +15,7 @@
         "enableMultiJS": true,
         "messageKeys": [
             "AppReady",
+            "PhoneReady",
             "RequestWeatherData",
             "RequestSettings",
             "WEATHER_TEMPERATURE_CURRENT",
