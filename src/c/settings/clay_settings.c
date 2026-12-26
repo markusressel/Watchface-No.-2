@@ -184,14 +184,12 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
     if (!is_row_widget_valid(settings->Row5Widget)) settings->Row5Widget = WIDGET_BATTERY_BAR;
     if (!is_row_widget_valid(settings->Row6Widget)) settings->Row6Widget = WIDGET_HEARTRATE;
 
-    settings->WeatherUseSimulation = settings->WeatherUseSimulation;
-
     if (settings->SliderWeatherForecastPreviewHoursCount < 1 || settings->SliderWeatherForecastPreviewHoursCount > 24) {
         settings->SliderWeatherForecastPreviewHoursCount = 6;
     }
 
     if (settings->WeatherUpdateIntervalMinutes < 15 || settings->WeatherUpdateIntervalMinutes > 180) {
-        settings->WeatherUpdateIntervalMinutes = 15;
+        settings->WeatherUpdateIntervalMinutes = 60;
     }
 
     if (settings->WeatherSlot1 > 3) settings->WeatherSlot1 = 2;
@@ -206,56 +204,49 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
 }
 
 // Initialize the default settings
-// Note: Defaults are also set in the configPage.json, keep them in sync!
+// Note: src/js-config/configPage.js is the authority for these values, keep them in sync! The only exception is the
+//   theme in emulator builds, see THEME_DEFAULT.
 static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
-    // TODO: this method mixes what the user has set as a theme in the config and what the
-    //   default values are for each of the theme selection options (light, dark, custom).
-    //   We need separate default values for each of the theme selection options,
-    //   where light and dark don't use any colors except black and white, and
-    //   custom uses a colorful default with all the color options in the config available
-    //   to change by the user. Additionally, we also need to consider whether the current
-    //   hardware actually supports color, and set different defaults based on that. Although
-    //   I wonder how useful the weather forecast layer can be on a watch that doesn't support
-    //   color...
-    const bool is_dark = strcmp(THEME_DEFAULT, THEME_DARK_STR) == 0;
-    settings->BackgroundColor = is_dark ? GColorBlack : GColorWhite;
-    GColor textColor = is_dark ? GColorWhite : GColorBlack;
+    // The colors are only used by the CUSTOM theme, the colors of LIGHT and DARK are defined in theme.c.
+    // TODO: consider different defaults for hardware that doesn't support color. Although I wonder how useful the
+    //   weather forecast layer can be on a watch that doesn't support color...
+    settings->BackgroundColor = GColorBlack;
 
     // Time Layer
-    settings->TimeTextColor = textColor;
+    settings->TimeTextColor = GColorWhite;
     // Date Layer
     settings->DateTextColor = GColorWhite;
     settings->WeekdayTextColor = GColorRajah;
     settings->DateSeparatorColor = GColorLightGray;
 
     // Battery Bar Layer
-    settings->BatteryFrameColor = textColor;
+    settings->BatteryFrameColor = GColorWhite;
     settings->BatteryFillColor = GColorPastelYellow;
     settings->BatteryLowColor = GColorRed;
 
     // Weather Layer
-    settings->WeatherTextColor = textColor;
+    settings->WeatherTextColor = GColorWhite;
     settings->WeatherMaxTempColor = GColorRed;
-    settings->WeatherCurrentTempColor = textColor;
-    settings->WeatherMinTempColor = GColorPictonBlue;
+    settings->WeatherCurrentTempColor = GColorWhite;
+    settings->WeatherMinTempColor = GColorVividCerulean;
     settings->WeatherAxisTickColor = GColorDarkGray;
     settings->WeatherIndicatorColor = GColorLightGray;
     settings->WeatherSeparatorColor = GColorLightGray;
 
     // Forecast Graph Colors
 #if defined(PBL_COLOR)
-    settings->ForecastTempColorM10 = GColorBlueMoon;
-    settings->ForecastTempColor0 = GColorPictonBlue;
+    settings->ForecastTempColorM10 = GColorCobaltBlue;
+    settings->ForecastTempColor0 = GColorVividCerulean;
     settings->ForecastTempColor10 = GColorGreen;
     settings->ForecastTempColor20 = GColorChromeYellow;
     settings->ForecastTempColor30 = GColorOrange;
     settings->ForecastTempColor40 = GColorRed;
 
     settings->ForecastRainColor0 = GColorLightGray;
-    settings->ForecastRainColor3 = GColorPictonBlue;
-    settings->ForecastRainColor10 = GColorBlueMoon;
+    settings->ForecastRainColor3 = GColorVividCerulean;
+    settings->ForecastRainColor10 = GColorCobaltBlue;
     settings->ForecastRainColor50 = GColorBlue;
-    settings->ForecastRainColor100 = GColorDukeBlue;
+    settings->ForecastRainColor100 = GColorOxfordBlue;
 #endif
 
     settings->WeatherSlot1 = 2; // Max
@@ -300,7 +291,7 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
     settings->WeatherUseSimulation = false;
     settings->WeatherUseApparentTemp = true;
     settings->SliderWeatherForecastPreviewHoursCount = 6;
-    settings->WeatherUpdateIntervalMinutes = 15;
+    settings->WeatherUpdateIntervalMinutes = 60;
 
     settings->InitialSyncDone = false;
     settings->TimeRowRatio = 1.2f;

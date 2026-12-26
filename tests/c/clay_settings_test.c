@@ -61,31 +61,6 @@ void test_clay_load_settings_with_valid_version(void) {
     TEST_ASSERT_TRUE(loaded_settings->ShowSeconds);
 }
 
-void test_clay_battery_settings_defaults(void) {
-    // Act
-    ClaySettings *settings = clay_reset_to_default_settings(clay_get_settings());
-
-    // Assert
-    TEST_ASSERT_EQUAL_INT(30, settings->LowBatteryThreshold);
-    TEST_ASSERT_EQUAL_INT(100, settings->BatteryWidth);
-    TEST_ASSERT_EQUAL_UINT8(GColorRed.argb, settings->BatteryLowColor.argb);
-
-#if defined(PBL_COLOR)
-    TEST_ASSERT_EQUAL_UINT8(GColorBlueMoon.argb, settings->ForecastTempColorM10.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorPictonBlue.argb, settings->ForecastTempColor0.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorGreen.argb, settings->ForecastTempColor10.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorChromeYellow.argb, settings->ForecastTempColor20.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorOrange.argb, settings->ForecastTempColor30.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorRed.argb, settings->ForecastTempColor40.argb);
-
-    TEST_ASSERT_EQUAL_UINT8(GColorLightGray.argb, settings->ForecastRainColor0.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorPictonBlue.argb, settings->ForecastRainColor3.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorBlueMoon.argb, settings->ForecastRainColor10.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorBlue.argb, settings->ForecastRainColor50.argb);
-    TEST_ASSERT_EQUAL_UINT8(GColorDukeBlue.argb, settings->ForecastRainColor100.argb);
-#endif
-}
-
 void test_clay_load_settings_detects_version_change_and_resets_sync(void) {
     mock_storage_set_version(SETTINGS_VERSION);
 
@@ -147,11 +122,153 @@ void test_clay_save_settings_does_not_reset_in_memory_settings(void) {
     TEST_ASSERT_EQUAL_UINT8(GColorRed.argb, loaded->BackgroundColor.argb);
 }
 
+// The config page is the authority for default values
+#define CONFIG_PAGE_PATH "src/js-config/configPage.js"
+static char s_config_page[65536];
+
+// Copies the raw default value of a config page item, e.g. `60`, `true` or `0xFFFFFF`
+static const char *config_page_default(const char *message_key) {
+    static char value[32];
+    char needle[96];
+    snprintf(needle, sizeof(needle), "\"messageKey\": \"%s\"", message_key);
+    const char *item = strstr(s_config_page, needle);
+    TEST_ASSERT_NOT_NULL_MESSAGE(item, message_key);
+
+    const char *next_item = strstr(item + 1, "\"messageKey\"");
+    const char *start = strstr(item, "\"defaultValue\":");
+    TEST_ASSERT_NOT_NULL_MESSAGE(start, message_key);
+    TEST_ASSERT_TRUE_MESSAGE(next_item == NULL || start < next_item, message_key);
+
+    start += strlen("\"defaultValue\":");
+    start += strspn(start, " \"");
+    const size_t length = strcspn(start, "\",\n");
+    TEST_ASSERT_LESS_THAN_MESSAGE(sizeof(value), length, message_key);
+    memcpy(value, start, length);
+    value[length] = '\0';
+    return value;
+}
+
+static int config_page_int(const char *message_key) {
+    const char *value = config_page_default(message_key);
+    if (strcmp(value, "true") == 0) return 1;
+    if (strcmp(value, "false") == 0) return 0;
+    return atoi(value);
+}
+
+// Same conversion as the SDK's GColorFromHEX()
+static uint8_t config_page_color(const char *message_key) {
+    const long hex = strtol(config_page_default(message_key), NULL, 16);
+    return 0b11000000 | ((hex >> 22) & 3) << 4 | ((hex >> 14) & 3) << 2 | ((hex >> 6) & 3);
+}
+
+#define ASSERT_DEFAULT_INT(field, key) \
+    TEST_ASSERT_EQUAL_INT_MESSAGE(config_page_int(key), settings->field, key)
+#define ASSERT_DEFAULT_COLOR(field) \
+    TEST_ASSERT_EQUAL_HEX8_MESSAGE(config_page_color(#field), settings->field.argb, #field)
+
+static ClaySettings *load_defaults_and_config_page(void) {
+    FILE *file = fopen(CONFIG_PAGE_PATH, "r");
+    TEST_ASSERT_NOT_NULL_MESSAGE(file, "The tests have to run in the repository root");
+    const size_t length = fread(s_config_page, 1, sizeof(s_config_page) - 1, file);
+    fclose(file);
+    TEST_ASSERT_LESS_THAN_MESSAGE(sizeof(s_config_page) - 1, length, "s_config_page is too small");
+    s_config_page[length] = '\0';
+    return clay_reset_to_default_settings(clay_get_settings());
+}
+
+void test_clay_default_values_match_config_page(void) {
+    const ClaySettings *settings = load_defaults_and_config_page();
+
+    TEST_ASSERT_EQUAL_STRING(config_page_default("Theme"), settings->ThemeValue);
+
+    // Limited by the platform
+    TEST_ASSERT_EQUAL_INT(
+        clamp_layout_row_count(config_page_int("LayoutRowCount")), settings->LayoutRowCount
+    );
+    ASSERT_DEFAULT_INT(Row0Widget, "Row0Widget");
+    ASSERT_DEFAULT_INT(Row1Widget, "Row1Widget");
+    ASSERT_DEFAULT_INT(Row2Widget, "Row2Widget");
+    ASSERT_DEFAULT_INT(Row3Widget, "Row3Widget");
+    ASSERT_DEFAULT_INT(Row4Widget, "Row4Widget");
+    ASSERT_DEFAULT_INT(Row5Widget, "Row5Widget");
+    ASSERT_DEFAULT_INT(Row6Widget, "Row6Widget");
+
+    ASSERT_DEFAULT_INT(ShowSeconds, "ShowSeconds");
+    ASSERT_DEFAULT_INT(ShowYear, "ShowYear");
+    ASSERT_DEFAULT_INT(ShowWeekdayAbbreviation, "ShowWeekdayAbbreviation");
+    ASSERT_DEFAULT_INT(WeekdayAbbreviationUppercase, "WeekdayAbbreviationUppercase");
+    ASSERT_DEFAULT_INT(DateZeroPadding, "DateZeroPadding");
+
+    ASSERT_DEFAULT_INT(WeatherUseSimulation, "WeatherUseSimulation");
+    ASSERT_DEFAULT_INT(WeatherUseApparentTemp, "WeatherUseApparentTemp");
+    ASSERT_DEFAULT_INT(WeatherSlot1, "WeatherSlot1");
+    ASSERT_DEFAULT_INT(WeatherSlot2, "WeatherSlot2");
+    ASSERT_DEFAULT_INT(WeatherSlot3, "WeatherSlot3");
+    ASSERT_DEFAULT_INT(SliderWeatherForecastPreviewHoursCount, "SliderWeatherForecastPreviewHoursCount");
+    ASSERT_DEFAULT_INT(WeatherUpdateIntervalMinutes, "WeatherUpdateIntervalMinutes");
+
+    ASSERT_DEFAULT_INT(LowBatteryThreshold, "LowBatteryThreshold");
+    ASSERT_DEFAULT_INT(BatteryWidth, "BatteryWidth");
+
+    ASSERT_DEFAULT_INT(DigitWidth, "SliderDigitWidth");
+    ASSERT_DEFAULT_INT(DotWidth, "SliderDotWidth");
+    ASSERT_DEFAULT_INT(DotHeight, "SliderDotHeight");
+    ASSERT_DEFAULT_INT(DotHorizontalGap, "SliderDotHorizontalGap");
+    ASSERT_DEFAULT_INT(DotVerticalGap, "SliderDotVerticalGap");
+    ASSERT_DEFAULT_INT(DotAutoScale, "ToggleDotAutoScale");
+    TEST_ASSERT_EQUAL_FLOAT(config_page_int("SliderDotScaleFactorPercent") / 100.0f, settings->DotScaleFactor);
+    TEST_ASSERT_EQUAL_FLOAT(config_page_int("SliderTimeRowRatioPercent") / 100.0f, settings->TimeRowRatio);
+}
+
+void test_clay_default_colors_match_config_page(void) {
+    const ClaySettings *settings = load_defaults_and_config_page();
+
+    ASSERT_DEFAULT_COLOR(BackgroundColor);
+    ASSERT_DEFAULT_COLOR(TimeTextColor);
+    ASSERT_DEFAULT_COLOR(DateTextColor);
+    ASSERT_DEFAULT_COLOR(WeekdayTextColor);
+    ASSERT_DEFAULT_COLOR(DateSeparatorColor);
+    ASSERT_DEFAULT_COLOR(BatteryFrameColor);
+    ASSERT_DEFAULT_COLOR(BatteryFillColor);
+    ASSERT_DEFAULT_COLOR(BatteryLowColor);
+    ASSERT_DEFAULT_COLOR(WeatherTextColor);
+    ASSERT_DEFAULT_COLOR(WeatherMaxTempColor);
+    ASSERT_DEFAULT_COLOR(WeatherCurrentTempColor);
+    ASSERT_DEFAULT_COLOR(WeatherMinTempColor);
+    ASSERT_DEFAULT_COLOR(WeatherAxisTickColor);
+    ASSERT_DEFAULT_COLOR(WeatherIndicatorColor);
+    ASSERT_DEFAULT_COLOR(WeatherSeparatorColor);
+    ASSERT_DEFAULT_COLOR(StepcountTextColor);
+    ASSERT_DEFAULT_COLOR(HeartrateTextColor);
+    ASSERT_DEFAULT_COLOR(ForecastTempColorM10);
+    ASSERT_DEFAULT_COLOR(ForecastTempColor0);
+    ASSERT_DEFAULT_COLOR(ForecastTempColor10);
+    ASSERT_DEFAULT_COLOR(ForecastTempColor20);
+    ASSERT_DEFAULT_COLOR(ForecastTempColor30);
+    ASSERT_DEFAULT_COLOR(ForecastTempColor40);
+    ASSERT_DEFAULT_COLOR(ForecastRainColor0);
+    ASSERT_DEFAULT_COLOR(ForecastRainColor3);
+    ASSERT_DEFAULT_COLOR(ForecastRainColor10);
+    ASSERT_DEFAULT_COLOR(ForecastRainColor50);
+    ASSERT_DEFAULT_COLOR(ForecastRainColor100);
+}
+
+void test_clay_sanitize_falls_back_to_default_update_interval(void) {
+    ClaySettings *settings = clay_reset_to_default_settings(clay_get_settings());
+    const int default_interval = settings->WeatherUpdateIntervalMinutes;
+
+    settings->WeatherUpdateIntervalMinutes = 0;
+    clay_sanitize_settings(settings);
+    TEST_ASSERT_EQUAL_INT(default_interval, settings->WeatherUpdateIntervalMinutes);
+}
+
 int main() {
     UNITY_BEGIN();
     // RUN_TEST(test_clay_load_settings_migrates_old_version);
     RUN_TEST(test_clay_load_settings_with_valid_version);
-    RUN_TEST(test_clay_battery_settings_defaults);
+    RUN_TEST(test_clay_default_values_match_config_page);
+    RUN_TEST(test_clay_default_colors_match_config_page);
+    RUN_TEST(test_clay_sanitize_falls_back_to_default_update_interval);
     RUN_TEST(test_clay_load_settings_detects_version_change_and_resets_sync);
     RUN_TEST(test_clay_load_settings_retains_sync_when_version_is_same);
     RUN_TEST(test_clay_save_settings_does_not_reset_in_memory_settings);

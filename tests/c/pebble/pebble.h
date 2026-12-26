@@ -104,18 +104,20 @@ typedef struct GColor {
 #define GColorMagenta   ((GColor){.argb = 0b11110011})
 #define GColorOrange    ((GColor){.argb = 0b11110100})
 #define GColorPurple    ((GColor){.argb = 0b11010010})
-#define GColorPictonBlue ((GColor){.argb = 0b11001011}) // Mock Picton Blue
+#define GColorPictonBlue ((GColor){.argb = 0b11011011}) // Mock Picton Blue
 #define GColorDarkGray   ((GColor){.argb = 0b11010101}) // Mock Dark Gray
-#define GColorBlueMoon   ((GColor){.argb = 0b11000110}) // Mock Blue Moon
+#define GColorBlueMoon   ((GColor){.argb = 0b11000111}) // Mock Blue Moon
+#define GColorCobaltBlue ((GColor){.argb = 0b11000110}) // Mock Cobalt Blue
 #define GColorChromeYellow ((GColor){.argb = 0b11111000}) // Mock Chrome Yellow
 #define GColorVividCerulean ((GColor){.argb = 0b11001011}) // Mock Vivid Cerulean
 #define GColorLightGray  ((GColor){.argb = 0b11101010}) // Mock Light Gray
 #define GColorDukeBlue   ((GColor){.argb = 0b11000010}) // Mock Duke Blue
+#define GColorOxfordBlue ((GColor){.argb = 0b11000001}) // Mock Oxford Blue
 #define GColorClear     ((GColor){.argb = 0b00000000}) // Mock GColorClear
 #define GColorPastelYellow ((GColor){.argb = 0b11111110})
 #define GColorMintGreen   ((GColor){.argb = 0b11101110})
-#define GColorBrilliantRose ((GColor){.argb = 0b11110010})
-#define GColorRajah       ((GColor){.argb = 0b11111010})
+#define GColorBrilliantRose ((GColor){.argb = 0b11110110})
+#define GColorRajah       ((GColor){.argb = 0b11111001})
 
 // Mock gcolor_equal function
 static inline bool gcolor_equal(GColor c1, GColor c2) {
