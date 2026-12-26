@@ -43,6 +43,10 @@ Pebble.addEventListener('webviewclosed', function (e) {
     });
 });
 
+// Whether settings have been sent since the launch, so the ones of an earlier launch don't have to be sent again
+let hasSentSettings = false;
+let isSendingSettings = false;
+
 /**
  * Sends settings to the watch, and remembers whether it received them. If not, they are sent again at the next launch.
  * @param {object} settingsDictionary - The message with the settings.
@@ -50,12 +54,15 @@ Pebble.addEventListener('webviewclosed', function (e) {
  * @returns {void}
  */
 function sendSettingsToWatch(settingsDictionary, onDone = () => {}) {
+    hasSentSettings = true;
+    isSendingSettings = true;
     Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, true);
     sendDictToWatch(
         settingsDictionary,
         'Settings sent to Pebble successfully!',
         'Error sending settings to Pebble!',
         function (received) {
+            isSendingSettings = false;
             Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, !received);
             onDone();
         }
@@ -87,25 +94,34 @@ const PHONE_READY_RETRY_DELAY_MS = 2000;
  * @returns {void}
  */
 function sendPhoneReady(attemptsLeft = PHONE_READY_ATTEMPTS) {
-    Pebble.sendAppMessage({PhoneReady: 1}, () => {
-        if (Persistence.getJson(StorageKeys.SETTINGS_UNDELIVERED_KEY)) {
-            logger.info('The watch did not receive the latest settings, sending them again');
-            sendAllSettings();
+    sendDictToWatch(
+        {PhoneReady: 1},
+        'The watch knows that the phone is ready',
+        'The watch did not receive PhoneReady, attempts left: ' + (attemptsLeft - 1),
+        function (received) {
+            if (!received) {
+                if (attemptsLeft > 1) {
+                    setTimeout(() => sendPhoneReady(attemptsLeft - 1), PHONE_READY_RETRY_DELAY_MS);
+                }
+            } else if (!hasSentSettings && Persistence.getJson(StorageKeys.SETTINGS_UNDELIVERED_KEY)) {
+                logger.info('The watch did not receive the latest settings, sending them again');
+                sendAllSettings();
+            }
         }
-    }, () => {
-        logger.error('The watch did not receive PhoneReady, attempts left: ' + (attemptsLeft - 1));
-        if (attemptsLeft > 1) {
-            setTimeout(() => sendPhoneReady(attemptsLeft - 1), PHONE_READY_RETRY_DELAY_MS);
-        }
-    });
+    );
 }
 
 /**
- * Sends all settings to the watch.
+ * Sends all settings to the watch, unless they are already on the way: the watch may repeat its request at launch.
  * @param {function(): void} [onDone] - Called after the message was received or failed.
  * @returns {void}
  */
 function sendAllSettings(onDone = () => {}) {
+    if (isSendingSettings) {
+        logger.info('The settings are already being sent.');
+        onDone();
+        return;
+    }
     const settingsJson = config.getClaySettings().toJSON();
     if (settingsJson) {
         sendSettingsToWatch(Clay.prepareSettingsForAppMessage(settingsJson), onDone);
@@ -125,7 +141,7 @@ Pebble.addEventListener('appmessage',
         if ("AppReady" in dict) {
             onAppReady();
         }
-        // One message at a time: the watch drops messages while it is busy
+        // The settings first, as they may affect the weather widgets
         const answerWeather = "RequestWeatherData" in dict ? onRequestWeatherData : () => {};
         if ("RequestSettings" in dict) {
             sendAllSettings(answerWeather);
@@ -140,5 +156,5 @@ function onAppReady() {
 }
 
 function onRequestWeatherData() {
-    weather.getWeather();
+    weather.answerWeatherRequest();
 }

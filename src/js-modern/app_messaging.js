@@ -1,26 +1,59 @@
 import {logger} from './logger.js';
 
+// Continue with the next message if the phone app never reports a result
+const RESULT_TIMEOUT_MS = 30 * 1000;
+
+// The watch drops messages that arrive while it is still busy with the previous one, so only one is sent at a time
+const queue = [];
+let isSending = false;
+
+function sendNext() {
+    if (isSending || queue.length === 0) {
+        return;
+    }
+    isSending = true;
+    const {dictionary, onResult} = queue.shift();
+
+    let isFinished = false;
+    let timer = null;
+    const finish = received => {
+        if (isFinished) {
+            return;
+        }
+        isFinished = true;
+        clearTimeout(timer);
+        isSending = false;
+        try {
+            onResult(received);
+        } finally {
+            sendNext();
+        }
+    };
+    timer = setTimeout(() => finish(false), RESULT_TIMEOUT_MS);
+    Pebble.sendAppMessage(dictionary, () => finish(true), () => finish(false));
+}
+
 /**
- * Sends a dictionary to the watch and logs the result.
+ * Sends a dictionary to the watch, after all earlier ones, and logs the result.
  * @param {object} dictionary - The message.
  * @param {string} successMessage - Logged when the watch received the message.
  * @param {string} errorMessage - Logged when sending failed.
- * @param {function(boolean): void} [onDone] - Called after the message was received (true) or failed (false). The watch
- * drops messages that arrive while it is still busy with the previous one, so use this to send several in a row.
+ * @param {function(boolean): void} [onDone] - Called after the message was received (true) or failed (false).
  * @returns {void}
  */
 export function sendDictToWatch(dictionary, successMessage, errorMessage, onDone = () => {}) {
-    Pebble.sendAppMessage(
+    queue.push({
         dictionary,
-        function (e) {
-            logger.info(successMessage);
-            onDone(true);
-        },
-        function (e) {
-            logger.error(errorMessage);
-            onDone(false);
+        onResult: received => {
+            if (received) {
+                logger.info(successMessage);
+            } else {
+                logger.error(errorMessage);
+            }
+            onDone(received);
         }
-    );
+    });
+    sendNext();
 }
 
 /**
