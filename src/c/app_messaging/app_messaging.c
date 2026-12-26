@@ -8,36 +8,132 @@
 #include "../ui/watch_layout.h"
 #include "../ui/layer/weather_forecast.h"
 
-void queue_message(const uint32_t key, const int value) {
-    DictionaryIterator *iter;
-    app_message_outbox_begin(&iter);
-    if (iter == NULL) {
+// Requests for the phone. The outbox can only hold a single message, so requests are collected here, sent together in one
+// message and kept until the phone has acknowledged them.
+typedef enum PhoneRequest {
+    PHONE_REQUEST_APP_READY = 1 << 0,
+    PHONE_REQUEST_SETTINGS = 1 << 1,
+    PHONE_REQUEST_WEATHER = 1 << 2,
+} PhoneRequest;
+
+#define RETRY_DELAY_MIN_MS 1000
+#define RETRY_DELAY_MAX_MS (60 * 1000)
+
+static uint8_t s_pending_requests = 0;
+static uint8_t s_in_flight_requests = 0;
+static AppTimer *s_retry_timer = NULL;
+static uint32_t s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+
+static void send_pending_requests();
+
+// Ask the system instead of phone_connection, whose state is only valid once the window is loaded
+static bool is_phone_connected() {
+    return connection_service_peek_pebble_app_connection();
+}
+
+static void cancel_retry_timer() {
+    if (s_retry_timer != NULL) {
+        app_timer_cancel(s_retry_timer);
+        s_retry_timer = NULL;
+    }
+}
+
+static void on_retry_timer(void *data) {
+    s_retry_timer = NULL;
+    send_pending_requests();
+}
+
+/**
+ * Try again later, with a delay that doubles after every failure (PebbleKit JS may not be ready yet).
+ * When the maximum delay is reached only the settings request is kept, since nothing else would request them again.
+ * While the phone is disconnected all requests are kept without a timer, see app_messaging_connection_changed().
+ */
+static void schedule_retry() {
+    if (s_retry_timer != NULL || !is_phone_connected()) {
         return;
     }
-    dict_write_uint8(iter, key, value);
+
+    if (s_retry_delay_ms >= RETRY_DELAY_MAX_MS) {
+        s_pending_requests &= PHONE_REQUEST_SETTINGS;
+        if (!s_pending_requests) {
+            APP_LOG(APP_LOG_LEVEL_WARNING, "Phone doesn't answer, giving up");
+            s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+            return;
+        }
+    }
+
+    s_retry_timer = app_timer_register(s_retry_delay_ms, on_retry_timer, NULL);
+    s_retry_delay_ms *= 2;
+    if (s_retry_delay_ms > RETRY_DELAY_MAX_MS) {
+        s_retry_delay_ms = RETRY_DELAY_MAX_MS;
+    }
+}
+
+static void send_pending_requests() {
+    if (!s_pending_requests || s_in_flight_requests) {
+        // If a message is in flight, the outbox callbacks continue with the pending requests
+        return;
+    }
+    if (!is_phone_connected()) {
+        APP_LOG(APP_LOG_LEVEL_DEBUG, "Phone not connected, sending requests after the reconnect");
+        return;
+    }
+
+    DictionaryIterator *iter = NULL;
+    AppMessageResult result = app_message_outbox_begin(&iter);
+    if (result != APP_MSG_OK || iter == NULL) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Error preparing the outbox: %d", (int) result);
+        schedule_retry();
+        return;
+    }
+
+    if (s_pending_requests & PHONE_REQUEST_APP_READY) {
+        dict_write_uint8(iter, MESSAGE_KEY_AppReady, 1);
+    }
+    if (s_pending_requests & PHONE_REQUEST_SETTINGS) {
+        dict_write_uint8(iter, MESSAGE_KEY_RequestSettings, 1);
+    }
+    if (s_pending_requests & PHONE_REQUEST_WEATHER) {
+        dict_write_uint8(iter, MESSAGE_KEY_RequestWeatherData, 1);
+    }
     dict_write_end(iter);
+
+    result = app_message_outbox_send();
+    if (result != APP_MSG_OK) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Error sending the outbox: %d", (int) result);
+        schedule_retry();
+        return;
+    }
+
+    s_in_flight_requests = s_pending_requests;
+    s_pending_requests = 0;
+    cancel_retry_timer();
+}
+
+void app_messaging_connection_changed(const bool connected) {
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    if (connected) {
+        send_pending_requests();
+    } else {
+        cancel_retry_timer();
+    }
+}
+
+static void request_from_phone(const uint8_t requests) {
+    s_pending_requests |= requests & ~s_in_flight_requests;
+    send_pending_requests();
 }
 
 void app_messaging_send_app_ready() {
-    queue_message(MESSAGE_KEY_AppReady, 1);
-    app_message_outbox_send();
+    request_from_phone(PHONE_REQUEST_APP_READY);
 }
 
 void app_messaging_send_app_ready_and_request_settings() {
-    DictionaryIterator *iter;
-    app_message_outbox_begin(&iter);
-    if (iter == NULL) {
-        return;
-    }
-    dict_write_uint8(iter, MESSAGE_KEY_AppReady, 1);
-    dict_write_uint8(iter, MESSAGE_KEY_RequestSettings, 1);
-    dict_write_end(iter);
-    app_message_outbox_send();
+    request_from_phone(PHONE_REQUEST_APP_READY | PHONE_REQUEST_SETTINGS);
 }
 
-void app_messaging_request_settings() {
-    queue_message(MESSAGE_KEY_RequestSettings, 1);
-    app_message_outbox_send();
+void app_messaging_request_weather() {
+    request_from_phone(PHONE_REQUEST_WEATHER);
 }
 
 static int hex_to_int(const char *hex_str) {
@@ -121,8 +217,6 @@ static void process_weather_data(
     Tuple *rain_forecast_encoded_tuple,
     Tuple *forecast_start_ts_tuple
 ) {
-    static int s_forecast_scratch[WEATHER_FORECAST_MAX_POINTS];
-
     weather_init_data(); // Ensure initialized flag is set if it wasn't already
     WeatherData *weatherData = weather_get_data();
 
@@ -151,50 +245,13 @@ static void process_weather_data(
         weatherData->RainPopPercent = tuple_to_int(rain_pop_percent_tuple);
     }
 
-    if (weatherData->is_temp_forecast_dynamic_alloc) {
-        if (weatherData->TemperatureForecast) {
-            free(weatherData->TemperatureForecast);
-        }
-        weatherData->is_temp_forecast_dynamic_alloc = false;
-    }
-
-    if (weatherData->is_rain_forecast_dynamic_alloc) {
-        if (weatherData->RainForecastMmX10) {
-            free(weatherData->RainForecastMmX10);
-        }
-        weatherData->is_rain_forecast_dynamic_alloc = false;
-    }
-
-    weatherData->TemperatureForecast = NULL;
-    weatherData->TemperatureForecastCount = 0;
-    weatherData->RainForecastMmX10 = NULL;
-    weatherData->RainForecastMmX10Count = 0;
-
-    if (temp_forecast_encoded_tuple) {
-        int count = parse_forecast_tuple_to_array(temp_forecast_encoded_tuple, s_forecast_scratch, WEATHER_FORECAST_MAX_POINTS);
-
-        if (count > 0) {
-            weatherData->TemperatureForecast = malloc(count * sizeof(int));
-            if (weatherData->TemperatureForecast) {
-                memcpy(weatherData->TemperatureForecast, s_forecast_scratch, count * sizeof(int));
-                weatherData->TemperatureForecastCount = count;
-                weatherData->is_temp_forecast_dynamic_alloc = true;
-            }
-        }
-    }
-
-    if (rain_forecast_encoded_tuple) {
-        int count = parse_forecast_tuple_to_array(rain_forecast_encoded_tuple, s_forecast_scratch, WEATHER_FORECAST_MAX_POINTS);
-
-        if (count > 0) {
-            weatherData->RainForecastMmX10 = malloc(count * sizeof(int));
-            if (weatherData->RainForecastMmX10) {
-                memcpy(weatherData->RainForecastMmX10, s_forecast_scratch, count * sizeof(int));
-                weatherData->RainForecastMmX10Count = count;
-                weatherData->is_rain_forecast_dynamic_alloc = true;
-            }
-        }
-    }
+    // The count is 0 if the message contains no forecast
+    weatherData->TemperatureForecastCount = parse_forecast_tuple_to_array(
+        temp_forecast_encoded_tuple, weatherData->TemperatureForecast, WEATHER_FORECAST_MAX_POINTS
+    );
+    weatherData->RainForecastMmX10Count = parse_forecast_tuple_to_array(
+        rain_forecast_encoded_tuple, weatherData->RainForecastMmX10, WEATHER_FORECAST_MAX_POINTS
+    );
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,
@@ -496,10 +553,16 @@ static void inbox_dropped_callback(AppMessageResult reason, void *context) {
 
 static void outbox_failed_callback(DictionaryIterator *iterator, AppMessageResult reason, void *context) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox send failed! %d", (int) reason);
+    s_pending_requests |= s_in_flight_requests;
+    s_in_flight_requests = 0;
+    schedule_retry();
 }
 
 static void outbox_sent_callback(DictionaryIterator *iterator, void *context) {
     APP_LOG(APP_LOG_LEVEL_INFO, "Outbox send success!");
+    s_in_flight_requests = 0;
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    send_pending_requests();
 }
 
 void app_messaging_initialize() {

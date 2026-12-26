@@ -18,7 +18,6 @@ time_t mock_time(time_t *t) {
 #include "pebble/pebble.h"
 
 // Define Pebble message keys that are normally generated
-uint32_t MESSAGE_KEY_RequestWeatherData = 1001;
 uint32_t MESSAGE_KEY_WEATHER_TEMPERATURE_CURRENT = 1002;
 uint32_t MESSAGE_KEY_WEATHER_CONDITION = 1003;
 uint32_t MESSAGE_KEY_WEATHER_TEMPERATURE_MAX = 1004;
@@ -60,7 +59,14 @@ void layer_set_frame(Layer *layer, GRect frame) {
 
 int dotted_text_layer_get_content_width(DottedTextLayer *layer) { return 10; }
 
+// Texts of the layers in the order they were set
+static char s_shown_texts[8][16];
+static int s_shown_text_count = 0;
+
 void dotted_text_layer_set_text(DottedTextLayer *layer, char *text) {
+    if (s_shown_text_count < 8) {
+        snprintf(s_shown_texts[s_shown_text_count++], sizeof(s_shown_texts[0]), "%s", text ? text : "");
+    }
 }
 
 void dotted_text_layer_set_color(DottedTextLayer *layer, GColor color) {
@@ -105,6 +111,9 @@ LayerBuilder layer_builder(Layer *parent, LayerLayout layout) {
 
 bool phone_connection_is_connected() { return s_mock_connected; }
 
+static int s_weather_request_count = 0;
+void app_messaging_request_weather() { s_weather_request_count++; }
+
 void update_weather_forecast() {
 }
 
@@ -117,6 +126,10 @@ void weather_forecast_tick_update() {
 void setUp(void) {
     s_mock_time = 1000000; // Arbitrary start time
     s_mock_connected = true;
+    s_weather_request_count = 0;
+    s_mock_active_timer_count = 0;
+    s_update_timer = NULL;
+    memset(&s_weather_data, 0, sizeof(WeatherData));
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.WeatherUpdateIntervalMinutes = 15;
     s_settings.LayoutRowCount = 1;
@@ -142,24 +155,22 @@ void test_weather_get_current_temp_no_forecast(void) {
 }
 
 void test_weather_get_current_temp_before_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time + 100, // Forecast starts in future
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     TEST_ASSERT_EQUAL_INT(20, weather_get_current_temp(&data));
 }
 
 void test_weather_get_current_temp_at_start(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time,
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // At exactly the start, it should still return CurrentTemperature (index 0)
@@ -167,12 +178,11 @@ void test_weather_get_current_temp_at_start(void) {
 }
 
 void test_weather_get_current_temp_closest_to_first_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (7 * 60), // 7 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // 7 mins is < 7.5 mins (half of 15), so index 0
@@ -180,12 +190,11 @@ void test_weather_get_current_temp_closest_to_first_forecast(void) {
 }
 
 void test_weather_get_current_temp_closest_to_second_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (8 * 60), // 8 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // 8 mins is > 7.5 mins, so index 1
@@ -193,12 +202,11 @@ void test_weather_get_current_temp_closest_to_second_forecast(void) {
 }
 
 void test_weather_get_current_temp_later_forecast(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (30 * 60), // 30 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // 30 mins is exactly index 2
@@ -206,12 +214,11 @@ void test_weather_get_current_temp_later_forecast(void) {
 }
 
 void test_weather_get_current_temp_clamped(void) {
-    int forecast[] = {25, 26, 27};
     WeatherData data = {
         .CurrentTemperature = 20,
         .ForecastStartTimestamp = s_mock_time - (100 * 60), // 100 mins ago
         .TemperatureForecastCount = 3,
-        .TemperatureForecast = forecast
+        .TemperatureForecast = {25, 26, 27}
     };
 
     // Should be clamped to last index
@@ -232,13 +239,9 @@ void test_weather_persistence_save_restore(void) {
         .CurrentConditions = "Sunny",
         .is_dirty = true
     };
-    int temp_forecast[70];
-    for (int i = 0; i < 70; i++) temp_forecast[i] = i;
-    data.TemperatureForecast = temp_forecast;
+    for (int i = 0; i < 70; i++) data.TemperatureForecast[i] = i;
 
-    int rain_forecast[10];
-    for (int i = 0; i < 10; i++) rain_forecast[i] = i * 2;
-    data.RainForecastMmX10 = rain_forecast;
+    for (int i = 0; i < 10; i++) data.RainForecastMmX10[i] = i * 2;
 
     // 2. Save
     save_current_weather_data(&data);
@@ -246,7 +249,6 @@ void test_weather_persistence_save_restore(void) {
     // 3. Reset runtime state
     memset(&s_weather_data, 0, sizeof(WeatherData));
     s_weather_data_initialized = false;
-    ensure_runtime_forecast_storage();
 
     // 4. Restore
     restore_saved_weather_data();
@@ -285,12 +287,12 @@ void test_weather_init_data_expired(void) {
 
     // 2. Initialize
     s_weather_data_initialized = false;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     weather_init_data();
 
     // 3. Verify: should be cleared, but NOT request update (which is done via window load now)
     TEST_ASSERT_EQUAL_INT(0, s_weather_data.CurrentTemperature);
-    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_request_count);
 }
 
 void test_weather_init_data_valid(void) {
@@ -307,36 +309,36 @@ void test_weather_init_data_valid(void) {
 
     // 2. Initialize
     s_weather_data_initialized = false;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     weather_init_data();
 
     // 3. Verify: should keep data and NOT request update immediately
     TEST_ASSERT_EQUAL_INT(25, s_weather_data.CurrentTemperature);
-    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_request_count);
 }
 
 void test_weather_check_and_request_update_disconnected(void) {
     s_mock_connected = false;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     weather_check_and_request_update();
-    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_request_count);
 }
 
 void test_weather_check_and_request_update_simulation(void) {
     s_mock_connected = true;
     s_settings.WeatherUseSimulation = true;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     weather_check_and_request_update();
-    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
     s_settings.WeatherUseSimulation = false;
 }
 
 void test_weather_check_and_request_update_no_data(void) {
     s_mock_connected = true;
     s_weather_data.ForecastStartTimestamp = 0;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     weather_check_and_request_update();
-    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_check_and_request_update_expired(void) {
@@ -344,13 +346,13 @@ void test_weather_check_and_request_update_expired(void) {
     s_settings.SliderWeatherForecastPreviewHoursCount = 6;
     s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600); // 7 hours ago
     s_weather_data.CurrentTemperature = 10;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     
     weather_check_and_request_update();
     
     TEST_ASSERT_EQUAL_INT(0, s_weather_data.CurrentTemperature);
     TEST_ASSERT_EQUAL_INT(0, s_weather_data.ForecastStartTimestamp);
-    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_check_and_request_update_older_than_threshold(void) {
@@ -359,13 +361,13 @@ void test_weather_check_and_request_update_older_than_threshold(void) {
     s_settings.WeatherUpdateIntervalMinutes = 15;
     s_weather_data.ForecastStartTimestamp = s_mock_time - (20 * 60); // 20 mins ago (older than 15 min threshold)
     s_weather_data.CurrentTemperature = 25;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     
     weather_check_and_request_update();
     
     // Should NOT clear the current weather data, but SHOULD request update
     TEST_ASSERT_EQUAL_INT(25, s_weather_data.CurrentTemperature);
-    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_check_and_request_update_fresh(void) {
@@ -374,19 +376,19 @@ void test_weather_check_and_request_update_fresh(void) {
     s_settings.WeatherUpdateIntervalMinutes = 15;
     s_weather_data.ForecastStartTimestamp = s_mock_time - (10 * 60); // 10 mins ago (fresher than 15 min threshold)
     s_weather_data.CurrentTemperature = 25;
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     
     weather_check_and_request_update();
     
     // Should NOT clear and should NOT request update
     TEST_ASSERT_EQUAL_INT(25, s_weather_data.CurrentTemperature);
-    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_request_count);
 }
 
 void test_weather_request_update(void) {
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     weather_request_update();
-    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_tick_update_expired(void) {
@@ -452,10 +454,6 @@ void test_weather_deinit_data(void) {
     s_weather_data.CurrentTemperature = 35;
     s_weather_data.ForecastStartTimestamp = s_mock_time;
     s_weather_data.is_dirty = true;
-    s_weather_data.TemperatureForecast = malloc(10 * sizeof(int));
-    s_weather_data.is_temp_forecast_dynamic_alloc = true;
-    s_weather_data.RainForecastMmX10 = malloc(10 * sizeof(int));
-    s_weather_data.is_rain_forecast_dynamic_alloc = true;
 
     // deinit_weather_data should now save to persist because is_dirty is true
     deinit_weather_data();
@@ -464,10 +462,6 @@ void test_weather_deinit_data(void) {
     persist_read_data(WEATHER_DATA_KEY, &persisted, sizeof(PersistedWeatherData));
     TEST_ASSERT_EQUAL_INT(35, persisted.CurrentTemperature);
 
-    TEST_ASSERT_NULL(s_weather_data.TemperatureForecast);
-    TEST_ASSERT_NULL(s_weather_data.RainForecastMmX10);
-    TEST_ASSERT_FALSE(s_weather_data.is_temp_forecast_dynamic_alloc);
-    TEST_ASSERT_FALSE(s_weather_data.is_rain_forecast_dynamic_alloc);
     TEST_ASSERT_FALSE(s_weather_data.is_dirty);
 }
 
@@ -532,15 +526,15 @@ void test_weather_updates_ignored_if_inactive(void) {
     // Set widget to inactive
     s_settings.LayoutRowCount = 1;
     s_settings.Row0Widget = WIDGET_WEATHER_FORECAST + 10; // inactive
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
 
     // Call request update
     weather_request_update();
-    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_request_count);
 
     // Call check and request update
     weather_check_and_request_update();
-    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_request_count);
 }
 
 void test_weather_get_current_temp_null(void) {
@@ -578,6 +572,40 @@ void test_weather_layer_update_proc_all_slots(void) {
     destroy_weather_layer(layer);
 }
 
+static void assert_weather_slots_show(const char *current, const char *max, const char *min) {
+    s_settings.WeatherSlot1 = WEATHER_VALUE_TYPE_CURRENT;
+    s_settings.WeatherSlot2 = WEATHER_VALUE_TYPE_MAX;
+    s_settings.WeatherSlot3 = WEATHER_VALUE_TYPE_MIN;
+
+    s_shown_text_count = 0;
+    Layer *layer = create_weather_layer((LayerBuilder){.bounds = GRect(0, 0, 144, 40)});
+    TEST_ASSERT_EQUAL_INT(3, s_shown_text_count);
+    TEST_ASSERT_EQUAL_STRING(current, s_shown_texts[0]);
+    TEST_ASSERT_EQUAL_STRING(max, s_shown_texts[1]);
+    TEST_ASSERT_EQUAL_STRING(min, s_shown_texts[2]);
+    destroy_weather_layer(layer);
+}
+
+void test_weather_layer_shows_dashes_without_data(void) {
+    // Before the first fetch, and after a clear message from the phone (all values are 0)
+    assert_weather_slots_show("--", "--", "--");
+}
+
+void test_weather_layer_shows_dashes_after_expiry(void) {
+    s_settings.SliderWeatherForecastPreviewHoursCount = 6;
+    s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600);
+    s_weather_data.CurrentTemperature = 21;
+    weather_tick_update();
+    assert_weather_slots_show("--", "--", "--");
+}
+
+void test_weather_layer_shows_real_zero_degrees(void) {
+    s_weather_data.ForecastStartTimestamp = s_mock_time;
+    s_weather_data.MaxTemperature = 3;
+    s_weather_data.MinTemperature = -5;
+    assert_weather_slots_show("0", "3", "-5");
+}
+
 void test_weather_layer_auto_scale(void) {
     s_settings.DotAutoScale = true;
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 40) };
@@ -587,20 +615,14 @@ void test_weather_layer_auto_scale(void) {
 }
 
 void test_on_scheduled_update_triggered(void) {
-    s_app_message_outbox_send_count = 0;
+    s_weather_request_count = 0;
     on_scheduled_update_triggered(NULL);
-    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_clamp_forecast_count(void) {
     TEST_ASSERT_EQUAL_INT(0, clamp_forecast_count(-5));
     TEST_ASSERT_EQUAL_INT(WEATHER_FORECAST_MAX_POINTS, clamp_forecast_count(9999));
-}
-
-void test_weather_sanitize_no_null_terminator(void) {
-    memset(s_weather_data.CurrentConditions, 'A', sizeof(s_weather_data.CurrentConditions));
-    sanitize_weather_data();
-    TEST_ASSERT_EQUAL_CHAR('\0', s_weather_data.CurrentConditions[0]);
 }
 
 void test_weather_widget_active_other_rows(void) {
@@ -690,19 +712,14 @@ void test_weather_save_restore_large_rain_forecast(void) {
         .CurrentConditions = "Rainy",
         .is_dirty = true
     };
-    int temp_forecast[10];
-    for (int i = 0; i < 10; i++) temp_forecast[i] = i;
-    data.TemperatureForecast = temp_forecast;
+    for (int i = 0; i < 10; i++) data.TemperatureForecast[i] = i;
 
-    int rain_forecast[70];
-    for (int i = 0; i < 70; i++) rain_forecast[i] = i * 2;
-    data.RainForecastMmX10 = rain_forecast;
+    for (int i = 0; i < 70; i++) data.RainForecastMmX10[i] = i * 2;
 
     save_current_weather_data(&data);
 
     memset(&s_weather_data, 0, sizeof(WeatherData));
     s_weather_data_initialized = false;
-    ensure_runtime_forecast_storage();
 
     restore_saved_weather_data();
 
@@ -712,10 +729,73 @@ void test_weather_save_restore_large_rain_forecast(void) {
     }
 }
 
-void test_weather_cancel_timer(void) {
-    s_update_timer = (AppTimer *)1;
-    cancel_update_timer();
-    TEST_ASSERT_NULL(s_update_timer);
+void test_weather_updates_scheduled_with_forecast_widget_only(void) {
+    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST;
+
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    // Every trigger requests an update and schedules exactly one next trigger
+    mock_timer_fire();
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    weather_stop_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_weather_updates_not_scheduled_without_weather_widget(void) {
+    s_settings.Row0Widget = WIDGET_TIME;
+
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+    weather_stop_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_weather_updates_survive_layout_reload_with_a_single_timer(void) {
+    weather_start_updates();
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    // Layout reload: the weather widget is replaced by the forecast widget
+    weather_stop_updates();
+    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST;
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    // Layout reload: all weather widgets are removed
+    weather_stop_updates();
+    s_settings.Row0Widget = WIDGET_TIME;
+    weather_start_updates();
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_weather_expired_data_is_requested_once(void) {
+    s_settings.SliderWeatherForecastPreviewHoursCount = 6;
+    s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600);
+
+    weather_tick_update();
+    TEST_ASSERT_EQUAL_INT(0, s_weather_data.ForecastStartTimestamp);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
+
+    // The phone doesn't answer: leave it to the scheduled updates instead of requesting on every tick
+    for (int i = 0; i < 10; i++) {
+        s_mock_time += 60;
+        weather_tick_update();
+    }
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
+}
+
+void test_weather_expired_data_is_requested_if_the_layer_is_drawn_before_the_tick(void) {
+    s_settings.SliderWeatherForecastPreviewHoursCount = 6;
+    s_weather_data_initialized = true;
+    s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600);
+
+    weather_get_data(); // called when a layer is drawn
+    weather_tick_update();
+
+    TEST_ASSERT_EQUAL_INT(1, s_weather_request_count);
 }
 
 void test_weather_layer_update_proc_separators_null(void) {
@@ -729,16 +809,6 @@ void test_weather_layer_update_proc_separators_null(void) {
     weather_layer_update_proc(layer, NULL);
     
     destroy_weather_layer(layer);
-}
-
-void test_weather_outbox_failure(void) {
-    s_mock_app_message_outbox_begin_result = APP_MSG_INTERNAL_ERROR;
-    weather_request_update();
-    s_mock_app_message_outbox_begin_result = APP_MSG_OK;
-
-    s_mock_app_message_outbox_send_result = APP_MSG_INTERNAL_ERROR;
-    weather_request_update();
-    s_mock_app_message_outbox_send_result = APP_MSG_OK;
 }
 
 int main() {
@@ -773,17 +843,22 @@ int main() {
     RUN_TEST(test_weather_get_current_temp_null);
     RUN_TEST(test_weather_deinit_not_initialized);
     RUN_TEST(test_weather_layer_update_proc_all_slots);
+    RUN_TEST(test_weather_layer_shows_dashes_without_data);
+    RUN_TEST(test_weather_layer_shows_dashes_after_expiry);
+    RUN_TEST(test_weather_layer_shows_real_zero_degrees);
     RUN_TEST(test_weather_layer_auto_scale);
     RUN_TEST(test_on_scheduled_update_triggered);
     RUN_TEST(test_weather_clamp_forecast_count);
-    RUN_TEST(test_weather_sanitize_no_null_terminator);
     RUN_TEST(test_weather_widget_active_other_rows);
     RUN_TEST(test_weather_interval_less_than_zero);
     RUN_TEST(test_save_weather_simulation_or_null);
     RUN_TEST(test_weather_get_data_already_initialized);
     RUN_TEST(test_weather_save_restore_large_rain_forecast);
-    RUN_TEST(test_weather_cancel_timer);
+    RUN_TEST(test_weather_updates_scheduled_with_forecast_widget_only);
+    RUN_TEST(test_weather_updates_not_scheduled_without_weather_widget);
+    RUN_TEST(test_weather_updates_survive_layout_reload_with_a_single_timer);
+    RUN_TEST(test_weather_expired_data_is_requested_once);
+    RUN_TEST(test_weather_expired_data_is_requested_if_the_layer_is_drawn_before_the_tick);
     RUN_TEST(test_weather_layer_update_proc_separators_null);
-    RUN_TEST(test_weather_outbox_failure);
     return UNITY_END();
 }

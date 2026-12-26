@@ -16,11 +16,9 @@ typedef struct WeatherData {
     int RainPopPercent; // 0..100
     time_t ForecastStartTimestamp;
     int TemperatureForecastCount;
-    int *TemperatureForecast;
+    int TemperatureForecast[WEATHER_FORECAST_MAX_POINTS];
     int RainForecastMmX10Count;
-    int *RainForecastMmX10;
-    bool is_temp_forecast_dynamic_alloc;
-    bool is_rain_forecast_dynamic_alloc;
+    int RainForecastMmX10[WEATHER_FORECAST_MAX_POINTS];
     bool is_dirty;
     char CurrentConditions[48];
 } WeatherData;
@@ -33,9 +31,15 @@ void weather_check_and_request_update();
 
 void weather_request_update();
 
+// start requesting weather updates periodically, if the layout contains any weather widget
+void weather_start_updates();
+
+// stop the periodic weather updates
+void weather_stop_updates();
+
 void weather_tick_update();
 
-// update all weather layer instances (backward compatible wrapper)
+// update all weather layer instances
 void update_weather();
 
 // create the layer (returns the created layer)

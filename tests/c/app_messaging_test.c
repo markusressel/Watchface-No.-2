@@ -7,6 +7,7 @@
 // Mock MESSAGE_KEYs
 uint32_t MESSAGE_KEY_AppReady = 1;
 uint32_t MESSAGE_KEY_RequestSettings = 2;
+uint32_t MESSAGE_KEY_RequestWeatherData = 109;
 uint32_t MESSAGE_KEY_Theme = 3;
 uint32_t MESSAGE_KEY_BackgroundColor = 4;
 uint32_t MESSAGE_KEY_TimeTextColor = 5;
@@ -145,6 +146,25 @@ Tuple *my_dict_find(const DictionaryIterator *iter, uint32_t key) {
 #include "../../src/c/app_messaging/forecast_series.c"
 #include "../../src/c/app_messaging/app_messaging.c"
 
+// Start every test with an idle outbox and without queued requests, like after an app launch
+static void reset_messaging(void) {
+    s_mock_app_message_outbox_begin_result = APP_MSG_OK;
+    s_mock_app_message_outbox_send_result = APP_MSG_OK;
+    app_messaging_initialize();
+    s_mock_outbox_tracks_in_flight = true;
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    for (int i = 0; i < 10 && (s_mock_outbox_in_flight || s_mock_active_timer_count > 0); i++) {
+        if (s_mock_outbox_in_flight) {
+            mock_outbox_complete(APP_MSG_OK);
+        } else {
+            mock_timer_fire();
+        }
+    }
+    s_mock_outbox_key_count = 0;
+    s_app_message_outbox_send_count = 0;
+}
+
 void setUp(void) {
     mock_storage_reset();
     memset(&s_test_settings, 0, sizeof(ClaySettings));
@@ -152,6 +172,7 @@ void setUp(void) {
     reset_mock_dict();
     s_app_message_outbox_send_count = 0;
     s_dict_find_func = my_dict_find;
+    reset_messaging();
 }
 
 void tearDown(void) {
@@ -250,11 +271,36 @@ void test_inbox_received_weather_data(void) {
     TEST_ASSERT_EQUAL_INT(20, s_test_weather_data.TemperatureForecast[0]);
     TEST_ASSERT_EQUAL_INT(21, s_test_weather_data.TemperatureForecast[1]);
     TEST_ASSERT_EQUAL_INT(22, s_test_weather_data.TemperatureForecast[2]);
+}
 
-    // Cleanup dynamic alloc from mock malloc
-    if (s_test_weather_data.is_temp_forecast_dynamic_alloc) {
-        free(s_test_weather_data.TemperatureForecast);
-    }
+static void receive_weather(const char *temp_forecast, const char *rain_forecast, int start_timestamp) {
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_CURRENT, 22);
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_MIN, 15);
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_MAX, 28);
+    add_mock_string_tuple(MESSAGE_KEY_WEATHER_CONDITION, "");
+    add_mock_string_tuple(MESSAGE_KEY_WEATHER_TEMP_FORECAST_ENCODED, temp_forecast);
+    add_mock_string_tuple(MESSAGE_KEY_WEATHER_RAIN_FORECAST_MM_X10_ENCODED, rain_forecast);
+    add_mock_int_tuple(MESSAGE_KEY_WEATHER_FORECAST_START_TS, start_timestamp);
+    inbox_received_callback(NULL, NULL);
+}
+
+void test_weather_data_does_not_use_the_heap(void) {
+    mock_memory_reset();
+    receive_weather("20,21,22", "1,2,3", 1000);
+    // weather.c clears expired data with memset(), so nothing in there may own heap memory
+    TEST_ASSERT_EQUAL_INT(0, mock_memory_alloc_count());
+}
+
+void test_clear_message_removes_the_forecast(void) {
+    receive_weather("20,21,22", "1,2,3", 1000);
+    TEST_ASSERT_EQUAL_INT(3, s_test_weather_data.RainForecastMmX10Count);
+    TEST_ASSERT_EQUAL_INT(3, s_test_weather_data.RainForecastMmX10[2]);
+
+    receive_weather("", "", 0);
+    TEST_ASSERT_EQUAL_INT(0, s_test_weather_data.TemperatureForecastCount);
+    TEST_ASSERT_EQUAL_INT(0, s_test_weather_data.RainForecastMmX10Count);
+    TEST_ASSERT_EQUAL_INT(0, s_test_weather_data.ForecastStartTimestamp);
 }
 
 void test_inbox_received_weather_does_not_clear_sync_pending(void) {
@@ -270,6 +316,180 @@ void test_inbox_received_weather_does_not_clear_sync_pending(void) {
     TEST_ASSERT_FALSE(s_test_settings.InitialSyncDone);
 }
 
+void test_settings_request_is_sent_after_the_message_in_flight(void) {
+    app_messaging_send_app_ready(); // occupies the outbox
+
+    app_messaging_send_app_ready_and_request_settings();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+
+    mock_outbox_complete(APP_MSG_OK);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+
+    mock_outbox_complete(APP_MSG_OK);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_failed_settings_request_is_retried_after_a_delay(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+
+    // Not immediately, but with a delay
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
+
+    mock_timer_fire();
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_AppReady));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+
+    mock_outbox_complete(APP_MSG_OK);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_nothing_is_sent_after_a_failed_begin(void) {
+    s_mock_app_message_outbox_begin_result = APP_MSG_BUSY;
+    app_messaging_send_app_ready();
+    app_messaging_send_app_ready_and_request_settings();
+    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    s_mock_app_message_outbox_begin_result = APP_MSG_OK;
+    mock_timer_fire();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
+void test_weather_and_settings_requests_are_combined(void) {
+    app_messaging_send_app_ready(); // occupies the outbox
+    app_messaging_request_weather();
+    app_messaging_send_app_ready_and_request_settings();
+
+    mock_outbox_complete(APP_MSG_OK);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(2, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
+// Let all attempts fail. Returns the number of messages sent, up to max_attempts.
+static int fail_all_attempts(int max_attempts) {
+    int attempts = 0;
+    while (s_mock_outbox_in_flight && attempts < max_attempts) {
+        attempts++;
+        mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+        TEST_ASSERT_LESS_OR_EQUAL_INT(1, s_mock_active_timer_count);
+        if (s_mock_active_timer_count > 0) {
+            mock_timer_fire();
+        }
+    }
+    return attempts;
+}
+
+void test_weather_request_gives_up_if_the_phone_does_not_answer(void) {
+    app_messaging_request_weather();
+    TEST_ASSERT_LESS_THAN_INT(15, fail_all_attempts(100));
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+
+    // A later request starts over
+    s_app_message_outbox_send_count = 0;
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+}
+
+void test_settings_request_is_never_given_up(void) {
+    app_messaging_request_weather();
+    app_messaging_send_app_ready_and_request_settings();
+    TEST_ASSERT_EQUAL_INT(100, fail_all_attempts(100));
+
+    // The delay between two attempts is limited, but long enough to save battery
+    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+
+    // After a success, the next failure is retried quickly again
+    mock_outbox_complete(APP_MSG_OK);
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
+}
+
+void test_nothing_is_sent_while_disconnected(void) {
+    // Connection state at launch: no connection event has been received yet
+    s_mock_connected = false;
+    app_messaging_send_app_ready_and_request_settings();
+
+    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_pending_requests_are_sent_once_on_reconnect(void) {
+    s_mock_connected = false;
+    app_messaging_send_app_ready_and_request_settings();
+
+    // The weather check on reconnect requests an update first
+    s_mock_connected = true;
+    app_messaging_request_weather();
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(3, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+
+    mock_outbox_complete(APP_MSG_OK);
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_pending_settings_request_is_sent_on_reconnect_without_weather(void) {
+    s_mock_connected = false;
+    app_messaging_send_app_ready_and_request_settings();
+
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
+void test_disconnect_stops_retries_and_reconnect_resets_the_delay(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    fail_all_attempts(10);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
+
+    s_mock_connected = false;
+    app_messaging_connection_changed(false);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+
+    s_app_message_outbox_send_count = 0;
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+    TEST_ASSERT_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
+}
+
+void test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    s_mock_connected = false;
+    app_messaging_connection_changed(false);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
 void test_app_messaging_initialize(void) {
     // Should call app_message_open and return success if mock returns OK
     app_messaging_initialize();
@@ -283,8 +503,21 @@ int main() {
     RUN_TEST(test_inbox_received_settings_are_sanitized);
     RUN_TEST(test_inbox_received_settings_do_not_wrap);
     RUN_TEST(test_inbox_received_weather_data);
+    RUN_TEST(test_weather_data_does_not_use_the_heap);
+    RUN_TEST(test_clear_message_removes_the_forecast);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);
     RUN_TEST(test_app_messaging_initialize);
+    RUN_TEST(test_settings_request_is_sent_after_the_message_in_flight);
+    RUN_TEST(test_failed_settings_request_is_retried_after_a_delay);
+    RUN_TEST(test_nothing_is_sent_after_a_failed_begin);
+    RUN_TEST(test_weather_and_settings_requests_are_combined);
+    RUN_TEST(test_weather_request_gives_up_if_the_phone_does_not_answer);
+    RUN_TEST(test_settings_request_is_never_given_up);
+    RUN_TEST(test_nothing_is_sent_while_disconnected);
+    RUN_TEST(test_pending_requests_are_sent_once_on_reconnect);
+    RUN_TEST(test_pending_settings_request_is_sent_on_reconnect_without_weather);
+    RUN_TEST(test_disconnect_stops_retries_and_reconnect_resets_the_delay);
+    RUN_TEST(test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect);
     return UNITY_END();
 }
 

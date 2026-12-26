@@ -19,8 +19,11 @@ static void tick_handler(tm *tick_time, TimeUnits units_changed) {
 
     update_time_layer();
 
-    weather_tick_update();
-    weather_forecast_tick_update();
+    // With ShowSeconds this is called every second, but the weather only changes with the minute
+    if (units_changed & MINUTE_UNIT) {
+        weather_tick_update();
+        weather_forecast_tick_update();
+    }
 }
 
 void register_tick_listener() {
