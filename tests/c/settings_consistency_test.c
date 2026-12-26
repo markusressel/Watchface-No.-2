@@ -115,6 +115,8 @@ static bool is_used_by_watch(const TestSetting *setting) {
     for (size_t i = 0; i < sizeof(PHONE_ONLY) / sizeof(PHONE_ONLY[0]); i++) {
         if (strcmp(PHONE_ONLY[i], setting->name) == 0) return false;
     }
+    // Row<N>Complication and Row<N>ComplicationEntry, the phone reads the plugins
+    if (strncmp(setting->name, "Row", 3) == 0 && strstr(setting->name, "Complication") != NULL) return false;
 #if !defined(PBL_PLATFORM_EMERY)
     // More than 5 rows only fit on emery, so all values of the config page end up as 5 elsewhere
     if (strcmp(setting->name, "LayoutRowCount") == 0) return false;

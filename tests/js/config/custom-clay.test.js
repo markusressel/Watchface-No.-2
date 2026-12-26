@@ -40,6 +40,7 @@ function runInWebview(source, items) {
         registerComponent: component => components.push(component.name),
         on: (event, callback) => callback(),
         getItemById: id => items[id],
+        getItemByMessageKey: key => items[key],
     };
     const customFn = vm.runInNewContext('(' + source + ')', sandbox);
     customFn.call(clayConfig, {_: {}, $: {}, HTML: {}});
@@ -56,7 +57,35 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
 
     test('reports missing items without a ReferenceError', () => {
         const {sandbox} = runInWebview(source, {});
-        expect(sandbox.console.error).toHaveBeenCalledTimes(1);
+        // the settings of 7 rows, and the button
+        expect(sandbox.console.error).toHaveBeenCalledTimes(8);
+    });
+
+    test('shows the complication settings only for complication rows', () => {
+        const createItem = value => {
+            const item = {value, visible: true, listeners: []};
+            item.get = () => item.value;
+            item.show = () => { item.visible = true; };
+            item.hide = () => { item.visible = false; };
+            item.on = (event, callback) => item.listeners.push(callback);
+            item.change = newValue => {
+                item.value = newValue;
+                item.listeners.forEach(callback => callback());
+            };
+            return item;
+        };
+        const widget = createItem('0');
+        const reading = createItem('auto');
+        const entry = createItem('0');
+        runInWebview(source, {Row2Widget: widget, row2_complication: reading, row2_complication_entry: entry});
+
+        expect([reading.visible, entry.visible]).toEqual([false, false]);
+        widget.change('7');
+        expect([reading.visible, entry.visible]).toEqual([true, false]);
+        reading.change('phone/phone_state/battery_level');
+        expect([reading.visible, entry.visible]).toEqual([true, true]);
+        widget.change('1');
+        expect([reading.visible, entry.visible]).toEqual([false, false]);
     });
 
     test('queues clearing the weather cache on click', () => {
@@ -80,6 +109,7 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         };
         const {sandbox} = runInWebview(source, {clear_weather_cache_button: button, hidden_clear_cache: toggle});
 
+        sandbox.console.error.mockClear();
         button.on.mock.calls[0][1]();
 
         expect(sandbox.console.error).toHaveBeenCalledTimes(1);

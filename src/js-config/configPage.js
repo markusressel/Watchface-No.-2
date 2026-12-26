@@ -50,6 +50,31 @@ export default [
             },
             {
                 "type": "select",
+                "messageKey": "Row0Complication",
+                "id": "row0_complication",
+                "defaultValue": "auto",
+                "label": "Row 1 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row0ComplicationEntry",
+                "id": "row0_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 1 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
+                ]
+            },
+            {
+                "type": "select",
                 "messageKey": "Row1Widget",
                 "defaultValue": 0,
                 "label": "Row 2",
@@ -62,6 +87,31 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row1Complication",
+                "id": "row1_complication",
+                "defaultValue": "auto",
+                "label": "Row 2 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row1ComplicationEntry",
+                "id": "row1_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 2 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
                 ]
             },
             {
@@ -82,6 +132,31 @@ export default [
             },
             {
                 "type": "select",
+                "messageKey": "Row2Complication",
+                "id": "row2_complication",
+                "defaultValue": "auto",
+                "label": "Row 3 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row2ComplicationEntry",
+                "id": "row2_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 3 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
+                ]
+            },
+            {
+                "type": "select",
                 "messageKey": "Row3Widget",
                 "defaultValue": 2,
                 "label": "Row 4",
@@ -94,6 +169,31 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row3Complication",
+                "id": "row3_complication",
+                "defaultValue": "auto",
+                "label": "Row 4 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row3ComplicationEntry",
+                "id": "row3_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 4 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
                 ]
             },
             {
@@ -114,6 +214,31 @@ export default [
             },
             {
                 "type": "select",
+                "messageKey": "Row4Complication",
+                "id": "row4_complication",
+                "defaultValue": "auto",
+                "label": "Row 5 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row4ComplicationEntry",
+                "id": "row4_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 5 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
+                ]
+            },
+            {
+                "type": "select",
                 "messageKey": "Row5Widget",
                 "defaultValue": 4,
                 "label": "Row 6",
@@ -130,6 +255,31 @@ export default [
             },
             {
                 "type": "select",
+                "messageKey": "Row5Complication",
+                "id": "row5_complication",
+                "defaultValue": "auto",
+                "label": "Row 6 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row5ComplicationEntry",
+                "id": "row5_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 6 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
+                ]
+            },
+            {
+                "type": "select",
                 "messageKey": "Row6Widget",
                 "defaultValue": 5,
                 "label": "Row 7",
@@ -142,6 +292,31 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row6Complication",
+                "id": "row6_complication",
+                "defaultValue": "auto",
+                "label": "Row 7 Data",
+                "options": [
+                    {"label": "Automatic", "value": "auto"},
+                ]
+            },
+            {
+                "type": "select",
+                "messageKey": "Row6ComplicationEntry",
+                "id": "row6_complication_entry",
+                "defaultValue": 0,
+                "label": "Row 7 Entry",
+                "description": "If there are several, like events or weather locations",
+                "options": [
+                    {"label": "First", "value": 0},
+                    {"label": "Second", "value": 1},
+                    {"label": "Third", "value": 2},
+                    {"label": "Fourth", "value": 3},
+                    {"label": "Fifth", "value": 4},
                 ]
             }
         ]
@@ -202,7 +377,7 @@ export default [
             },
             {
                 "type": "markdown",
-                "defaultValue": "Shows data from the plugins of the Pebble app, like your phone's battery or your next event.<br>The first Complication row shows the first of your preferred readings, the second row the next one, and so on. Choose them in the Pebble app: <b>Settings → Plugins → Complications</b>."
+                "defaultValue": "Shows data from the plugins of the Pebble app, like your phone's battery or your next event. Select the data below each Complication row above.<br><b>Automatic</b> shows your preferred readings in their order: the first such row the first reading, and so on. Choose them in the Pebble app: <b>Settings → Plugins → Complications</b>."
             },
             {
                 "type": "subheader",

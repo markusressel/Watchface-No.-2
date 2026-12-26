@@ -89,7 +89,7 @@ describe('complications', () => {
         fail('weather', 'PLUGIN_UNAVAILABLE');
         deliver('calendar', {instances: []});
         deliver('phone', shortText('battery_level', '87%'));
-        expect(sentTexts()).toEqual(['87%']);
+        expect(sentTexts()).toEqual(['87%\n']);
     });
 
     it('keeps the last value after a temporary error', () => {
@@ -147,10 +147,50 @@ describe('complications', () => {
         expect(oldWeather.isActive).toBe(false);
         oldWeather.request.onData(shortText('temperature', '18°C'));
         deliver('phone', shortText('battery_level', '87%'));
-        expect(sentTexts()).toEqual(['87%']);
+        expect(sentTexts()).toEqual(['87%\n']);
+    });
+
+    describe('with selected readings', () => {
+        beforeEach(() => {
+            settings.Row0Complication = 'calendar/event/name';
+            settings.Row0ComplicationEntry = '1';
+        });
+
+        it('shows them in their rows, and the preferred ones in the others', () => {
+            complications.start();
+            deliver('calendar', shortText('name', 'Lunch', 'Review'));
+            expect(sentTexts()).toEqual([]);
+            deliver('preferences', {instances: PREFERENCES});
+            deliver('weather', shortText('temperature', '18°C'));
+            expect(sentTexts()).toEqual(['REVIEW\n18*C']);
+        });
+
+        it('leaves the row empty without a value', () => {
+            startWithPreferences();
+            subscriptions.filter(s => s.request.category === 'calendar')[0].request.onError({code: 'PERMISSION_DENIED'});
+            deliver('weather', shortText('temperature', '18°C'));
+            expect(sentTexts()).toEqual(['\n18*C']);
+        });
+
+        it('shows them even if the preferences can not be read', () => {
+            complications.start();
+            fail('preferences', 'PLUGIN_UNAVAILABLE');
+            deliver('calendar', shortText('name', 'Lunch', 'Review'));
+            expect(sentTexts()).toEqual(['REVIEW\n']);
+        });
+
+        it('does not read the preferences if no row needs them', () => {
+            settings.Row1Complication = 'phone/phone_state/battery_level';
+            complications.start();
+            expect(subscriptionTo('preferences')).toBeUndefined();
+            deliver('phone', shortText('battery_level', '87%'));
+            deliver('calendar', shortText('name', 'Lunch', 'Review'));
+            expect(sentTexts()).toEqual(['REVIEW\n87%']);
+        });
     });
 
     it('unsubscribes when the rows are removed', () => {
+        settings.Row0Complication = 'calendar/event/name';
         startWithPreferences();
         settings = {LayoutRowCount: 5, Row0Widget: 0};
         complications.start();

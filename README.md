@@ -64,7 +64,8 @@ Every widget is highly configurable to suit your information needs:
 
 ### 🧩 Complication Widget (Pebble Plugins)
 * Shows data from the **plugins** of the Pebble app: your phone's battery, your next event, or anything a plugin from the Pebble appstore offers.
-* The first Complication row shows the first of your preferred readings, the second row the next one, and so on. Choose them in the Pebble app: **Settings → Plugins → Complications**.
+* **Select the data** of every Complication row on the settings page. It lists everything that your installed plugins offer.
+* **Automatic** rows show your preferred readings: the first such row the first reading, the second row the next one, and so on. Choose them in the Pebble app: **Settings → Plugins → Complications**.
 * Needs version 2.0.0 or later of the Pebble app.
 
 ### 📈 Weather Forecast Graph Widget

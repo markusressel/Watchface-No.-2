@@ -3,9 +3,11 @@ import * as config from '../config/config';
 import {WidgetId} from '../config/config';
 import {sendDictToWatch} from '../app_messaging';
 import {toDotText} from './dot_text';
+import {parseReading} from './reading_options';
 
-// Shows data of the plugins of the Pebble app in the "Complication" rows: the first row shows the first of the user's
-// preferred readings that has a value, the second row the next one, and so on.
+// Shows data of the plugins of the Pebble app in the "Complication" rows. A row shows the reading selected in the settings.
+// The automatic rows share the user's preferred readings: the first one shows the first reading that has a value, the
+// second one the next, and so on.
 // See https://developer.repebble.com/guides/plugins/preview/
 
 // Some plugins update every few seconds, but every message costs battery
@@ -27,9 +29,11 @@ const PERMANENT_ERRORS = ['PERMISSION_DENIED', 'PLUGIN_UNAVAILABLE', 'INVALID_RE
 let preferencesSubscription = null;
 let readingSubscriptions = [];
 /** @type {Reading[]} */
-let readings = [];
+let preferredReadings = [];
 let preferencesKey = null;
-let rowCount = 0;
+/** @type {(Reading|null)[]} The selected reading of every complication row from top to bottom, null if automatic. */
+let rows = [];
+let selectionSubscriptions = [];
 
 let wantedTexts = null;
 let deliveredTexts = null;
@@ -45,9 +49,14 @@ let nextSendTime = 0;
 export function start() {
     stop();
 
-    rowCount = config.getActiveWidgets(config.getClaySettings())
-        .filter(widget => widget === WidgetId.Complication).length;
-    if (rowCount === 0) {
+    const claySettings = config.getClaySettings();
+    rows = [];
+    config.getActiveWidgets(claySettings).forEach((widget, row) => {
+        if (widget === WidgetId.Complication) {
+            rows.push(getSelectedReading(claySettings, row));
+        }
+    });
+    if (rows.length === 0) {
         return;
     }
     if (typeof Pebble.subscribeToSource !== 'function') {
@@ -55,11 +64,15 @@ export function start() {
         return;
     }
 
+    selectionSubscriptions = rows.filter(reading => reading !== null).map(subscribeToReading);
+    if (rows.every(reading => reading !== null)) {
+        return;
+    }
     preferencesSubscription = subscribe({
         category: 'preferences',
         item: 'complications',
         onData: onPreferences,
-        onError: error => logger.error('Could not read the preferred complications: ' + error.code)
+        onError: onPreferencesError
     });
 }
 
@@ -80,15 +93,27 @@ function stop() {
         preferencesSubscription.unsubscribe();
         preferencesSubscription = null;
     }
-    unsubscribeReadings();
+    selectionSubscriptions.forEach(subscription => subscription.unsubscribe());
+    selectionSubscriptions = [];
+    unsubscribePreferredReadings();
     preferencesKey = null;
     wantedTexts = null;
 }
 
-function unsubscribeReadings() {
+/**
+ * @param {Settings} claySettings
+ * @param {number} row - The index of the row.
+ * @returns {Reading|null} The reading selected for the row, null if it is automatic.
+ */
+function getSelectedReading(claySettings, row) {
+    const reading = parseReading(claySettings['Row' + row + 'Complication']);
+    return reading && {...reading, index: parseInt(claySettings['Row' + row + 'ComplicationEntry'], 10) || 0};
+}
+
+function unsubscribePreferredReadings() {
     readingSubscriptions.forEach(subscription => subscription.unsubscribe());
     readingSubscriptions = [];
-    readings = [];
+    preferredReadings = [];
 }
 
 /**
@@ -119,16 +144,29 @@ function onPreferences(envelope) {
     preferencesKey = key;
     logger.info('Preferred complications: ' + key);
 
-    unsubscribeReadings();
-    readings = newReadings;
-    readingSubscriptions = readings.map(reading => subscribe({
+    unsubscribePreferredReadings();
+    preferredReadings = newReadings;
+    readingSubscriptions = preferredReadings.map(subscribeToReading);
+    updateTexts();
+}
+
+function onPreferencesError(error) {
+    logger.error('Could not read the preferred complications: ' + error.code);
+    if (preferencesKey === null) {
+        // Don't let the other rows wait for them
+        preferencesKey = '';
+        updateTexts();
+    }
+}
+
+function subscribeToReading(reading) {
+    return subscribe({
         category: reading.category,
         item: reading.item,
         properties: [reading.property],
         onData: data => onReadingData(reading, data),
         onError: error => onReadingError(reading, error)
-    }));
-    updateTexts();
+    });
 }
 
 /**
@@ -184,25 +222,43 @@ export function formatShapes(shapes) {
 }
 
 /**
- * Assigns the readings to the rows. Readings without a value are skipped.
- * @returns {void}
+ * Returns the texts for the automatic rows. Readings without a value are skipped.
+ * @param {number} count - The number of automatic rows.
+ * @returns {string[]|null} The texts, or null while a plugin still has to answer. Otherwise the rows would show later
+ * readings first and then change.
  */
-function updateTexts() {
+function getAutomaticTexts(count) {
     const texts = [];
-    for (const reading of readings) {
-        if (reading.text === undefined) {
-            // Wait for the answer, otherwise the rows would show later readings first and then change
+    if (count > 0 && preferencesKey === null) {
+        return null;
+    }
+    for (const reading of preferredReadings) {
+        if (texts.length === count) {
             break;
         }
-        if (reading.text !== null && texts.length < rowCount) {
+        if (reading.text === undefined) {
+            return null;
+        }
+        if (reading.text !== null) {
             texts.push(reading.text);
         }
     }
-    const isComplete = texts.length === rowCount || readings.every(reading => reading.text !== undefined);
-    if (isComplete) {
-        wantedTexts = texts.join('\n');
-        sendWhenDue();
+    return texts;
+}
+
+/**
+ * Collects the texts of all rows and sends them, once all plugins have answered.
+ * @returns {void}
+ */
+function updateTexts() {
+    const automaticTexts = getAutomaticTexts(rows.filter(reading => reading === null).length);
+    if (automaticTexts === null || rows.some(reading => reading !== null && reading.text === undefined)) {
+        return;
     }
+    wantedTexts = rows
+        .map(reading => (reading !== null ? reading.text : automaticTexts.shift()) || '')
+        .join('\n');
+    sendWhenDue();
 }
 
 function sendWhenDue() {

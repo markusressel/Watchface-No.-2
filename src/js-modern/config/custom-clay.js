@@ -51,7 +51,35 @@ export default function (minified) {
     clayConfig.registerComponent(markdownComponent);
     clayConfig.registerComponent(subheaderComponent);
 
+    // The data of a row can only be selected if the row shows a complication
+    var COMPLICATION_WIDGET = '7';
+
+    function showComplicationItemsOfRow(row) {
+        var widgetItem = clayConfig.getItemByMessageKey('Row' + row + 'Widget');
+        var readingItem = clayConfig.getItemById('row' + row + '_complication');
+        var entryItem = clayConfig.getItemById('row' + row + '_complication_entry');
+        if (!widgetItem || !readingItem || !entryItem) {
+            console.error('Could not find the complication settings of row ' + row);
+            return;
+        }
+
+        function update() {
+            var isComplication = String(widgetItem.get()) === COMPLICATION_WIDGET;
+            var isAutomatic = readingItem.get() === 'auto';
+            readingItem[isComplication ? 'show' : 'hide']();
+            entryItem[isComplication && !isAutomatic ? 'show' : 'hide']();
+        }
+
+        widgetItem.on('change', update);
+        readingItem.on('change', update);
+        update();
+    }
+
     clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
+        for (var row = 0; row < 7; row++) {
+            showComplicationItemsOfRow(row);
+        }
+
         var clearWeatherButton = clayConfig.getItemById('clear_weather_cache_button');
         var hiddenClearCacheToggle = clayConfig.getItemById('hidden_clear_cache');
 
