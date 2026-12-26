@@ -4,6 +4,7 @@
 #include "app_messaging.h"
 #include "../main.h"
 #include "forecast_series.h"
+#include "../ui/layer/complication.h"
 #include "../ui/layer/weather.h"
 #include "../weather/weather_data.h"
 #include "../settings/clay_settings.h"
@@ -403,6 +404,7 @@ static const SettingField SETTING_FIELDS[] = {
 #endif
     {&MESSAGE_KEY_StepcountTextColor, SETTING_COLOR, offsetof(ClaySettings, StepcountTextColor)},
     {&MESSAGE_KEY_HeartrateTextColor, SETTING_COLOR, offsetof(ClaySettings, HeartrateTextColor)},
+    {&MESSAGE_KEY_ComplicationTextColor, SETTING_COLOR, offsetof(ClaySettings, ComplicationTextColor)},
     {&MESSAGE_KEY_WeatherSlot1, SETTING_UINT8, offsetof(ClaySettings, WeatherSlot1)},
     {&MESSAGE_KEY_WeatherSlot2, SETTING_UINT8, offsetof(ClaySettings, WeatherSlot2)},
     {&MESSAGE_KEY_WeatherSlot3, SETTING_UINT8, offsetof(ClaySettings, WeatherSlot3)},
@@ -514,6 +516,10 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
 
     if (first->key == MESSAGE_KEY_PhoneReady) {
         handle_phone_ready();
+    } else if (first->key == MESSAGE_KEY_ComplicationTexts) {
+        if (first->type == TUPLE_CSTRING) {
+            complication_set_texts(first->value->cstring);
+        }
     } else if (is_weather_key(first->key)) {
         s_unanswered_requests &= ~PHONE_REQUEST_WEATHER;
         handle_weather_message(iterator);

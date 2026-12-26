@@ -51,6 +51,7 @@ void test_set_theme_dark(void) {
 
     TEST_ASSERT_EQUAL_HEX(GColorWhite.argb, theme->StepcountTextColor.argb);
     TEST_ASSERT_EQUAL_HEX(GColorWhite.argb, theme->HeartrateTextColor.argb);
+    TEST_ASSERT_EQUAL_HEX(GColorWhite.argb, theme->ComplicationTextColor.argb);
 }
 
 // Test function for set_theme with LIGHT theme
@@ -89,6 +90,7 @@ void test_set_theme_light(void) {
 
     TEST_ASSERT_EQUAL_HEX(GColorBlack.argb, theme->StepcountTextColor.argb);
     TEST_ASSERT_EQUAL_HEX(GColorBlack.argb, theme->HeartrateTextColor.argb);
+    TEST_ASSERT_EQUAL_HEX(GColorBlack.argb, theme->ComplicationTextColor.argb);
 }
 
 // Test function for init_custom_theme
@@ -125,6 +127,7 @@ void test_init_custom_theme(void) {
 
     custom_theme.StepcountTextColor = GColorOrange;
     custom_theme.HeartrateTextColor = GColorPurple;
+    custom_theme.ComplicationTextColor = GColorCyan;
 
     set_custom_theme(&custom_theme);
     Theme *theme = theme_get_theme();
@@ -141,6 +144,7 @@ void test_init_custom_theme(void) {
     TEST_ASSERT_EQUAL_HEX(GColorLightGray.argb, theme->WeatherSeparatorColor.argb);
     TEST_ASSERT_EQUAL_HEX(GColorOrange.argb, theme->StepcountTextColor.argb);
     TEST_ASSERT_EQUAL_HEX(GColorPurple.argb, theme->HeartrateTextColor.argb);
+    TEST_ASSERT_EQUAL_HEX(GColorCyan.argb, theme->ComplicationTextColor.argb);
 }
 
 void test_apply_theme_from_settings_light(void) {

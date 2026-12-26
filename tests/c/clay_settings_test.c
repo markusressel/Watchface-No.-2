@@ -241,6 +241,7 @@ void test_clay_default_colors_match_config_page(void) {
     ASSERT_DEFAULT_COLOR(WeatherSeparatorColor);
     ASSERT_DEFAULT_COLOR(StepcountTextColor);
     ASSERT_DEFAULT_COLOR(HeartrateTextColor);
+    ASSERT_DEFAULT_COLOR(ComplicationTextColor);
 #if defined(PBL_COLOR)
     ASSERT_DEFAULT_COLOR(ForecastTempColorM10);
     ASSERT_DEFAULT_COLOR(ForecastTempColor0);
@@ -272,18 +273,18 @@ void test_stored_settings_layout_is_unchanged(void) {
 #else
     const int forecast_colors = 0;
 #endif
-    TEST_ASSERT_EQUAL_INT(29, SETTINGS_VERSION);
-    TEST_ASSERT_EQUAL_INT(57 + forecast_colors, sizeof(ClaySettings));
-    TEST_ASSERT_EQUAL_INT(17 + forecast_colors, offsetof(ClaySettings, DotScaleFactor));
-    TEST_ASSERT_EQUAL_INT(35 + forecast_colors, offsetof(ClaySettings, LayoutRowCount));
-    TEST_ASSERT_EQUAL_INT(36 + forecast_colors, offsetof(ClaySettings, RowWidgets[0]));
-    TEST_ASSERT_EQUAL_INT(42 + forecast_colors, offsetof(ClaySettings, RowWidgets[6]));
-    TEST_ASSERT_EQUAL_INT(43 + forecast_colors, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
-    TEST_ASSERT_EQUAL_INT(45 + forecast_colors, offsetof(ClaySettings, ThemeValue));
+    TEST_ASSERT_EQUAL_INT(30, SETTINGS_VERSION);
+    TEST_ASSERT_EQUAL_INT(58 + forecast_colors, sizeof(ClaySettings));
+    TEST_ASSERT_EQUAL_INT(18 + forecast_colors, offsetof(ClaySettings, DotScaleFactor));
+    TEST_ASSERT_EQUAL_INT(36 + forecast_colors, offsetof(ClaySettings, LayoutRowCount));
+    TEST_ASSERT_EQUAL_INT(37 + forecast_colors, offsetof(ClaySettings, RowWidgets[0]));
+    TEST_ASSERT_EQUAL_INT(43 + forecast_colors, offsetof(ClaySettings, RowWidgets[6]));
+    TEST_ASSERT_EQUAL_INT(44 + forecast_colors, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
+    TEST_ASSERT_EQUAL_INT(46 + forecast_colors, offsetof(ClaySettings, ThemeValue));
 
     ClaySettings settings = {.ShowYear = true, .InitialSyncDone = true};
-    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[55 + forecast_colors]);
     TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[56 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[57 + forecast_colors]);
 }
 
 int main() {

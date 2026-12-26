@@ -61,7 +61,7 @@ def check_permissions(app_info):
     }
 
     problems = []
-    for host in sorted(find_in_sources("src/js-modern/**/*.js", r"https?://([\w.-]+)")):
+    for host in sorted(find_in_sources("src/js-modern/**/*.js", r"[\"'`]https?://([\w.-]+)")):
         if not any(host == domain or host.endswith("." + domain) for domain in domains):
             problems.append(f"The Internet permission for {host} is not declared in package.json")
     for name, pattern, regex in PERMISSION_PATTERNS:

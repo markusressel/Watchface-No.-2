@@ -1,5 +1,6 @@
 #include "widget_table.h"
 #include "layer/battery_bar.h"
+#include "layer/complication.h"
 #include "layer/date.h"
 #include "layer/heartrate.h"
 #include "layer/stepcount.h"
@@ -17,4 +18,5 @@ const WidgetDescriptor WIDGET_TABLE[WIDGET_COUNT] = {
     [WIDGET_WEATHER_FORECAST] = {
         create_weather_forecast_layer, destroy_weather_forecast_layer, .x = 3, .width_margin = 6
     },
+    [WIDGET_COMPLICATION] = {create_complication_layer, destroy_complication_layer, .x = 0, .width_margin = 3},
 };

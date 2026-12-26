@@ -49,6 +49,8 @@
             "Theme",
             "StepcountTextColor",
             "HeartrateTextColor",
+            "ComplicationTextColor",
+            "ComplicationTexts",
             "ShowYear",
             "DateZeroPadding",
             "SliderDotWidth",
@@ -119,6 +121,16 @@
             {
                 "name": "Health",
                 "reason": "To show your steps and heart rate",
+                "required": false
+            },
+            {
+                "name": "Calendar",
+                "reason": "To show your next event, if you use the Complication widget for it",
+                "required": false
+            },
+            {
+                "name": "ReadMusic",
+                "reason": "To show the current track, if you use the Complication widget for it",
                 "required": false
             }
         ],

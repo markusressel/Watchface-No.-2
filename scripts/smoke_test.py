@@ -24,8 +24,9 @@ SCREENSHOT_DIR = "build/screenshots"
 # Logged by window.c, index.js and app_messaging.c. The last one needs messages in both directions: the watch requests the
 # settings and the phone answers.
 EXPECTED_LOGS = ["main_window_load", "PebbleKit JS ready!", "received settings update"]
-# Logged by the firmware if an app crashes, and by the phone side for an uncaught exception
-FAILURE_LOG = re.compile(r"App fault!|pkjs> \w*Error: ")
+# Logged by the firmware if an app crashes, and by the phone side for an uncaught exception and for a network request that
+# a real phone would block because of a missing permission
+FAILURE_LOG = re.compile(r"App fault!|pkjs> \w*Error: |the phone refuses")
 
 TIMEOUT_SECONDS = 90
 # Keep watching for crashes for a moment

@@ -39,6 +39,7 @@ WeatherData *weather_get_data() { return &s_weather; }
 void weather_init_data() {}
 void update_weather() {}
 void update_weather_forecast() {}
+void complication_set_texts(const char *texts) {}
 int forecast_parse_int_series(const char *text, size_t text_capacity, int *destination, int max_values) { return 0; }
 void window_reload_layout(ClaySettings *settings, Window *window) {}
 Window *main_get_window() { return (Window *) 1; }

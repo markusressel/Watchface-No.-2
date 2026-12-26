@@ -41,6 +41,7 @@ const mockConfig = {
 jest.mock('../../../src/js-modern/config/config', () => ({
     __esModule: true,
     ...mockConfig,
+    getActiveWidgets: jest.requireActual('../../../src/js-modern/config/config').getActiveWidgets,
     WidgetId: {
         Weather: 0,
         Date: 1,
