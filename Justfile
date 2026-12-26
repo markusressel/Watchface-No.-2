@@ -18,7 +18,7 @@ build: generate
     ./scripts/build.py
 
 release: generate
-    PEBBLE_RELEASE=1 ./scripts/build.py --minify
+    PEBBLE_RELEASE=1 ./scripts/build.py
 
 clean-emulator platforms: kill wipe
 

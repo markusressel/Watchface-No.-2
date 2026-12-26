@@ -21,7 +21,6 @@ def build(emulator: bool, release: bool):
         args += ["--emu"]
         env["PEBBLE_EMULATOR_BUILD"] = "1"
     if release:
-        args += ["--minify"]
         env["PEBBLE_RELEASE"] = "1"
 
     subprocess.run(args, env=env, check=True)
