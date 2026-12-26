@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import logging
 import os
 import re
 import shutil
@@ -91,7 +92,8 @@ def estimate_total_lines(file_path):
 
             count += 1
         return count
-    except Exception:
+    except (OSError, UnicodeDecodeError) as e:
+        logging.getLogger(__name__).warning(f"Failed to count the lines of '{file_path}': {e}")
         return 0
 
 
