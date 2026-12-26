@@ -88,6 +88,8 @@ static inline int mock_memory_alloc_count() {
         } \
     } while (0)
 
+#define ARRAY_LENGTH(array) (sizeof((array)) / sizeof((array)[0]))
+
 // Define common Pebble types if they are used in production code
 // that includes pebble.h and is being tested.
 
