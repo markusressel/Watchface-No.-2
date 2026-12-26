@@ -1,5 +1,6 @@
 #pragma once
 #include <pebble.h>
+#include "../graphics/dot_metrics.h"
 
 // A text layer that renders characters individually using the pebble graphics api
 // in a dotted style
@@ -22,11 +23,6 @@ typedef enum VerticalAlignment {
     VERTICAL_ALIGN_BOTTOM = 2,
 } VerticalAlignment;
 
-typedef enum DottedTextRenderingMode {
-    DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT = 0,
-    DOTTED_TEXT_RENDERING_MODE_SUBPIXEL = 1,
-} DottedTextRenderingMode;
-
 typedef struct DottedTextLayerData {
     char *text;
     float scale_factor;
@@ -36,7 +32,6 @@ typedef struct DottedTextLayerData {
     int8_t custom_dot_height;
     int8_t custom_gap_horizontal;
     int8_t custom_gap_vertical;
-    int8_t custom_digit_width;
     uint8_t horizontal_alignment: 2;
     uint8_t vertical_alignment: 2;
     uint8_t rendering_mode: 1;
@@ -53,12 +48,6 @@ typedef struct DottedTextLayerData {
 DottedTextLayer *dotted_text_layer_create(GRect bounds);
 
 
-// Use this method to get the base layer of the given DottedTextLayer
-//
-// @param dotted_text_layer  The DottedTextLayer to get the base layer from
-// Layer dotted_text_layer_get_layer(DottedTextLayer* dotted_text_layer);
-
-
 // Use this method to set the text for the layer
 // 
 // Keep in mind that this layer only supports a small subset of all characters
@@ -66,7 +55,7 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds);
 //
 // @param dotted_text_layer  the layer you want to set the text to
 // @param text               the text to set
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text);
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text);
 
 
 // Use this method to set the text color for the layer
@@ -93,8 +82,8 @@ void dotted_text_layer_set_rendering_mode(
 // This scales dot size, dot gaps, and spacing between characters.
 //
 // @param dotted_text_layer  the layer you want to set the color to
-// @param scale              the scale factor to set (> 0.0f)
-void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale);
+// @param scale_factor       the scale factor to set (> 0.0f)
+void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale_factor);
 
 // Override spacing between adjacent characters.
 // unit:
@@ -117,13 +106,6 @@ void dotted_text_layer_set_custom_metrics(
     int dot_height,
     int gap_horizontal,
     int gap_vertical
-);
-
-// Override per-layer digit width used for matrix glyph selection.
-// Pass values >= 1. The default is global clay_get_settings()->DigitWidth.
-void dotted_text_layer_set_digit_width(
-    DottedTextLayer *dotted_text_layer,
-    int digit_width
 );
 
 // Calculate the total width of the current text content in pixels,

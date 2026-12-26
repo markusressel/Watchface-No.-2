@@ -1,6 +1,7 @@
 #include "unity/unity.h"
 #include <stdbool.h>
 #include <string.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // 1. Include the mock pebble.h provided by your test environment.
@@ -27,21 +28,21 @@ void tearDown(void) {
 
 // --- Tests ---
 
-void test_clay_load_settings_migrates_old_version(void) {
-    // Arrange: Simulate old version data exists. These setters will be in pebble.h
+void test_clay_load_settings_discards_old_version(void) {
     mock_storage_set_version(9);
 
     ClaySettings old_settings;
     memset(&old_settings, 0, sizeof(ClaySettings));
-    old_settings.LayoutRowCount = 99; // Invalid value
+    old_settings.LowBatteryThreshold = 20;
+    old_settings.InitialSyncDone = true;
     mock_storage_set_data(&old_settings, sizeof(ClaySettings));
 
     // Act
     ClaySettings *loaded_settings = clay_load_settings();
 
-    // Assert: Check that settings were reset to defaults and version was updated
-    TEST_ASSERT_EQUAL_INT(layout_row_count_max_for_platform(), loaded_settings->LayoutRowCount);
-    TEST_ASSERT_EQUAL_INT(SETTINGS_VERSION, mock_storage_get_version());
+    // Assert: the defaults are used until the phone has sent the settings again
+    TEST_ASSERT_EQUAL_INT(30, loaded_settings->LowBatteryThreshold);
+    TEST_ASSERT_FALSE(loaded_settings->InitialSyncDone);
 }
 
 void test_clay_load_settings_with_valid_version(void) {
@@ -185,13 +186,13 @@ void test_clay_default_values_match_config_page(void) {
     TEST_ASSERT_EQUAL_INT(
         clamp_layout_row_count(config_page_int("LayoutRowCount")), settings->LayoutRowCount
     );
-    ASSERT_DEFAULT_INT(Row0Widget, "Row0Widget");
-    ASSERT_DEFAULT_INT(Row1Widget, "Row1Widget");
-    ASSERT_DEFAULT_INT(Row2Widget, "Row2Widget");
-    ASSERT_DEFAULT_INT(Row3Widget, "Row3Widget");
-    ASSERT_DEFAULT_INT(Row4Widget, "Row4Widget");
-    ASSERT_DEFAULT_INT(Row5Widget, "Row5Widget");
-    ASSERT_DEFAULT_INT(Row6Widget, "Row6Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[0], "Row0Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[1], "Row1Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[2], "Row2Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[3], "Row3Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[4], "Row4Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[5], "Row5Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[6], "Row6Widget");
 
     ASSERT_DEFAULT_INT(ShowSeconds, "ShowSeconds");
     ASSERT_DEFAULT_INT(ShowYear, "ShowYear");
@@ -264,9 +265,31 @@ void test_clay_sanitize_falls_back_to_default_update_interval(void) {
     TEST_ASSERT_EQUAL_INT(default_interval, settings->WeatherUpdateIntervalMinutes);
 }
 
+void test_stored_settings_layout_is_unchanged(void) {
+    // The struct is persisted as it is. If this fails, bump SETTINGS_VERSION and adjust the numbers.
+#if defined(PBL_COLOR)
+    const int forecast_colors = 11;
+#else
+    const int forecast_colors = 0;
+#endif
+    TEST_ASSERT_EQUAL_INT(29, SETTINGS_VERSION);
+    TEST_ASSERT_EQUAL_INT(57 + forecast_colors, sizeof(ClaySettings));
+    TEST_ASSERT_EQUAL_INT(17 + forecast_colors, offsetof(ClaySettings, DotScaleFactor));
+    TEST_ASSERT_EQUAL_INT(35 + forecast_colors, offsetof(ClaySettings, LayoutRowCount));
+    TEST_ASSERT_EQUAL_INT(36 + forecast_colors, offsetof(ClaySettings, RowWidgets[0]));
+    TEST_ASSERT_EQUAL_INT(42 + forecast_colors, offsetof(ClaySettings, RowWidgets[6]));
+    TEST_ASSERT_EQUAL_INT(43 + forecast_colors, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
+    TEST_ASSERT_EQUAL_INT(45 + forecast_colors, offsetof(ClaySettings, ThemeValue));
+
+    ClaySettings settings = {.ShowYear = true, .InitialSyncDone = true};
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[55 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[56 + forecast_colors]);
+}
+
 int main() {
     UNITY_BEGIN();
-    // RUN_TEST(test_clay_load_settings_migrates_old_version);
+    RUN_TEST(test_stored_settings_layout_is_unchanged);
+    RUN_TEST(test_clay_load_settings_discards_old_version);
     RUN_TEST(test_clay_load_settings_with_valid_version);
     RUN_TEST(test_clay_default_values_match_config_page);
     RUN_TEST(test_clay_default_colors_match_config_page);

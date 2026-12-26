@@ -1,29 +1,9 @@
-#include "../ui/watch_layout.h"
+#include "watch_layout.h"
 #include "../settings/clay_settings.h"
-#include "../ui/layer/widget.h"
-#include "../ui/theme.h"
-#include "../ui/window.h"
+#include "widget_table.h"
 
 // Layout is built at runtime from settings (see build_layout_from_settings).
 static WatchLayout s_layout;
-
-// Per-widget layout constants.
-// x            - left edge of the layer (pixels from screen left)
-// width_margin - total horizontal pixels subtracted from screen width
-typedef struct WidgetMetrics {
-    int x;
-    int width_margin;
-} WidgetMetrics;
-
-static const WidgetMetrics s_widget_metrics[WIDGET_COUNT] = {
-    [WIDGET_WEATHER] = {.x = 0, .width_margin = 3},
-    [WIDGET_DATE] = {.x = 0, .width_margin = 3},
-    [WIDGET_TIME] = {.x = 0, .width_margin = 3},
-    [WIDGET_STEPCOUNT] = {.x = 0, .width_margin = 3},
-    [WIDGET_BATTERY_BAR] = {.x = 7, .width_margin = 10},
-    [WIDGET_HEARTRATE] = {.x = 0, .width_margin = 3},
-    [WIDGET_WEATHER_FORECAST] = {.x = 3, .width_margin = 6},
-};
 
 #define EDGE_MARGIN 5
 #define ROW_GAP 1
@@ -34,7 +14,7 @@ static int scaled_dimension(int value, float scale_factor) {
 }
 
 static int pixel_row_height_for_scale(WidgetId widget, float scale_factor) {
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     int base_dot_height = settings->DotHeight;
     int base_gap_vertical = settings->DotVerticalGap;
 
@@ -68,7 +48,7 @@ static void compute_auto_row_heights(
         available = layout->row_count;
     }
 
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     const int base_h = settings->DotHeight;
     const int base_g = settings->DotVerticalGap;
     const int base_std_total_h = (5 * base_h) + (4 * base_g);
@@ -136,7 +116,7 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 ) {
     const GRect screen = layer_get_bounds(window_layer);
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
 
     int row_heights[WATCH_LAYOUT_MAX_ROWS] = {0};
     int gap_padding = 0;
@@ -168,13 +148,13 @@ LayerBuilder watch_layout_make_builder(
     int accumulated_gap_space = (gap_count > 0) ? (row_index * total_gap_space) / gap_count : 0;
     int y = EDGE_MARGIN + total_height_before + accumulated_gap_space;
 
-    const WidgetMetrics *m = &s_widget_metrics[layout->rows[row_index].widget];
-    GRect bounds = GRect(m->x, y, screen.size.w - m->width_margin, row_heights[row_index]);
+    const WidgetDescriptor *widget = &WIDGET_TABLE[layout->rows[row_index].widget];
+    GRect bounds = GRect(widget->x, y, screen.size.w - widget->width_margin, row_heights[row_index]);
     // APP_LOG(APP_LOG_LEVEL_DEBUG, "watch_layout: building row %d, widget %d, bounds=(%d,%d,%d,%d)", row_index, layout->rows[row_index].widget, bounds.origin.x, bounds.origin.y, bounds.size.w, bounds.size.h);
     return layer_builder_from_rect(window_layer, bounds);
 }
 
-void build_layout_from_settings(ClaySettings *settings) {
+void build_layout_from_settings(const ClaySettings *settings) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "build_layout_from_settings");
 
     int row_count = settings->LayoutRowCount;
@@ -186,30 +166,10 @@ void build_layout_from_settings(ClaySettings *settings) {
         row_count = WATCH_LAYOUT_MAX_ROWS;
     }
 
-    s_layout = (WatchLayout)
-    {
-        .
-        row_count = row_count,
-        .
-        rows = {
-            [0] = {.widget = (WidgetId) settings->Row0Widget},
-            [1] = {.widget = (WidgetId) settings->Row1Widget},
-            [2] = {.widget = (WidgetId) settings->Row2Widget},
-            [3] = {.widget = (WidgetId) settings->Row3Widget},
-            [4] = {.widget = (WidgetId) settings->Row4Widget},
-            [5] = {.widget = (WidgetId) settings->Row5Widget},
-            [6] = {.widget = (WidgetId) settings->Row6Widget},
-        },
-    };
-}
-
-void main_reload_layout(ClaySettings *settings, Window *window) {
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "main_reload_layout");
-
-    window_unload(window);
-    apply_theme_from_settings(settings, window);
-    build_layout_from_settings(settings);
-    window_load(window);
+    s_layout.row_count = row_count;
+    for (int i = 0; i < WATCH_LAYOUT_MAX_ROWS; i++) {
+        s_layout.rows[i].widget = (WidgetId) settings->RowWidgets[i];
+    }
 }
 
 WatchLayout *watch_layout_get_layout() {

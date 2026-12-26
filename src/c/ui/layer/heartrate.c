@@ -12,21 +12,18 @@
 static void update_heartrate_for_layer(DottedTextLayer *heartrate_layer) {
     static char s_buffer[16];
 
-    if (s_heartrate_bpm <= 0) {
+    const int heartrate = health_get_heartrate();
+    if (heartrate <= 0) {
         snprintf(s_buffer, sizeof(s_buffer), "--");
     } else {
-        snprintf(s_buffer, sizeof(s_buffer), "%d", s_heartrate_bpm);
+        snprintf(s_buffer, sizeof(s_buffer), "%d", heartrate);
     }
 
     dotted_text_layer_set_text(heartrate_layer, s_buffer);
 }
 
 void update_heartrate() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_HEARTRATE) {
-            update_heartrate_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_HEARTRATE, update_heartrate_for_layer);
 }
 
 Layer *create_heartrate_layer(LayerBuilder builder) {

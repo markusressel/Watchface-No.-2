@@ -57,14 +57,7 @@ typedef struct Theme {
 
     // Heartrate layer
     GColor HeartrateTextColor;
-
-    // Fonts
-    GFont TimeFont;
 } __attribute__((__packed__)) Theme;
-
-// Theme *theme_create_custom(Theme theme);
-
-Theme *theme_set_fonts(Theme *theme, bool showSeconds);
 
 // Get current Theme struct
 Theme *theme_get_theme();
@@ -73,14 +66,5 @@ Theme *theme_get_theme();
 // watches with a black background: they would draw dark colors in black, so these become white.
 GColor theme_visible_color(GColor color);
 
-// method to set application theme
-// @param theme        one of the ThemeEnum values DARK, LIGHT
-//                     if you want to set a custom theme use init_custom_theme();
-// @param showSeconds  specifies if the time shows seconds (to properly select font size)
-void set_theme(enum ThemeEnum theme, bool showSeconds);
-
-// method to initialize custom theme with custom colors
-// @param theme        the custom theme
-void set_custom_theme(Theme *theme);
-
+// Set the theme selected in the settings and the background color of the window
 void apply_theme_from_settings(ClaySettings *settings, Window *window);

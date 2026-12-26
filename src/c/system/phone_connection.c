@@ -1,7 +1,7 @@
 #include <pebble.h>
 #include "phone_connection.h"
 #include "../ui/layer/status.h"
-#include "../ui/layer/weather.h"
+#include "../weather/weather_data.h"
 #include "../app_messaging/app_messaging.h"
 
 static bool s_registered = false;

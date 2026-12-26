@@ -8,7 +8,7 @@
 #include "ui/watch_layout.h"
 #include "app_messaging/app_messaging.h"
 #include "ui/ui_state.h"
-#include "ui/layer/weather.h"
+#include "weather/weather_data.h"
 #include "ui/window.h"
 
 // Main Window

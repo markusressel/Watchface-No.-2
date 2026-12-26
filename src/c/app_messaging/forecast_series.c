@@ -1,6 +1,6 @@
 #include "forecast_series.h"
-#include "../ui/graphics/graph_utils.h"
-#include "../ui/layer/weather.h"
+
+#include <stdbool.h>
 
 static size_t forecast_bounded_cstring_length(const char *value, const size_t capacity) {
     if (!value || capacity == 0) {

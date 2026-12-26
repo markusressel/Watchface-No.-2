@@ -31,9 +31,7 @@ static void capture_inbox_received(AppMessageInboxReceived handler) { s_inbox_re
 #define GColorFromHEX(v) ((GColor) {.argb = (uint8_t) (0xC0 | (((v) >> 18) & 0x30) | (((v) >> 12) & 0x0C) | (((v) >> 6) & 0x03))})
 
 #include "../../src/c/settings/clay_settings.c"
-#define clamp_layout_row_count messaging_clamp_layout_row_count // both files have a function with this name
 #include "../../src/c/app_messaging/app_messaging.c"
-#undef clamp_layout_row_count
 
 // --- Mocks ---
 static WeatherData s_weather;
@@ -42,7 +40,7 @@ void weather_init_data() {}
 void update_weather() {}
 void update_weather_forecast() {}
 int forecast_parse_int_series(const char *text, size_t text_capacity, int *destination, int max_values) { return 0; }
-void main_reload_layout(ClaySettings *settings, Window *window) {}
+void window_reload_layout(ClaySettings *settings, Window *window) {}
 Window *main_get_window() { return (Window *) 1; }
 
 // --- Known differences ---

@@ -10,35 +10,25 @@
 #include "../../src/c/ui/layer_factory.h"
 #include "../../src/c/ui/ui_state.h"
 
-ClaySettings s_settings;
-ClaySettings *clay_get_settings() { return &s_settings; }
+#include "../../src/c/settings/clay_settings.c"
 
 static Theme s_theme = {
     .HeartrateTextColor = {.argb = 0b11111111}
 };
 Theme *theme_get_theme() { return &s_theme; }
 
-// health_listener.h variables
-int s_heartrate_bpm = 0;
-int s_step_count = 0;
 #include "../../src/c/system/health_listener.h"
 
 // DottedTextLayer mocks
 static char s_last_dotted_text[32];
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     if (text) strncpy(s_last_dotted_text, text, sizeof(s_last_dotted_text));
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
-// ui_state.h mocks
-static Layer* s_mock_layers[5];
-static WidgetId s_mock_widgets[5];
-static int s_row_count = 0;
-int ui_state_get_row_count() { return s_row_count; }
-WidgetId ui_state_get_widget_id(int row) { return s_mock_widgets[row]; }
-Layer* ui_state_get_layer(int row) { return s_mock_layers[row]; }
+#include "ui_state_mock.h"
 
 // layer_factory.h mocks
 DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GColor color, HorizontalAlignment h_align, VerticalAlignment v_align, const char *text) {
@@ -50,7 +40,6 @@ DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GC
 
 // Use the real listener to test the launch and layout reload sequence
 void update_stepcount() {}
-#undef EXTERN
 #include "../../src/c/system/health_listener.c"
 
 void setUp(void) {
@@ -124,7 +113,7 @@ static Layer *load_window_with_heartrate(void) {
     s_mock_widgets[0] = WIDGET_HEARTRATE;
     s_mock_layers[0] = layer;
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[0] = WIDGET_HEARTRATE;
     register_health_event_listener();
     return layer;
 }

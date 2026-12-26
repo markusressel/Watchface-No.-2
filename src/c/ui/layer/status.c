@@ -33,7 +33,7 @@ static GColor status_layer_determine_segment_color(int i) {
     return GColorClear;
 }
 
-void status_layer_draw_segment(GContext *ctx, int i, int dot_width, int segment_height, GColor color) {
+static void status_layer_draw_segment(GContext *ctx, int i, int dot_width, int segment_height, GColor color) {
     graphics_context_set_fill_color(ctx, color);
     const int y = i * (segment_height + STATUS_PADDING);
     // Draw a solid line with dot_width

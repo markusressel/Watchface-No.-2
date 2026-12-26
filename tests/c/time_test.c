@@ -20,7 +20,7 @@ Theme *theme_get_theme() { return &s_theme; }
 
 // DottedTextLayer mocks
 static char s_last_dotted_text[32];
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     if (text) strncpy(s_last_dotted_text, text, sizeof(s_last_dotted_text));
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
@@ -30,13 +30,7 @@ void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, in
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
-// ui_state.h mocks
-static Layer* s_mock_layers[5];
-static WidgetId s_mock_widgets[5];
-static int s_row_count = 0;
-int ui_state_get_row_count() { return s_row_count; }
-WidgetId ui_state_get_widget_id(int row) { return s_mock_widgets[row]; }
-Layer* ui_state_get_layer(int row) { return s_mock_layers[row]; }
+#include "ui_state_mock.h"
 
 // layer_factory.h mocks
 DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GColor color, HorizontalAlignment h_align, VerticalAlignment v_align, const char *text) {
@@ -60,6 +54,36 @@ void test_time_layer_create_destroy(void) {
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
     Layer *layer = create_time_layer(builder);
     TEST_ASSERT_NOT_NULL(layer);
+    destroy_time_layer(layer);
+}
+
+// Selects a timezone where it is afternoon now, so that both formats differ. Returns the hour (13 to 23).
+static int use_afternoon_timezone(void) {
+    const time_t now = time(NULL);
+    for (int offset = 0; offset < 24; offset++) {
+        char timezone[16];
+        snprintf(timezone, sizeof(timezone), "TST-%d", offset);
+        setenv("TZ", timezone, 1);
+        tzset();
+        const int hour = localtime(&now)->tm_hour;
+        if (hour >= 14 && hour <= 22) return hour;
+    }
+    TEST_FAIL_MESSAGE("No timezone found");
+    return 0;
+}
+
+void test_hours_follow_the_clock_style(void) {
+    const int hour = use_afternoon_timezone();
+    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
+
+    s_clock_is_24h_style = true;
+    Layer *layer = create_time_layer(builder);
+    TEST_ASSERT_EQUAL_INT(hour, atoi(s_last_dotted_text));
+    destroy_time_layer(layer);
+
+    s_clock_is_24h_style = false;
+    layer = create_time_layer(builder);
+    TEST_ASSERT_EQUAL_INT(hour - 12, atoi(s_last_dotted_text));
     destroy_time_layer(layer);
 }
 
@@ -110,6 +134,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_time_layer_create_destroy);
     RUN_TEST(test_update_time_24h);
+    RUN_TEST(test_hours_follow_the_clock_style);
     RUN_TEST(test_update_time_12h_with_seconds);
     RUN_TEST(test_update_time_triggers_from_ui_state);
     return UNITY_END();

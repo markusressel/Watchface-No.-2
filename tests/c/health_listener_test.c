@@ -1,27 +1,22 @@
 #include "unity/unity.h"
 #include <pebble.h>
 
-// Define variables that would otherwise be extern
-int s_heartrate_bpm;
-int s_step_count;
-
 #include "../../src/c/system/health_listener.h"
 
 #include "../../src/c/settings/clay_settings.h"
-#include "../../src/c/ui/layer/widget.h"
-ClaySettings s_settings;
-ClaySettings *clay_get_settings() { return &s_settings; }
+#include "../../src/c/settings/widget_id.h"
+#include "../../src/c/settings/clay_settings.c"
 
 // Mock dependencies
 static int s_displayed_step_count;
 static int s_displayed_heartrate;
 
 void update_stepcount() {
-    s_displayed_step_count = s_step_count;
+    s_displayed_step_count = health_get_step_count();
 }
 
 void update_heartrate() {
-    s_displayed_heartrate = s_heartrate_bpm;
+    s_displayed_heartrate = health_get_heartrate();
 }
 
 #undef EXTERN // health_listener.c defines it itself, before it includes the header
@@ -41,7 +36,7 @@ void setUp(void) {
     // By default, enable a health widget so tests register correctly
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[0] = WIDGET_HEARTRATE;
 }
 
 void tearDown(void) {
@@ -157,7 +152,7 @@ void test_health_does_not_save_zero_to_persistence_on_unregister(void) {
 void test_health_listener_not_registered_if_inactive(void) {
     // 1. Configure settings to NOT have active health widgets
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
 
     // 2. Register
     register_health_event_listener();
@@ -205,8 +200,8 @@ void test_health_widget_active_other_rows(void) {
     // Test row 1
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 2;
-    s_settings.Row0Widget = WIDGET_WEATHER;
-    s_settings.Row1Widget = WIDGET_STEPCOUNT;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
+    s_settings.RowWidgets[1] = WIDGET_STEPCOUNT;
     register_health_event_listener();
     TEST_ASSERT_TRUE(registered);
     unregister_health_event_listener();
@@ -214,7 +209,7 @@ void test_health_widget_active_other_rows(void) {
     // Test row 2
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 3;
-    s_settings.Row2Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[2] = WIDGET_HEARTRATE;
     register_health_event_listener();
     TEST_ASSERT_TRUE(registered);
     unregister_health_event_listener();
@@ -222,7 +217,7 @@ void test_health_widget_active_other_rows(void) {
     // Test row 3
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 4;
-    s_settings.Row3Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[3] = WIDGET_HEARTRATE;
     register_health_event_listener();
     TEST_ASSERT_TRUE(registered);
     unregister_health_event_listener();
@@ -230,7 +225,7 @@ void test_health_widget_active_other_rows(void) {
     // Test row 4
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 5;
-    s_settings.Row4Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[4] = WIDGET_HEARTRATE;
     register_health_event_listener();
     TEST_ASSERT_TRUE(registered);
     unregister_health_event_listener();
@@ -238,7 +233,7 @@ void test_health_widget_active_other_rows(void) {
     // Test row 5
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 6;
-    s_settings.Row5Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[5] = WIDGET_HEARTRATE;
     register_health_event_listener();
     TEST_ASSERT_TRUE(registered);
     unregister_health_event_listener();
@@ -246,7 +241,7 @@ void test_health_widget_active_other_rows(void) {
     // Test row 6
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 7;
-    s_settings.Row6Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[6] = WIDGET_HEARTRATE;
     register_health_event_listener();
     TEST_ASSERT_TRUE(registered);
     unregister_health_event_listener();

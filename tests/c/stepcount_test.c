@@ -19,24 +19,20 @@ static Theme s_theme = {
 Theme *theme_get_theme() { return &s_theme; }
 
 // health_listener.h mocks
-int s_step_count = 0;
+static int s_step_count = 0;
+int health_get_step_count() { return s_step_count; }
+void health_refresh_step_count() { s_step_count = s_mock_step_count; }
 
 // DottedTextLayer mocks
 static char s_last_dotted_text[32];
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     if (text) strncpy(s_last_dotted_text, text, sizeof(s_last_dotted_text));
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
-// ui_state.h mocks
-static Layer* s_mock_layers[5];
-static WidgetId s_mock_widgets[5];
-static int s_row_count = 0;
-int ui_state_get_row_count() { return s_row_count; }
-WidgetId ui_state_get_widget_id(int row) { return s_mock_widgets[row]; }
-Layer* ui_state_get_layer(int row) { return s_mock_layers[row]; }
+#include "ui_state_mock.h"
 
 // layer_factory.h mocks
 DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GColor color, HorizontalAlignment h_align, VerticalAlignment v_align, const char *text) {

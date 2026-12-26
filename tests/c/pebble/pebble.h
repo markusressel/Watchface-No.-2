@@ -75,6 +75,8 @@ static inline int mock_memory_alloc_count() {
 #define PBL_COLOR
 #endif
 
+#define SECONDS_PER_HOUR 3600
+
 // Mock Pebble APP_LOG for host testing
 #define APP_LOG_LEVEL_DEBUG   1
 #define APP_LOG_LEVEL_INFO    2
@@ -87,6 +89,8 @@ static inline int mock_memory_alloc_count() {
             printf("[MOCK APP_LOG] " fmt "\n", ##__VA_ARGS__); \
         } \
     } while (0)
+
+#define ARRAY_LENGTH(array) (sizeof((array)) / sizeof((array)[0]))
 
 // Define common Pebble types if they are used in production code
 // that includes pebble.h and is being tested.
@@ -686,8 +690,10 @@ static inline void mock_outbox_complete(AppMessageResult result) {
     }
 }
 
+static uint32_t s_mock_inbox_size = 0;
 static inline AppMessageResult app_message_open(uint32_t inbox_size, uint32_t outbox_size) {
-    (void) inbox_size; (void) outbox_size;
+    (void) outbox_size;
+    s_mock_inbox_size = inbox_size;
     return APP_MSG_OK;
 }
 

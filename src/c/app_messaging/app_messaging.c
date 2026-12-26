@@ -1,11 +1,13 @@
 #include <pebble.h>
+#include <stddef.h>
 #include <string.h>
 #include "app_messaging.h"
 #include "../main.h"
 #include "forecast_series.h"
 #include "../ui/layer/weather.h"
+#include "../weather/weather_data.h"
 #include "../settings/clay_settings.h"
-#include "../ui/watch_layout.h"
+#include "../ui/window.h"
 #include "../ui/layer/weather_forecast.h"
 
 // Requests for the phone. The outbox can only hold a single message, so requests are collected here, sent together in one
@@ -230,15 +232,15 @@ static int parse_forecast_tuple_to_array(const Tuple *tuple, int *destination, c
 }
 
 static void process_weather_data(
-    Tuple *temp_cur_tuple,
-    Tuple *temp_min_tuple,
-    Tuple *temp_max_tuple,
-    Tuple *condition_tuple,
-    Tuple *rain_next_hour_tuple,
-    Tuple *rain_pop_percent_tuple,
-    Tuple *temp_forecast_encoded_tuple,
-    Tuple *rain_forecast_encoded_tuple,
-    Tuple *forecast_start_ts_tuple
+    const Tuple *temp_cur_tuple,
+    const Tuple *temp_min_tuple,
+    const Tuple *temp_max_tuple,
+    const Tuple *condition_tuple,
+    const Tuple *rain_next_hour_tuple,
+    const Tuple *rain_pop_percent_tuple,
+    const Tuple *temp_forecast_encoded_tuple,
+    const Tuple *rain_forecast_encoded_tuple,
+    const Tuple *forecast_start_ts_tuple
 ) {
     weather_init_data(); // Ensure initialized flag is set if it wasn't already
     WeatherData *weatherData = weather_get_data();
@@ -308,17 +310,17 @@ static bool is_weather_key(uint32_t key) {
 }
 
 static void handle_weather_message(DictionaryIterator *iterator) {
-    Tuple *temp_cur_tuple = NULL;
-    Tuple *temp_min_tuple = NULL;
-    Tuple *temp_max_tuple = NULL;
-    Tuple *condition_tuple = NULL;
-    Tuple *rain_next_hour_tuple = NULL;
-    Tuple *rain_pop_percent_tuple = NULL;
-    Tuple *temp_forecast_encoded_tuple = NULL;
-    Tuple *rain_forecast_encoded_tuple = NULL;
-    Tuple *forecast_start_ts_tuple = NULL;
+    const Tuple *temp_cur_tuple = NULL;
+    const Tuple *temp_min_tuple = NULL;
+    const Tuple *temp_max_tuple = NULL;
+    const Tuple *condition_tuple = NULL;
+    const Tuple *rain_next_hour_tuple = NULL;
+    const Tuple *rain_pop_percent_tuple = NULL;
+    const Tuple *temp_forecast_encoded_tuple = NULL;
+    const Tuple *rain_forecast_encoded_tuple = NULL;
+    const Tuple *forecast_start_ts_tuple = NULL;
 
-    for (Tuple *t = dict_read_first(iterator); t != NULL; t = dict_read_next(iterator)) {
+    for (const Tuple *t = dict_read_first(iterator); t != NULL; t = dict_read_next(iterator)) {
         uint32_t key = t->key;
 
         if (key == MESSAGE_KEY_WEATHER_TEMPERATURE_CURRENT) {
@@ -357,195 +359,141 @@ static void handle_weather_message(DictionaryIterator *iterator) {
     }
 }
 
+typedef enum SettingType {
+    SETTING_COLOR, // GColor, received as RGB hex value
+    SETTING_UINT8,
+    SETTING_PERCENT, // float, received in percent
+} SettingType;
+
+typedef struct SettingField {
+    const uint32_t *key; // message keys are variables, their values are not known at compile time
+    uint8_t type; // SettingType
+    uint8_t offset; // of the field in ClaySettings
+} SettingField;
+
+// All settings except for Theme and the bool settings, which are bit fields without an offset
+static const SettingField SETTING_FIELDS[] = {
+    {&MESSAGE_KEY_BackgroundColor, SETTING_COLOR, offsetof(ClaySettings, BackgroundColor)},
+    {&MESSAGE_KEY_TimeTextColor, SETTING_COLOR, offsetof(ClaySettings, TimeTextColor)},
+    {&MESSAGE_KEY_DateTextColor, SETTING_COLOR, offsetof(ClaySettings, DateTextColor)},
+    {&MESSAGE_KEY_WeekdayTextColor, SETTING_COLOR, offsetof(ClaySettings, WeekdayTextColor)},
+    {&MESSAGE_KEY_DateSeparatorColor, SETTING_COLOR, offsetof(ClaySettings, DateSeparatorColor)},
+    {&MESSAGE_KEY_BatteryFrameColor, SETTING_COLOR, offsetof(ClaySettings, BatteryFrameColor)},
+    {&MESSAGE_KEY_BatteryFillColor, SETTING_COLOR, offsetof(ClaySettings, BatteryFillColor)},
+    {&MESSAGE_KEY_BatteryLowColor, SETTING_COLOR, offsetof(ClaySettings, BatteryLowColor)},
+    {&MESSAGE_KEY_WeatherTextColor, SETTING_COLOR, offsetof(ClaySettings, WeatherTextColor)},
+    {&MESSAGE_KEY_WeatherMaxTempColor, SETTING_COLOR, offsetof(ClaySettings, WeatherMaxTempColor)},
+    {&MESSAGE_KEY_WeatherCurrentTempColor, SETTING_COLOR, offsetof(ClaySettings, WeatherCurrentTempColor)},
+    {&MESSAGE_KEY_WeatherMinTempColor, SETTING_COLOR, offsetof(ClaySettings, WeatherMinTempColor)},
+    {&MESSAGE_KEY_WeatherAxisTickColor, SETTING_COLOR, offsetof(ClaySettings, WeatherAxisTickColor)},
+    {&MESSAGE_KEY_WeatherIndicatorColor, SETTING_COLOR, offsetof(ClaySettings, WeatherIndicatorColor)},
+    {&MESSAGE_KEY_WeatherSeparatorColor, SETTING_COLOR, offsetof(ClaySettings, WeatherSeparatorColor)},
+#if defined(PBL_COLOR)
+    {&MESSAGE_KEY_ForecastTempColorM10, SETTING_COLOR, offsetof(ClaySettings, ForecastTempColorM10)},
+    {&MESSAGE_KEY_ForecastTempColor0, SETTING_COLOR, offsetof(ClaySettings, ForecastTempColor0)},
+    {&MESSAGE_KEY_ForecastTempColor10, SETTING_COLOR, offsetof(ClaySettings, ForecastTempColor10)},
+    {&MESSAGE_KEY_ForecastTempColor20, SETTING_COLOR, offsetof(ClaySettings, ForecastTempColor20)},
+    {&MESSAGE_KEY_ForecastTempColor30, SETTING_COLOR, offsetof(ClaySettings, ForecastTempColor30)},
+    {&MESSAGE_KEY_ForecastTempColor40, SETTING_COLOR, offsetof(ClaySettings, ForecastTempColor40)},
+    {&MESSAGE_KEY_ForecastRainColor0, SETTING_COLOR, offsetof(ClaySettings, ForecastRainColor0)},
+    {&MESSAGE_KEY_ForecastRainColor3, SETTING_COLOR, offsetof(ClaySettings, ForecastRainColor3)},
+    {&MESSAGE_KEY_ForecastRainColor10, SETTING_COLOR, offsetof(ClaySettings, ForecastRainColor10)},
+    {&MESSAGE_KEY_ForecastRainColor50, SETTING_COLOR, offsetof(ClaySettings, ForecastRainColor50)},
+    {&MESSAGE_KEY_ForecastRainColor100, SETTING_COLOR, offsetof(ClaySettings, ForecastRainColor100)},
+#endif
+    {&MESSAGE_KEY_StepcountTextColor, SETTING_COLOR, offsetof(ClaySettings, StepcountTextColor)},
+    {&MESSAGE_KEY_HeartrateTextColor, SETTING_COLOR, offsetof(ClaySettings, HeartrateTextColor)},
+    {&MESSAGE_KEY_WeatherSlot1, SETTING_UINT8, offsetof(ClaySettings, WeatherSlot1)},
+    {&MESSAGE_KEY_WeatherSlot2, SETTING_UINT8, offsetof(ClaySettings, WeatherSlot2)},
+    {&MESSAGE_KEY_WeatherSlot3, SETTING_UINT8, offsetof(ClaySettings, WeatherSlot3)},
+    {&MESSAGE_KEY_LowBatteryThreshold, SETTING_UINT8, offsetof(ClaySettings, LowBatteryThreshold)},
+    {&MESSAGE_KEY_BatteryWidth, SETTING_UINT8, offsetof(ClaySettings, BatteryWidth)},
+    {&MESSAGE_KEY_SliderDigitWidth, SETTING_UINT8, offsetof(ClaySettings, DigitWidth)},
+    {&MESSAGE_KEY_SliderDotWidth, SETTING_UINT8, offsetof(ClaySettings, DotWidth)},
+    {&MESSAGE_KEY_SliderDotHeight, SETTING_UINT8, offsetof(ClaySettings, DotHeight)},
+    {&MESSAGE_KEY_SliderDotHorizontalGap, SETTING_UINT8, offsetof(ClaySettings, DotHorizontalGap)},
+    {&MESSAGE_KEY_SliderDotVerticalGap, SETTING_UINT8, offsetof(ClaySettings, DotVerticalGap)},
+    {&MESSAGE_KEY_SliderDotScaleFactorPercent, SETTING_PERCENT, offsetof(ClaySettings, DotScaleFactor)},
+    {&MESSAGE_KEY_SliderWeatherForecastPreviewHoursCount, SETTING_UINT8, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount)},
+    {&MESSAGE_KEY_WeatherUpdateIntervalMinutes, SETTING_UINT8, offsetof(ClaySettings, WeatherUpdateIntervalMinutes)},
+    {&MESSAGE_KEY_Row0Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[0])},
+    {&MESSAGE_KEY_Row1Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[1])},
+    {&MESSAGE_KEY_Row2Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[2])},
+    {&MESSAGE_KEY_Row3Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[3])},
+    {&MESSAGE_KEY_Row4Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[4])},
+    {&MESSAGE_KEY_Row5Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[5])},
+    {&MESSAGE_KEY_Row6Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[6])},
+    {&MESSAGE_KEY_LayoutRowCount, SETTING_UINT8, offsetof(ClaySettings, LayoutRowCount)},
+    {&MESSAGE_KEY_SliderTimeRowRatioPercent, SETTING_PERCENT, offsetof(ClaySettings, TimeRowRatio)},
+};
+
+static bool apply_field_setting(ClaySettings *settings, const Tuple *tuple) {
+    for (size_t i = 0; i < ARRAY_LENGTH(SETTING_FIELDS); i++) {
+        const SettingField *field = &SETTING_FIELDS[i];
+        if (*field->key != tuple->key) {
+            continue;
+        }
+
+        void *destination = (uint8_t *) settings + field->offset;
+        switch (field->type) {
+            case SETTING_COLOR:
+                *(GColor *) destination = GColorFromHEX(tuple_to_int(tuple));
+                break;
+            case SETTING_UINT8:
+                *(uint8_t *) destination = tuple_to_uint8(tuple);
+                break;
+            case SETTING_PERCENT: {
+                // ClaySettings is packed, so the field may be unaligned
+                const float value = (float) tuple_to_int(tuple) / 100.0f;
+                memcpy(destination, &value, sizeof(value));
+                break;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+static bool apply_bool_setting(ClaySettings *settings, const Tuple *tuple) {
+    const uint32_t key = tuple->key;
+    const bool value = tuple_to_int(tuple) == 1;
+
+    if (key == MESSAGE_KEY_ToggleDotAutoScale) {
+        settings->DotAutoScale = value;
+    } else if (key == MESSAGE_KEY_ShowYear) {
+        settings->ShowYear = value;
+    } else if (key == MESSAGE_KEY_ShowSeconds) {
+        settings->ShowSeconds = value;
+    } else if (key == MESSAGE_KEY_ShowWeekdayAbbreviation) {
+        settings->ShowWeekdayAbbreviation = value;
+    } else if (key == MESSAGE_KEY_WeekdayAbbreviationUppercase) {
+        settings->WeekdayAbbreviationUppercase = value;
+    } else if (key == MESSAGE_KEY_DateZeroPadding) {
+        settings->DateZeroPadding = value;
+    } else if (key == MESSAGE_KEY_WeatherUseSimulation) {
+        settings->WeatherUseSimulation = value;
+    } else if (key == MESSAGE_KEY_WeatherUseApparentTemp) {
+        settings->WeatherUseApparentTemp = value;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+static bool apply_setting(ClaySettings *settings, const Tuple *tuple) {
+    if (tuple->key == MESSAGE_KEY_Theme) {
+        apply_cstring_setting_from_tuple(tuple, settings->ThemeValue, sizeof(settings->ThemeValue));
+        return true;
+    }
+    return apply_field_setting(settings, tuple) || apply_bool_setting(settings, tuple);
+}
+
 static void handle_settings_message(DictionaryIterator *iterator) {
     ClaySettings *settings = clay_get_settings();
     bool has_settings_update = false;
 
-    for (Tuple *t = dict_read_first(iterator); t != NULL; t = dict_read_next(iterator)) {
-        uint32_t key = t->key;
-
-        if (key == MESSAGE_KEY_Theme) {
-            apply_cstring_setting_from_tuple(t, settings->ThemeValue, sizeof(settings->ThemeValue));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_BackgroundColor) {
-            settings->BackgroundColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_TimeTextColor) {
-            settings->TimeTextColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_DateTextColor) {
-            settings->DateTextColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeekdayTextColor) {
-            settings->WeekdayTextColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_DateSeparatorColor) {
-            settings->DateSeparatorColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_BatteryFrameColor) {
-            settings->BatteryFrameColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_BatteryFillColor) {
-            settings->BatteryFillColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_BatteryLowColor) {
-            settings->BatteryLowColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherTextColor) {
-            settings->WeatherTextColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherMaxTempColor) {
-            settings->WeatherMaxTempColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherCurrentTempColor) {
-            settings->WeatherCurrentTempColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherMinTempColor) {
-            settings->WeatherMinTempColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherAxisTickColor) {
-            settings->WeatherAxisTickColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherIndicatorColor) {
-            settings->WeatherIndicatorColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherSeparatorColor) {
-            settings->WeatherSeparatorColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        }
-#if defined(PBL_COLOR)
-        else if (key == MESSAGE_KEY_ForecastTempColorM10) {
-            settings->ForecastTempColorM10 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastTempColor0) {
-            settings->ForecastTempColor0 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastTempColor10) {
-            settings->ForecastTempColor10 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastTempColor20) {
-            settings->ForecastTempColor20 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastTempColor30) {
-            settings->ForecastTempColor30 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastTempColor40) {
-            settings->ForecastTempColor40 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastRainColor0) {
-            settings->ForecastRainColor0 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastRainColor3) {
-            settings->ForecastRainColor3 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastRainColor10) {
-            settings->ForecastRainColor10 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastRainColor50) {
-            settings->ForecastRainColor50 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ForecastRainColor100) {
-            settings->ForecastRainColor100 = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        }
-#endif
-        else if (key == MESSAGE_KEY_StepcountTextColor) {
-            settings->StepcountTextColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_HeartrateTextColor) {
-            settings->HeartrateTextColor = GColorFromHEX(tuple_to_int(t));
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherSlot1) {
-            settings->WeatherSlot1 = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherSlot2) {
-            settings->WeatherSlot2 = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherSlot3) {
-            settings->WeatherSlot3 = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_LowBatteryThreshold) {
-            settings->LowBatteryThreshold = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_BatteryWidth) {
-            settings->BatteryWidth = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderDigitWidth) {
-            settings->DigitWidth = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderDotWidth) {
-            settings->DotWidth = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderDotHeight) {
-            settings->DotHeight = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderDotHorizontalGap) {
-            settings->DotHorizontalGap = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderDotVerticalGap) {
-            settings->DotVerticalGap = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ToggleDotAutoScale) {
-            settings->DotAutoScale = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderDotScaleFactorPercent) {
-            settings->DotScaleFactor = (float) tuple_to_int(t) / 100.0f;
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ShowYear) {
-            settings->ShowYear = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ShowSeconds) {
-            settings->ShowSeconds = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_ShowWeekdayAbbreviation) {
-            settings->ShowWeekdayAbbreviation = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeekdayAbbreviationUppercase) {
-            settings->WeekdayAbbreviationUppercase = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_DateZeroPadding) {
-            settings->DateZeroPadding = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherUseSimulation) {
-            settings->WeatherUseSimulation = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherUseApparentTemp) {
-            settings->WeatherUseApparentTemp = (tuple_to_int(t) == 1);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderWeatherForecastPreviewHoursCount) {
-            settings->SliderWeatherForecastPreviewHoursCount = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_WeatherUpdateIntervalMinutes) {
-            settings->WeatherUpdateIntervalMinutes = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row0Widget) {
-            settings->Row0Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row1Widget) {
-            settings->Row1Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row2Widget) {
-            settings->Row2Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row3Widget) {
-            settings->Row3Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row4Widget) {
-            settings->Row4Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row5Widget) {
-            settings->Row5Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_Row6Widget) {
-            settings->Row6Widget = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_LayoutRowCount) {
-            settings->LayoutRowCount = tuple_to_uint8(t);
-            has_settings_update = true;
-        } else if (key == MESSAGE_KEY_SliderTimeRowRatioPercent) {
-            settings->TimeRowRatio = (float) tuple_to_int(t) / 100.0f;
-            has_settings_update = true;
-        }
+    for (const Tuple *t = dict_read_first(iterator); t != NULL; t = dict_read_next(iterator)) {
+        has_settings_update |= apply_setting(settings, t);
     }
 
     if (has_settings_update) {
@@ -554,12 +502,12 @@ static void handle_settings_message(DictionaryIterator *iterator) {
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
         clay_save_settings(settings);
-        main_reload_layout(settings, main_get_window());
+        window_reload_layout(settings, main_get_window());
     }
 }
 
 static void inbox_received_callback(DictionaryIterator *iterator, void *context) {
-    Tuple *first = dict_read_first(iterator);
+    const Tuple *first = dict_read_first(iterator);
     if (first == NULL) {
         return;
     }

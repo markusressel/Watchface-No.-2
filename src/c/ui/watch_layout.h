@@ -2,18 +2,13 @@
 
 #include <pebble.h>
 #include "layer_factory.h"
-#include "../ui/layer/widget.h"
+#include "../settings/widget_id.h"
 #include "../settings/clay_settings.h"
 
 // A single row in the layout.
 typedef struct WatchRow {
     WidgetId widget;
 } WatchRow;
-
-// Minimum number of rows supported.
-#define WATCH_LAYOUT_MIN_ROWS 5
-// Maximum number of rows supported. The actual number may be lower based on hardware.
-#define WATCH_LAYOUT_MAX_ROWS 7
 
 // Full screen layout: an ordered list of rows from top to bottom.
 // All rows are stacked from the top edge, and the remaining height is distributed
@@ -32,8 +27,6 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 );
 
-void build_layout_from_settings(ClaySettings *settings);
-
-void main_reload_layout(ClaySettings *settings, Window *window);
+void build_layout_from_settings(const ClaySettings *settings);
 
 WatchLayout *watch_layout_get_layout();

@@ -1,7 +1,7 @@
 #pragma once
 #include "../../ui/layer_factory.h"
 
-// update all date layer instances (backward compatible wrapper, called by listeners)
+// update all date layer instances (called by listeners)
 void update_date();
 
 // create the layer (returns the created layer)

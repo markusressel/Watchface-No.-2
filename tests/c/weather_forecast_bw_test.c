@@ -15,14 +15,12 @@ ClaySettings *clay_get_settings() { return &s_settings; }
 static Theme s_theme;
 Theme *theme_get_theme() { return &s_theme; }
 
-#include "../../src/c/ui/layer/weather.h"
+#include "../../src/c/weather/weather_data.h"
 static WeatherData s_weather_data;
 WeatherData *weather_get_data() { return &s_weather_data; }
 
 #include "../../src/c/ui/ui_state.h"
-int ui_state_get_row_count() { return 0; }
-WidgetId ui_state_get_widget_id(int row) { return WIDGET_COUNT; }
-Layer *ui_state_get_layer(int row) { return NULL; }
+#include "ui_state_mock.h"
 
 #include "../../src/c/ui/layer_factory.h"
 Layer *layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUpdateProc update_proc, size_t data_size) {

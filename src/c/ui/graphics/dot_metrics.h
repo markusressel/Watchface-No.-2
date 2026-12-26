@@ -2,10 +2,15 @@
 #include <pebble.h>
 
 #include "../../settings/clay_settings.h"
-#include "../layer/dotted_text_layer.h"
 
 // Number of dot rows in the 5x5 matrix used by the dotted font and the battery bar
 #define DOT_MATRIX_ROWS 5
+
+// How dots are placed on the pixel grid
+typedef enum DottedTextRenderingMode {
+    DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT = 0,
+    DOTTED_TEXT_RENDERING_MODE_SUBPIXEL = 1,
+} DottedTextRenderingMode;
 
 // Unscaled dot size and gaps between dots
 typedef struct DotBaseMetrics {

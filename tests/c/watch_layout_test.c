@@ -6,18 +6,10 @@
 // Mock dependencies
 #include "../../src/c/ui/layer_factory.h"
 #include "../../src/c/settings/clay_settings.h"
+#include "../../src/c/ui/widget_table.h"
 
 ClaySettings s_settings;
 ClaySettings *clay_get_settings() { return &s_settings; }
-
-void window_unload(Window *window) {
-}
-
-void window_load(Window *window) {
-}
-
-void apply_theme_from_settings(ClaySettings *settings, Window *window) {
-}
 
 LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {
     return (LayerBuilder)
@@ -29,6 +21,12 @@ LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {
     };
 }
 
+// Only the metrics are used here
+const WidgetDescriptor WIDGET_TABLE[WIDGET_COUNT] = {
+    [WIDGET_WEATHER] = {.x = 0, .width_margin = 3},
+    [WIDGET_BATTERY_BAR] = {.x = 7, .width_margin = 10},
+};
+
 #include "../../src/c/ui/watch_layout.c"
 
 void setUp(void) {
@@ -36,11 +34,11 @@ void setUp(void) {
     s_settings.DotHeight = 3;
     s_settings.DotVerticalGap = 3;
     s_settings.LayoutRowCount = 5;
-    s_settings.Row0Widget = WIDGET_WEATHER;
-    s_settings.Row1Widget = WIDGET_TIME;
-    s_settings.Row2Widget = WIDGET_DATE;
-    s_settings.Row3Widget = WIDGET_STEPCOUNT;
-    s_settings.Row4Widget = WIDGET_BATTERY_BAR;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
+    s_settings.RowWidgets[1] = WIDGET_TIME;
+    s_settings.RowWidgets[2] = WIDGET_DATE;
+    s_settings.RowWidgets[3] = WIDGET_STEPCOUNT;
+    s_settings.RowWidgets[4] = WIDGET_BATTERY_BAR;
     s_settings.DotAutoScale = false;
     s_settings.DotScaleFactor = 1.0f;
 }
@@ -87,18 +85,10 @@ void test_watch_layout_make_builder_auto_scale(void) {
     TEST_ASSERT_TRUE(builder1.bounds.size.h > 0);
 }
 
-void test_main_reload_layout(void) {
-    Window *window = (Window *) 0x1234;
-    main_reload_layout(&s_settings, window);
-    WatchLayout *layout = watch_layout_get_layout();
-    TEST_ASSERT_EQUAL_INT(5, layout->row_count);
-}
-
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_build_layout_from_settings);
     RUN_TEST(test_watch_layout_make_builder_manual_scale);
     RUN_TEST(test_watch_layout_make_builder_auto_scale);
-    RUN_TEST(test_main_reload_layout);
     return UNITY_END();
 }

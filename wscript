@@ -7,7 +7,7 @@
 # - Added dynamic generation of generated_settings.js based on package.json messageKeys
 # - Added Babel transpilation step for modern JavaScript
 # - Added minification of the JavaScript in release builds
-# - Added cppcheck static analysis
+# - Added cppcheck static analysis, its findings fail the build
 #
 
 import os

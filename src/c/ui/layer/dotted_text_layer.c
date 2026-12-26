@@ -30,7 +30,7 @@ static TextMetrics measure_text(const DottedTextLayerData *data, const int avail
 
     TextMetrics metrics = {
         .dots = dot_metrics_scale(base, data->auto_scale, data->scale_factor, available_height, data->rendering_mode),
-        .digit_width = data->custom_digit_width > 0 ? data->custom_digit_width : settings->DigitWidth,
+        .digit_width = settings->DigitWidth,
     };
 
     if (!data->character_offset_overridden) {
@@ -137,7 +137,6 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds) {
     data->custom_dot_height = 0;
     data->custom_gap_horizontal = 0;
     data->custom_gap_vertical = 0;
-    data->custom_digit_width = 0;
     data->text_color = GColorBlack;
 
     // connect with update method
@@ -147,7 +146,7 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds) {
     return dotted_text_layer;
 }
 
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     if (!dotted_text_layer) {
         APP_LOG(APP_LOG_LEVEL_ERROR, "DottedTextLayer is NULL!");
         return;
@@ -338,27 +337,12 @@ void dotted_text_layer_set_custom_metrics(
     layer_mark_dirty(dotted_text_layer);
 }
 
-void dotted_text_layer_set_digit_width(DottedTextLayer *dotted_text_layer, const int digit_width) {
-    if (!dotted_text_layer) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "DottedTextLayer is NULL!");
-        return;
-    }
-    if (digit_width < 1) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Digit width must be >= 1");
-        return;
-    }
-
-    DottedTextLayerData *data = get_layer_data(dotted_text_layer);
-    data->custom_digit_width = digit_width;
-    layer_mark_dirty(dotted_text_layer);
-}
-
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) {
     if (!dotted_text_layer) {
         return 0;
     }
 
-    DottedTextLayerData *data = get_layer_data(dotted_text_layer);
+    const DottedTextLayerData *data = get_layer_data(dotted_text_layer);
     if (!data->text) {
         return 0;
     }

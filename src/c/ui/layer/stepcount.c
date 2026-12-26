@@ -12,19 +12,14 @@
 static void update_stepcount_for_layer(DottedTextLayer *stepcount_layer) {
     // Write the current step count into a buffer
     static char s_buffer[16];
-    snprintf(s_buffer, sizeof(s_buffer), "%d", (int) s_step_count);
+    snprintf(s_buffer, sizeof(s_buffer), "%d", health_get_step_count());
 
     // Display this value on the DottedTextLayer
     dotted_text_layer_set_text(stepcount_layer, s_buffer);
 }
 
-// Backward compatible wrapper (called by health listener)
 void update_stepcount() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_STEPCOUNT) {
-            update_stepcount_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_STEPCOUNT, update_stepcount_for_layer);
 }
 
 // creates the stepcount layer
@@ -42,7 +37,7 @@ Layer *create_stepcount_layer(LayerBuilder builder) {
         dotted_text_layer_set_scale_factor(stepcount_layer, clay_get_settings()->DotScaleFactor);
     }
 
-    s_step_count = health_service_sum_today(HealthMetricStepCount);
+    health_refresh_step_count();
     update_stepcount_for_layer(stepcount_layer);
 
     return stepcount_layer;

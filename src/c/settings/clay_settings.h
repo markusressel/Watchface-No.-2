@@ -3,6 +3,7 @@
 #include <pebble.h>
 #include <stdbool.h>
 #include "persist_keys.h"
+#include "widget_id.h"
 
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
@@ -13,6 +14,12 @@
 #define THEME_LIGHT_STR "LIGHT"
 #define THEME_DARK_STR "DARK"
 #define THEME_CUSTOM_STR "CUSTOM"
+
+// Minimum number of rows supported.
+#define WATCH_LAYOUT_MIN_ROWS 5
+// Maximum number of rows supported. The actual number may be lower based on hardware.
+// Part of the stored settings: bump SETTINGS_VERSION when changing it.
+#define WATCH_LAYOUT_MAX_ROWS 7
 
 // Define our settings struct
 typedef struct ClaySettings {
@@ -59,13 +66,7 @@ typedef struct ClaySettings {
     uint8_t DotHorizontalGap;
     uint8_t DotVerticalGap;
     uint8_t LayoutRowCount;
-    uint8_t Row0Widget;
-    uint8_t Row1Widget;
-    uint8_t Row2Widget;
-    uint8_t Row3Widget;
-    uint8_t Row4Widget;
-    uint8_t Row5Widget;
-    uint8_t Row6Widget;
+    uint8_t RowWidgets[WATCH_LAYOUT_MAX_ROWS]; // WidgetId of each row, from top to bottom
     uint8_t SliderWeatherForecastPreviewHoursCount;
     uint8_t WeatherUpdateIntervalMinutes;
     char ThemeValue[10];
@@ -84,6 +85,9 @@ typedef struct ClaySettings {
 
 // get current settings struct
 ClaySettings *clay_get_settings();
+
+// whether any visible row of the configured layout shows the given widget
+bool clay_layout_contains(WidgetId widget);
 
 // correct all values that are out of range, for settings from persistent storage and from the phone
 ClaySettings *clay_sanitize_settings(ClaySettings *settings);
