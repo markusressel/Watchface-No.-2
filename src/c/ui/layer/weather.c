@@ -3,6 +3,7 @@
 #include "../../developer_options.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
+#include "../../app_messaging/app_messaging.h"
 #include "dotted_text_layer.h"
 #include "weather_forecast.h"
 #include "../ui_state.h"
@@ -404,31 +405,8 @@ void weather_request_update() {
         return;
     }
 
-    // Declare the dictionary's iterator
-    DictionaryIterator *out_iter;
-
-    // Prepare the outbox buffer for this message
-    AppMessageResult result = app_message_outbox_begin(&out_iter);
-    if (result != APP_MSG_OK) {
-        // The outbox cannot be used right now
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Error preparing the outbox: %d", (int) result);
-        return;
-    }
-
-    // Construct the message with a dummy value
-    int value = 0;
-    // Add an item to ask for weather data
-    dict_write_int(out_iter, MESSAGE_KEY_RequestWeatherData, &value, sizeof(int), true);
-
-    APP_LOG(APP_LOG_LEVEL_INFO, "Sending RequestUpdate message for weather...");
-
-    // Send this message
-    result = app_message_outbox_send();
-
-    // Check the result
-    if (result != APP_MSG_OK) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Error sending the outbox: %d", (int) result);
-    }
+    APP_LOG(APP_LOG_LEVEL_INFO, "Requesting weather update from the phone...");
+    app_messaging_request_weather();
 }
 
 static void cancel_update_timer() {

@@ -429,6 +429,8 @@ static inline status_t persist_write_int(const uint32_t key, const int32_t value
 typedef int AppMessageResult;
 #define APP_MSG_OK 0
 #define APP_MSG_INTERNAL_ERROR 1
+#define APP_MSG_SEND_TIMEOUT 2
+#define APP_MSG_BUSY 64
 
 typedef struct Tuple {
     uint32_t key;
@@ -478,20 +480,42 @@ static inline Tuple *dict_find(const DictionaryIterator *iter, uint32_t key) {
     return NULL;
 }
 
+// If s_mock_outbox_tracks_in_flight is set, the outbox is busy after a send until mock_outbox_complete() is called, like
+// on a real watch.
+#define MAX_MOCK_OUTBOX_KEYS 16
+static uint32_t s_mock_outbox_keys[MAX_MOCK_OUTBOX_KEYS]; // keys of the last started message
+static int s_mock_outbox_key_count = 0;
+static bool s_mock_outbox_tracks_in_flight = false;
+static bool s_mock_outbox_in_flight = false;
+
 static AppMessageResult s_mock_app_message_outbox_begin_result = APP_MSG_OK;
 static inline AppMessageResult app_message_outbox_begin(DictionaryIterator **iter) {
-    if (iter) *iter = (DictionaryIterator *) 1;
-    return s_mock_app_message_outbox_begin_result;
+    AppMessageResult result = s_mock_outbox_in_flight ? APP_MSG_BUSY : s_mock_app_message_outbox_begin_result;
+    if (iter) *iter = result == APP_MSG_OK ? (DictionaryIterator *) 1 : NULL;
+    if (result == APP_MSG_OK) s_mock_outbox_key_count = 0;
+    return result;
+}
+
+static inline void mock_outbox_add_key(uint32_t key) {
+    if (s_mock_outbox_key_count < MAX_MOCK_OUTBOX_KEYS) s_mock_outbox_keys[s_mock_outbox_key_count++] = key;
+}
+
+static inline bool mock_outbox_has_key(uint32_t key) {
+    for (int i = 0; i < s_mock_outbox_key_count; i++) {
+        if (s_mock_outbox_keys[i] == key) return true;
+    }
+    return false;
 }
 
 static inline void dict_write_int(DictionaryIterator *iter, uint32_t key, const void *value, size_t size, bool signed_val) {
     (void) iter;
-    (void) key;
     (void) value; (void) size; (void) signed_val;
+    mock_outbox_add_key(key);
 }
 
 static inline void dict_write_uint8(DictionaryIterator *iter, uint32_t key, uint8_t value) {
-    (void) iter; (void) key; (void) value;
+    (void) iter; (void) value;
+    mock_outbox_add_key(key);
 }
 
 static inline void dict_write_end(DictionaryIterator *iter) {
@@ -503,6 +527,9 @@ static AppMessageResult s_mock_app_message_outbox_send_result = APP_MSG_OK;
 
 static inline AppMessageResult app_message_outbox_send() {
     s_app_message_outbox_send_count++;
+    if (s_mock_outbox_tracks_in_flight && s_mock_app_message_outbox_send_result == APP_MSG_OK) {
+        s_mock_outbox_in_flight = true;
+    }
     return s_mock_app_message_outbox_send_result;
 }
 
@@ -630,8 +657,20 @@ typedef void (*AppMessageOutboxSent)(DictionaryIterator *iterator, void *context
 
 static inline void app_message_register_inbox_received(AppMessageInboxReceived handler) { (void) handler; }
 static inline void app_message_register_inbox_dropped(AppMessageInboxDropped handler) { (void) handler; }
-static inline void app_message_register_outbox_failed(AppMessageOutboxFailed handler) { (void) handler; }
-static inline void app_message_register_outbox_sent(AppMessageOutboxSent handler) { (void) handler; }
+static AppMessageOutboxFailed s_mock_outbox_failed_handler = NULL;
+static AppMessageOutboxSent s_mock_outbox_sent_handler = NULL;
+static inline void app_message_register_outbox_failed(AppMessageOutboxFailed handler) { s_mock_outbox_failed_handler = handler; }
+static inline void app_message_register_outbox_sent(AppMessageOutboxSent handler) { s_mock_outbox_sent_handler = handler; }
+
+// Finish the message in flight: the phone acknowledged it (APP_MSG_OK), or sending failed with the given result
+static inline void mock_outbox_complete(AppMessageResult result) {
+    s_mock_outbox_in_flight = false;
+    if (result == APP_MSG_OK) {
+        if (s_mock_outbox_sent_handler) s_mock_outbox_sent_handler(NULL, NULL);
+    } else if (s_mock_outbox_failed_handler) {
+        s_mock_outbox_failed_handler(NULL, result, NULL);
+    }
+}
 
 static inline AppMessageResult app_message_open(uint32_t inbox_size, uint32_t outbox_size) {
     (void) inbox_size; (void) outbox_size;
@@ -642,14 +681,27 @@ static inline AppMessageResult app_message_open(uint32_t inbox_size, uint32_t ou
 typedef void AppTimer;
 typedef void (*AppTimerCallback)(void *data);
 
+static int s_mock_active_timer_count = 0;
+static AppTimerCallback s_mock_timer_callback = NULL; // callback of the last registered timer
+static uint32_t s_mock_timer_timeout_ms = 0;
+
 static inline AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void *data) {
-    (void) timeout_ms; (void) callback; (void) data;
+    (void) data;
+    s_mock_active_timer_count++;
+    s_mock_timer_callback = callback;
+    s_mock_timer_timeout_ms = timeout_ms;
     return (AppTimer *) 1; // Return a dummy non-NULL timer
 }
 
 static inline bool app_timer_cancel(AppTimer *timer) {
     (void) timer;
+    s_mock_active_timer_count--;
     return true;
+}
+
+static inline void mock_timer_fire() {
+    s_mock_active_timer_count--;
+    s_mock_timer_callback(NULL);
 }
 
 // Graphics mocks for pixel_matrix_drawer and graph_utils
