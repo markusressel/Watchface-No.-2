@@ -252,6 +252,158 @@ void test_inbox_received_settings_do_not_wrap(void) {
     TEST_ASSERT_EQUAL_INT(6, s_test_settings.SliderWeatherForecastPreviewHoursCount);
 }
 
+// The config page is the authority for the settings
+#define CONFIG_PAGE_PATH "src/js-config/configPage.js"
+
+#define SETTINGS_KEY(name) {#name, &MESSAGE_KEY_##name}
+static const struct {
+    const char *name;
+    const uint32_t *key;
+} s_settings_keys[] = {
+    SETTINGS_KEY(LayoutRowCount),
+    SETTINGS_KEY(Row0Widget),
+    SETTINGS_KEY(Row1Widget),
+    SETTINGS_KEY(Row2Widget),
+    SETTINGS_KEY(Row3Widget),
+    SETTINGS_KEY(Row4Widget),
+    SETTINGS_KEY(Row5Widget),
+    SETTINGS_KEY(Row6Widget),
+    SETTINGS_KEY(ShowSeconds),
+    SETTINGS_KEY(ShowYear),
+    SETTINGS_KEY(ShowWeekdayAbbreviation),
+    SETTINGS_KEY(WeekdayAbbreviationUppercase),
+    SETTINGS_KEY(DateZeroPadding),
+    SETTINGS_KEY(WeatherUseApparentTemp),
+    SETTINGS_KEY(WeatherSlot1),
+    SETTINGS_KEY(WeatherSlot2),
+    SETTINGS_KEY(WeatherSlot3),
+    SETTINGS_KEY(SliderWeatherForecastPreviewHoursCount),
+    SETTINGS_KEY(WeatherUpdateIntervalMinutes),
+    SETTINGS_KEY(LowBatteryThreshold),
+    SETTINGS_KEY(BatteryWidth),
+    SETTINGS_KEY(SliderDigitWidth),
+    SETTINGS_KEY(SliderDotWidth),
+    SETTINGS_KEY(SliderDotHeight),
+    SETTINGS_KEY(SliderDotHorizontalGap),
+    SETTINGS_KEY(SliderDotVerticalGap),
+    SETTINGS_KEY(ToggleDotAutoScale),
+    SETTINGS_KEY(SliderTimeRowRatioPercent),
+    SETTINGS_KEY(SliderDotScaleFactorPercent),
+    SETTINGS_KEY(Theme),
+    SETTINGS_KEY(BackgroundColor),
+    SETTINGS_KEY(TimeTextColor),
+    SETTINGS_KEY(DateTextColor),
+    SETTINGS_KEY(WeekdayTextColor),
+    SETTINGS_KEY(DateSeparatorColor),
+    SETTINGS_KEY(BatteryFrameColor),
+    SETTINGS_KEY(BatteryFillColor),
+    SETTINGS_KEY(BatteryLowColor),
+    SETTINGS_KEY(WeatherMaxTempColor),
+    SETTINGS_KEY(WeatherCurrentTempColor),
+    SETTINGS_KEY(WeatherMinTempColor),
+    SETTINGS_KEY(WeatherSeparatorColor),
+    SETTINGS_KEY(WeatherTextColor),
+    SETTINGS_KEY(WeatherAxisTickColor),
+    SETTINGS_KEY(WeatherIndicatorColor),
+    SETTINGS_KEY(ForecastTempColorM10),
+    SETTINGS_KEY(ForecastTempColor0),
+    SETTINGS_KEY(ForecastTempColor10),
+    SETTINGS_KEY(ForecastTempColor20),
+    SETTINGS_KEY(ForecastTempColor30),
+    SETTINGS_KEY(ForecastTempColor40),
+    SETTINGS_KEY(ForecastRainColor0),
+    SETTINGS_KEY(ForecastRainColor3),
+    SETTINGS_KEY(ForecastRainColor10),
+    SETTINGS_KEY(ForecastRainColor50),
+    SETTINGS_KEY(ForecastRainColor100),
+    SETTINGS_KEY(StepcountTextColor),
+    SETTINGS_KEY(HeartrateTextColor),
+    SETTINGS_KEY(WeatherUseSimulation),
+};
+#define SETTINGS_KEY_COUNT ((int) (sizeof(s_settings_keys) / sizeof(s_settings_keys[0])))
+
+// Settings that never reach the watch
+static const char *s_phone_only_keys[] = {"ClearWeatherCache"};
+
+static bool is_known_settings_key(const char *name) {
+    for (size_t i = 0; i < sizeof(s_phone_only_keys) / sizeof(s_phone_only_keys[0]); i++) {
+        if (strcmp(name, s_phone_only_keys[i]) == 0) return true;
+    }
+    for (int i = 0; i < SETTINGS_KEY_COUNT; i++) {
+        if (strcmp(name, s_settings_keys[i].name) == 0) return true;
+    }
+    return false;
+}
+
+void test_all_config_page_keys_are_known(void) {
+    FILE *file = fopen(CONFIG_PAGE_PATH, "r");
+    TEST_ASSERT_NOT_NULL_MESSAGE(file, "The tests have to run in the repository root");
+
+    int key_count = 0;
+    char line[1024];
+    while (fgets(line, sizeof(line), file)) {
+        char name[64];
+        const char *item = strstr(line, "\"messageKey\":");
+        if (item && sscanf(item, "\"messageKey\": \"%63[^\"]\"", name) == 1) {
+            key_count++;
+            // Handle new keys in app_messaging.c and add them to s_settings_keys, or to s_phone_only_keys
+            TEST_ASSERT_TRUE_MESSAGE(is_known_settings_key(name), name);
+        }
+    }
+    fclose(file);
+    TEST_ASSERT_GREATER_THAN_INT(SETTINGS_KEY_COUNT - 1, key_count);
+}
+
+// Receives a single value on top of the default settings
+static ClaySettings settings_after_receiving(uint32_t key, int value) {
+    reset_mock_dict();
+    clay_reset_to_default_settings(&s_test_settings);
+    if (key == MESSAGE_KEY_Theme) {
+        add_mock_string_tuple(key, value == 0 ? THEME_DARK_STR : THEME_CUSTOM_STR);
+    } else {
+        add_mock_int_tuple(key, value);
+    }
+    inbox_received_callback(NULL, NULL);
+    return s_test_settings;
+}
+
+void test_every_settings_key_changes_its_own_field(void) {
+    static const int values[] = {0, 1, 2, 5, 20, 150};
+    uint8_t used_bits[sizeof(ClaySettings)] = {0};
+
+    for (int i = 0; i < SETTINGS_KEY_COUNT; i++) {
+        const char *name = s_settings_keys[i].name;
+        uint8_t changed_bits[sizeof(ClaySettings)] = {0};
+        bool changed = false;
+
+        for (size_t v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+            const ClaySettings received = settings_after_receiving(*s_settings_keys[i].key, values[v]);
+            TEST_ASSERT_TRUE_MESSAGE(received.InitialSyncDone, name);
+
+            ClaySettings expected = *clay_reset_to_default_settings(&s_test_settings);
+            expected.InitialSyncDone = true;
+            for (size_t b = 0; b < sizeof(ClaySettings); b++) {
+                changed_bits[b] |= ((const uint8_t *) &received)[b] ^ ((const uint8_t *) &expected)[b];
+                changed |= changed_bits[b] != 0;
+            }
+        }
+
+        // The row count can't change here, only emery supports more than the minimum
+        TEST_ASSERT_TRUE_MESSAGE(changed || strcmp(name, "LayoutRowCount") == 0, name);
+        for (size_t b = 0; b < sizeof(ClaySettings); b++) {
+            TEST_ASSERT_EQUAL_HEX8_MESSAGE(0, used_bits[b] & changed_bits[b], name);
+            used_bits[b] |= changed_bits[b];
+        }
+    }
+}
+
+void test_unknown_keys_are_no_settings_update(void) {
+    s_test_settings.InitialSyncDone = false;
+    add_mock_int_tuple(999, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_FALSE(s_test_settings.InitialSyncDone);
+}
+
 void test_inbox_received_weather_data(void) {
     add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_CURRENT, 22);
     add_mock_int_tuple(MESSAGE_KEY_WEATHER_TEMPERATURE_MIN, 15);
@@ -502,6 +654,9 @@ int main() {
     RUN_TEST(test_inbox_received_row_count_uses_platform_limits);
     RUN_TEST(test_inbox_received_settings_are_sanitized);
     RUN_TEST(test_inbox_received_settings_do_not_wrap);
+    RUN_TEST(test_all_config_page_keys_are_known);
+    RUN_TEST(test_every_settings_key_changes_its_own_field);
+    RUN_TEST(test_unknown_keys_are_no_settings_update);
     RUN_TEST(test_inbox_received_weather_data);
     RUN_TEST(test_weather_data_does_not_use_the_heap);
     RUN_TEST(test_clear_message_removes_the_forecast);

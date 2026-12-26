@@ -1,6 +1,7 @@
 #include "unity/unity.h"
 #include <stdbool.h>
 #include <string.h>
+#include <stddef.h>
 #include <stdint.h>
 
 // 1. Include the mock pebble.h provided by your test environment.
@@ -262,8 +263,25 @@ void test_clay_sanitize_falls_back_to_default_update_interval(void) {
     TEST_ASSERT_EQUAL_INT(default_interval, settings->WeatherUpdateIntervalMinutes);
 }
 
+void test_stored_settings_layout_is_unchanged(void) {
+    // The struct is persisted as it is. If this fails, bump SETTINGS_VERSION and adjust the numbers (color platform).
+    TEST_ASSERT_EQUAL_INT(29, SETTINGS_VERSION);
+    TEST_ASSERT_EQUAL_INT(68, sizeof(ClaySettings));
+    TEST_ASSERT_EQUAL_INT(28, offsetof(ClaySettings, DotScaleFactor));
+    TEST_ASSERT_EQUAL_INT(46, offsetof(ClaySettings, LayoutRowCount));
+    TEST_ASSERT_EQUAL_INT(47, offsetof(ClaySettings, Row0Widget));
+    TEST_ASSERT_EQUAL_INT(53, offsetof(ClaySettings, Row6Widget));
+    TEST_ASSERT_EQUAL_INT(54, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
+    TEST_ASSERT_EQUAL_INT(56, offsetof(ClaySettings, ThemeValue));
+
+    ClaySettings settings = {.ShowYear = true, .InitialSyncDone = true};
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[66]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[67]);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_stored_settings_layout_is_unchanged);
     // RUN_TEST(test_clay_load_settings_migrates_old_version);
     RUN_TEST(test_clay_load_settings_with_valid_version);
     RUN_TEST(test_clay_default_values_match_config_page);
