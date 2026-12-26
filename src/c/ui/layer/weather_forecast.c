@@ -14,9 +14,7 @@
 #define MAX_FORECAST_POINTS (FORECAST_POINTS_PER_HOUR * 24)
 #define NUM_GRAPH_SERIES 2
 
-#if defined(PBL_COLOR)
 static const int s_rain_scale_steps[] = {25, 50, 100, 250, 500, 1000};
-#endif
 
 typedef struct {
     GraphDataSeries data[NUM_GRAPH_SERIES];
@@ -193,13 +191,8 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
         .has_y_axis_range = true,
         .y_min = 0,
         .y_max = 0,
-#if defined(PBL_COLOR)
         .y_axis_max_scale_steps = s_rain_scale_steps,
         .y_axis_max_scale_step_count = (int) (sizeof(s_rain_scale_steps) / sizeof(s_rain_scale_steps[0])),
-#else
-        .y_axis_max_scale_steps = NULL,
-        .y_axis_max_scale_step_count = 0,
-#endif
     };
 
     // Temperature Y-axis scaling (auto)
@@ -219,7 +212,7 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
         .dither_fill_colors = true,
         .suppress_exact_zero_value = true,
         .interpolate_color_stops = true,
-        .default_color = GColorBlue,
+        .default_color = theme_get_theme()->WeatherTextColor,
 #if defined(PBL_COLOR)
         .color_stops = data->rain_color_stops,
         .color_stop_count = 5,

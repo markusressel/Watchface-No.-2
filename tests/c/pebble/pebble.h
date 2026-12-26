@@ -69,8 +69,11 @@ static inline int mock_memory_alloc_count() {
 }
 // --- End Memory Tracking Mocks ---
 
-// Define PBL_COLOR for testing color-dependent functions
+// Define PBL_COLOR for testing color-dependent functions.
+// Define MOCK_PBL_BW before including this file to test a black and white platform (diorite, flint).
+#ifndef MOCK_PBL_BW
 #define PBL_COLOR
+#endif
 
 // Mock Pebble APP_LOG for host testing
 #define APP_LOG_LEVEL_DEBUG   1
