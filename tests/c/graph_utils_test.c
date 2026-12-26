@@ -42,6 +42,7 @@ void test_clamp_int(void) {
     TEST_ASSERT_EQUAL(0, clamp_int(10, 0, 0));
 }
 
+#if defined(PBL_COLOR)
 void test_channel2_to_8(void) {
     TEST_ASSERT_EQUAL(0, channel2_to_8(0));
     TEST_ASSERT_EQUAL(85, channel2_to_8(1));
@@ -96,6 +97,7 @@ void test_interpolate_color(void) {
     };
     TEST_ASSERT_EQUAL_GCOLOR(expected_mid_rb, interpolate_color(from, to, 500, false, 0, 0));
 }
+#endif
 
 void test_compute_min_max(void) {
     int values1[] = {1, 5, 2, 8, 3};
@@ -252,6 +254,7 @@ void test_graph_color_for_stops_multiple_stops_no_interpolation(void) {
     TEST_ASSERT_EQUAL_GCOLOR(GColorRed, graph_color_for_stops(&config, 110, 0, 0, false));
 }
 
+#if defined(PBL_COLOR)
 void test_graph_color_for_stops_multiple_stops_with_interpolation(void) {
     GraphColorStop stops[] = {
         {.value = 0, .color = GColorBlack}, // 0b11000000
@@ -271,6 +274,7 @@ void test_graph_color_for_stops_multiple_stops_with_interpolation(void) {
     TEST_ASSERT_EQUAL_GCOLOR(GColorWhite, graph_color_for_stops(&config, 100, 0, 0, false));
     TEST_ASSERT_EQUAL_GCOLOR(GColorWhite, graph_color_for_stops(&config, 110, 0, 0, false));
 }
+#endif
 
 // --- Test graph_color_for_value ---
 
@@ -815,9 +819,11 @@ int main() {
 
     // Test static helper functions
     RUN_TEST(test_clamp_int);
+#if defined(PBL_COLOR)
     RUN_TEST(test_channel2_to_8);
     RUN_TEST(test_channel8_to_2);
     RUN_TEST(test_interpolate_color);
+#endif
     RUN_TEST(test_compute_min_max);
     RUN_TEST(test_graph_value_to_y);
     RUN_TEST(test_x_for_index);
@@ -830,7 +836,9 @@ int main() {
     RUN_TEST(test_graph_color_for_stops_no_stops);
     RUN_TEST(test_graph_color_for_stops_single_stop);
     RUN_TEST(test_graph_color_for_stops_multiple_stops_no_interpolation);
+#if defined(PBL_COLOR)
     RUN_TEST(test_graph_color_for_stops_multiple_stops_with_interpolation);
+#endif
 
     // Test graph_color_for_value
     RUN_TEST(test_graph_color_for_value_default_color);

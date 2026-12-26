@@ -1,3 +1,6 @@
+# renovate: datasource=pypi depName=actionlint-py
+actionlint_version := "1.7.12.25"
+
 setup:
     uv tool install pebble-tool --python 3.13
     pebble sdk install latest
@@ -59,13 +62,37 @@ clean:
     rm -rf build/coverage
     rm -f coverage.html coverage.css
 
+# Everything that CI checks
+check: lint test release check-bundle
+
+lint: lint-c lint-js lint-architecture lint-workflows
+
+# cppcheck. Known findings are in scripts/lint-baseline.txt.
+lint-c:
+    ./scripts/lint.py c
+
+lint-js: generate
+    ./node_modules/.bin/eslint src/js-modern --max-warnings 0
+
+# Layers, circular dependencies, unused files and duplicate functions
+lint-architecture: generate
+    ./scripts/lint.py architecture
+
+lint-workflows:
+    uvx --from actionlint-py=={{ actionlint_version }} actionlint
+
 test: test-c test-js
 
-test-js:
+test-js: generate
     ./node_modules/.bin/jest tests/js
 
-test-c:
+# All tests for color and black and white watches and for emery, with sanitizers
+test-c: generate
     ./scripts/tests.py
+
+# Completeness and size of the .pbw file, needs a 'just release' before
+check-bundle:
+    ./scripts/check_bundle.py
 
 coverage:
     ./scripts/coverage.py

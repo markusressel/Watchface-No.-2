@@ -37,8 +37,27 @@ export default defineConfig([{
     },
 
     rules: {
-        "no-unused-vars": "off",        // Completely ignore unused variables
+        // Parameters may be unused, because callbacks have a fixed signature
+        "no-unused-vars": ["error", {args: "none"}],
         "no-prototype-builtins": "off", // Ignore direct .hasOwnProperty() calls
         "no-undef": "error",
+        "new-cap": ["error", {capIsNew: false}], // e.g. "new a.b().c()" calls "a.b" as a constructor
+        "no-extend-native": "error",
+        "eqeqeq": "error",
+        "no-var": "error",
+        "prefer-const": "error",
+        "no-useless-return": "error",
+        "complexity": ["error", 20],
+    },
+}, {
+    // Clay turns the exported function into text and runs it in the webview of the config page. Nothing outside of the
+    // function exists there. It is written in ES5, so that Babel doesn't need helper functions outside of it.
+    files: ["src/js-modern/config/custom-clay.js"],
+    rules: {
+        "no-restricted-syntax": ["error", {
+            selector: "Program > :not(ExportDefaultDeclaration, EmptyStatement)",
+            message: "This runs in a webview, where imports and module variables don't exist.",
+        }],
+        "no-var": "off",
     },
 }]);
