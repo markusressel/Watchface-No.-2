@@ -41,6 +41,7 @@ Layer* layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUp
     return layer;
 }
 
+#include "../../src/c/ui/graphics/dot_metrics.c"
 #include "../../src/c/ui/layer/battery_bar.c"
 
 void setUp(void) {

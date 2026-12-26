@@ -11,6 +11,7 @@ ClaySettings *clay_get_settings() { return &s_settings; }
 // Use real pixel_matrix_drawer
 #include "../../src/c/ui/graphics/pixel_matrix_drawer.c"
 
+#include "../../src/c/ui/graphics/dot_metrics.c"
 #include "../../src/c/ui/layer/dotted_text_layer.c"
 
 void setUp(void) {
