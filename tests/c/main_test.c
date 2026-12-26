@@ -34,7 +34,10 @@ void window_unload(Window *window) {}
 
 // Avoid collision with real main
 #define main main_under_test
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wreturn-type" // only main() may end without a return, and it is renamed here
 #include "../../src/c/main.c"
+#pragma GCC diagnostic pop
 #undef main
 
 void setUp(void) {

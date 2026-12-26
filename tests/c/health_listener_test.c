@@ -24,6 +24,7 @@ void update_heartrate() {
     s_displayed_heartrate = s_heartrate_bpm;
 }
 
+#undef EXTERN // health_listener.c defines it itself, before it includes the header
 #include "../../src/c/system/health_listener.c"
 
 void setUp(void) {
