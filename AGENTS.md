@@ -2,7 +2,9 @@
 
 A dot-styled, highly configurable watchface for the Pebble ecosystem.
 
-# Directives for Gemini CLI
+`GEMINI.md` is a symlink to this file.
+
+# Directives
 
 As a senior engineer agent, adhere to these mandates:
 
@@ -11,9 +13,11 @@ As a senior engineer agent, adhere to these mandates:
 - **Surgical Updates**: Minimize changes to the absolute necessary. Adhere to existing patterns.
 - **Source of Truth**:
   - `package.json` -> `pebble.messageKeys`: Authority for all AppMessage communication keys.
-  - `src/js-modern/config/configPage.js`: Authority for settings UI and default values.
+  - `src/js-config/configPage.js`: Authority for settings UI and default values. The C defaults in
+    `clay_reset_to_default_settings()` (`src/c/settings/clay_settings.c`) duplicate them: keep both in sync.
   - `src/c/developer_options.h`: Authority for debug and developer flags.
-- **JS Development**: ONLY edit files in `src/js-modern`. Files in `build/generated/pkjs` are auto-generated.
+- **JS Development**: ONLY edit files in `src/js-modern` and `src/js-config`. Everything in `src/js-modern/generated`,
+  `src/c/generated` and `build/generated/pkjs` is auto-generated and gitignored.
 
 # Environment Setup
 
@@ -22,6 +26,8 @@ As a senior engineer agent, adhere to these mandates:
 npm install
 just setup
 ```
+
+`just build` also needs `cppcheck` on the `PATH`, `just test-c` needs `gcc`.
 
 # Build & Deploy
 
@@ -38,11 +44,20 @@ just clean && just build
 just deploy debug emery
 ```
 
+- `just build` generates code, runs cppcheck and ESLint, transpiles with Babel and compiles all target platforms.
+- Target platforms are `basalt`, `diorite`, `flint` and `emery` (`targetPlatforms` in `package.json`). The recipes also
+  accept `chalk`, but the app isn't built for it.
+- A build can rewrite `package-lock.json` with newer dependency versions. Don't commit that with unrelated changes.
+
 ## Build Flags (C Implementation)
 
-- **Release Build**: `#define WF_RELEASE 1` (via `just release`)
-- **Debug Build**: `#define WF_DEBUG 1` (default)
-- **Emulator Build**: `#define WF_EMULATOR 1` (automatically set when running in emulator)
+The flags are set as compiler options in `wscript`, never with a `#define` in the source:
+
+- **Debug Build**: `WF_DEBUG` (default)
+- **Release Build**: `WF_RELEASE` (via `just release`, or the `release` mode of `just run`/`just deploy`). Compiles
+  `APP_LOG` out and makes the JS `logger` a no-op.
+- **Emulator Build**: `WF_EMULATOR` (set by `just run`/`just deploy` for emulator platforms, not by `just build`).
+  Defaults to the dark theme and keeps the backlight on.
 
 # Testing
 
@@ -55,8 +70,11 @@ just test-c
 just test-js
 ```
 
-- **C Tests**: Use Unity framework in `tests/c`. Requires `gcc`.
+- **C Tests**: Use Unity framework in `tests/c`. Every `*_test.c` file is found automatically and compiled into its own
+  executable. A test `#include`s the production `.c` file, so it can reach `static` functions, and mocks that file's
+  dependencies itself. The Pebble API is mocked in `tests/c/pebble/pebble.h`.
 - **JS Tests**: Use Jest in `tests/js`.
+- Both suites need the generated files: run `just generate` (or `just build`) first in a fresh checkout.
 
 # Settings Architecture
 
@@ -67,8 +85,16 @@ Modifying settings is a multi-step process:
 3. **Generate Helper**: Run `just generate` (or `just build`) to update 
     * `src/js-modern/generated/settings.js` and
     * `src/js-modern/generated/configPage.js`
-4. **C Receipt**: Update `src/c/app_messaging/app_messaging.c` to handle the new key.
-5. **C Storage**: Update `src/c/settings/clay_settings.c` and `persist_keys.h` for persistence.
+4. **C Storage**: Add the field to the `ClaySettings` struct in `src/c/settings/clay_settings.h`, and its default,
+   validation and debug log output to `clay_settings.c`. The whole struct is persisted under one key, so
+   `persist_keys.h` only changes for data stored outside of it.
+5. **Bump `SETTINGS_VERSION`** in `clay_settings.h` whenever the struct layout changes. The watch then discards its
+   stored settings and requests them from the phone again.
+6. **C Receipt**: Handle the new key in `handle_settings_message()` in `src/c/app_messaging/app_messaging.c`.
+7. **Tests**: Extend `clay_settings_test.c` and `app_messaging_test.c`. New message keys also need a mock
+   `MESSAGE_KEY_*` definition.
+
+Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 
 **Note**: A `just clean` is required if `package.json` message keys change to ensure they are picked up by the Pebble build system.
 
@@ -77,10 +103,15 @@ Modifying settings is a multi-step process:
 - `src/c/`: Pebble C source code.
   - `app_messaging/`: Communication with JS.
   - `settings/`: Persistence and configuration storage.
+  - `system/`: Listeners for battery, health, phone connection and time ticks.
   - `ui/`: Layout and drawing logic.
+  - `ui/graphics/`: Pixel matrix (dotted font) and graph drawing.
   - `ui/layer/`: Specific watchface components (time, weather, etc.).
+- `src/js-config/`: Clay config page definition (`configPage.js`). `scripts/generate.py` parses it as JSON: only
+  JSON-compatible syntax, no comments or expressions (trailing commas are fine).
+- `src/js-resources/`: Images inlined into the config page through `resource:<file>` placeholders.
 - `src/js-modern/`: Modern JavaScript source (ES6+).
-  - `config/`: Configuration page logic.
+  - `config/`: Settings access and custom config page code.
   - `weather/`: Weather provider implementations.
   - `generated/`: Auto-generated JS helpers (Do not edit).
 - `scripts/`: Build and utility scripts (Python).
@@ -92,13 +123,18 @@ Modifying settings is a multi-step process:
 
 - **Stack Size**: Extremely limited. Avoid large local arrays and deep recursion. Use heap allocation (`malloc`) for large structures.
 - **Memory**: Be mindful of heap fragmentation.
-- **Persistence**: Data per key must be limited to 256 bytes.
+- **Persistence**: Data per key must be limited to 256 bytes. Split larger data across several keys, like the weather
+  forecast in `src/c/ui/layer/weather.c`.
+- **Color**: `diorite` and `flint` are black and white. Guard color-only code with `#if defined(PBL_COLOR)`.
+- **Rows**: Only `emery` shows up to 7 rows, all other platforms are limited to 5.
 
 ## App-Side (JavaScript)
 
 - **Limited Environment**: No Node.js built-ins. Use standard ES5/ES6 features.
 - **Dependencies**: NO external dependencies allowed in the final JS bundle, except for `@rebble/clay` for the config page. Babel transpiles modern features, but do not add new
   `npm` packages to the logic.
+- **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
+  in the config page's webview. It must be self-contained: imports and module variables don't exist there.
 
 # Codestyle
 
@@ -110,6 +146,6 @@ Modifying settings is a multi-step process:
 ## JavaScript
 
 - Prefer `let`/`const` over `var`.
-- Use descriptive naming following `CamelCase`.
+- Use `camelCase` for functions and variables, `PascalCase` for classes.
 - Use JSDoc for all functions to provide type information to CLion: `/** @param {type} name - description */`.
 - Explicitly define return types in JSDoc.
