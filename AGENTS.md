@@ -45,7 +45,7 @@ just deploy debug emery
 ```
 
 - `just build` generates code, runs cppcheck and ESLint, transpiles with Babel and compiles all target platforms.
-  cppcheck findings are printed, but don't fail the build.
+  Findings of cppcheck fail the build, including unused functions. Fix them; a `// cppcheck-suppress` needs a reason.
 - Target platforms are `basalt`, `diorite`, `flint` and `emery` (`targetPlatforms` in `package.json`). The recipes also
   accept `chalk`, but the app isn't built for it.
 - A build can rewrite `package-lock.json` with newer dependency versions. Don't commit that with unrelated changes.
@@ -91,13 +91,25 @@ Modifying settings is a multi-step process:
    `persist_keys.h` only changes for data stored outside of it.
 5. **Bump `SETTINGS_VERSION`** in `clay_settings.h` whenever the struct layout changes. The watch then discards its
    stored settings and requests them from the phone again.
-6. **C Receipt**: Handle the new key in `handle_settings_message()` in `src/c/app_messaging/app_messaging.c`.
-7. **Tests**: Extend `clay_settings_test.c` and `app_messaging_test.c`. New message keys also need a mock
-   `MESSAGE_KEY_*` definition.
+6. **C Receipt**: Add the key to `SETTING_FIELDS` in `src/c/app_messaging/app_messaging.c`, or to
+   `apply_bool_setting()` for a bit field.
+7. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in
+   `app_messaging_test.c` with a mock `MESSAGE_KEY_*` definition; a test fails if a key of `configPage.js` is missing.
 
 Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 
 **Note**: A `just clean` is required if `package.json` message keys change to ensure they are picked up by the Pebble build system.
+
+# Adding a Widget
+
+1. Add its id to `WidgetId` in `src/c/ui/layer/widget.h` and `src/js-modern/config/config.js`. Ids are stored in the
+   settings: append new ones, never renumber.
+2. Create `src/c/ui/layer/<widget>.{c,h}` with a create, a destroy and an update function. Update all rows showing the
+   widget with `ui_state_for_each_layer()`; `clay_layout_contains()` tells whether any row does.
+3. Add a row to `WIDGET_TABLE` in `src/c/ui/widget_table.c`.
+4. Call the update function where its data changes (e.g. a listener in `src/c/system/`).
+5. Add it to the options of all `Row<N>Widget` selects in `src/js-config/configPage.js`.
+6. Add a `tests/c/<widget>_test.c`.
 
 # Project Structure
 
@@ -105,7 +117,8 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
   - `app_messaging/`: Communication with JS.
   - `settings/`: Persistence and configuration storage.
   - `system/`: Listeners for battery, health, phone connection and time ticks.
-  - `ui/`: Layout and drawing logic.
+  - `weather/`: Weather data, its persistence and when to request it.
+  - `ui/`: Layout and drawing logic. `widget_table.c` describes all widgets.
   - `ui/graphics/`: Pixel matrix (dotted font) and graph drawing.
   - `ui/layer/`: Specific watchface components (time, weather, etc.).
 - `src/js-config/`: Clay config page definition (`configPage.js`). `scripts/generate.py` parses it as JSON: only
@@ -125,7 +138,7 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 - **Stack Size**: Extremely limited. Avoid large local arrays and deep recursion. Use heap allocation (`malloc`) for large structures.
 - **Memory**: Be mindful of heap fragmentation.
 - **Persistence**: Data per key must be limited to 256 bytes. Split larger data across several keys, like the weather
-  forecast in `src/c/ui/layer/weather.c`.
+  forecast in `src/c/weather/weather_data.c`.
 - **Color**: `diorite` and `flint` are black and white. Guard color-only code with `#if defined(PBL_COLOR)`.
 - **Rows**: Only `emery` shows up to 7 rows, all other platforms are limited to 5.
 
