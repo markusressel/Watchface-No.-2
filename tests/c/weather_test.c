@@ -59,7 +59,14 @@ void layer_set_frame(Layer *layer, GRect frame) {
 
 int dotted_text_layer_get_content_width(DottedTextLayer *layer) { return 10; }
 
+// Texts of the layers in the order they were set
+static char s_shown_texts[8][16];
+static int s_shown_text_count = 0;
+
 void dotted_text_layer_set_text(DottedTextLayer *layer, char *text) {
+    if (s_shown_text_count < 8) {
+        snprintf(s_shown_texts[s_shown_text_count++], sizeof(s_shown_texts[0]), "%s", text ? text : "");
+    }
 }
 
 void dotted_text_layer_set_color(DottedTextLayer *layer, GColor color) {
@@ -584,6 +591,40 @@ void test_weather_layer_update_proc_all_slots(void) {
     destroy_weather_layer(layer);
 }
 
+static void assert_weather_slots_show(const char *current, const char *max, const char *min) {
+    s_settings.WeatherSlot1 = WEATHER_VALUE_TYPE_CURRENT;
+    s_settings.WeatherSlot2 = WEATHER_VALUE_TYPE_MAX;
+    s_settings.WeatherSlot3 = WEATHER_VALUE_TYPE_MIN;
+
+    s_shown_text_count = 0;
+    Layer *layer = create_weather_layer((LayerBuilder){.bounds = GRect(0, 0, 144, 40)});
+    TEST_ASSERT_EQUAL_INT(3, s_shown_text_count);
+    TEST_ASSERT_EQUAL_STRING(current, s_shown_texts[0]);
+    TEST_ASSERT_EQUAL_STRING(max, s_shown_texts[1]);
+    TEST_ASSERT_EQUAL_STRING(min, s_shown_texts[2]);
+    destroy_weather_layer(layer);
+}
+
+void test_weather_layer_shows_dashes_without_data(void) {
+    // Before the first fetch, and after a clear message from the phone (all values are 0)
+    assert_weather_slots_show("--", "--", "--");
+}
+
+void test_weather_layer_shows_dashes_after_expiry(void) {
+    s_settings.SliderWeatherForecastPreviewHoursCount = 6;
+    s_weather_data.ForecastStartTimestamp = s_mock_time - (7 * 3600);
+    s_weather_data.CurrentTemperature = 21;
+    weather_tick_update();
+    assert_weather_slots_show("--", "--", "--");
+}
+
+void test_weather_layer_shows_real_zero_degrees(void) {
+    s_weather_data.ForecastStartTimestamp = s_mock_time;
+    s_weather_data.MaxTemperature = 3;
+    s_weather_data.MinTemperature = -5;
+    assert_weather_slots_show("0", "3", "-5");
+}
+
 void test_weather_layer_auto_scale(void) {
     s_settings.DotAutoScale = true;
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 40) };
@@ -832,6 +873,9 @@ int main() {
     RUN_TEST(test_weather_get_current_temp_null);
     RUN_TEST(test_weather_deinit_not_initialized);
     RUN_TEST(test_weather_layer_update_proc_all_slots);
+    RUN_TEST(test_weather_layer_shows_dashes_without_data);
+    RUN_TEST(test_weather_layer_shows_dashes_after_expiry);
+    RUN_TEST(test_weather_layer_shows_real_zero_degrees);
     RUN_TEST(test_weather_layer_auto_scale);
     RUN_TEST(test_on_scheduled_update_triggered);
     RUN_TEST(test_weather_clamp_forecast_count);

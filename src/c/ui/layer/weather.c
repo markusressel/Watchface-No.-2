@@ -603,7 +603,12 @@ static void update_weather_for_layer(Layer *weather_container_layer) {
         }
 
         if (has_value) {
-            snprintf(s_buffer, sizeof(s_buffer), "%d", value);
+            if (weather_data->ForecastStartTimestamp > 0) {
+                snprintf(s_buffer, sizeof(s_buffer), "%d", value);
+            } else {
+                // No data yet, expired, or cleared by the phone
+                snprintf(s_buffer, sizeof(s_buffer), "--");
+            }
             dotted_text_layer_set_text(layer_data->slots[i], s_buffer);
             dotted_text_layer_set_color(layer_data->slots[i], color);
         } else {
