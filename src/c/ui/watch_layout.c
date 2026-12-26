@@ -52,27 +52,12 @@ static int widget_height(WidgetId widget, float pixel_scale) {
     return pixel_row_height_for_scale(widget, pixel_scale);
 }
 
-static bool widget_is_center_row(WidgetId widget) {
-    return widget == WIDGET_TIME;
-}
-
-static int find_center_row(const WatchLayout *layout) {
-    for (int i = 0; i < layout->row_count; i++) {
-        if (widget_is_center_row(layout->rows[i].widget)) {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
 static int layout_row_gap_count(const WatchLayout *layout) {
     return layout->row_count > 1 ? layout->row_count - 1 : 0;
 }
 
 static void compute_auto_row_heights(
     const WatchLayout *layout,
-    int center_idx,
     int screen_height,
     int *row_heights,
     int *gap_padding
@@ -151,14 +136,13 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 ) {
     const GRect screen = layer_get_bounds(window_layer);
-    const int center_idx = find_center_row(layout);
     ClaySettings *settings = clay_get_settings();
 
     int row_heights[WATCH_LAYOUT_MAX_ROWS] = {0};
     int gap_padding = 0;
 
     if (settings->DotAutoScale) {
-        compute_auto_row_heights(layout, center_idx, screen.size.h, row_heights, &gap_padding);
+        compute_auto_row_heights(layout, screen.size.h, row_heights, &gap_padding);
     } else {
         float pixel_scale = settings->DotScaleFactor > 0.0f ? settings->DotScaleFactor : 1.0f;
         for (int i = 0; i < layout->row_count; i++) {
