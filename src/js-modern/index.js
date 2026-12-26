@@ -5,6 +5,7 @@ import customClay from './config/custom-clay';
 import * as config from './config/config';
 import * as weather from './weather/weather';
 import * as complications from './plugins/complications';
+import {addReadingOptions} from './plugins/reading_options';
 import {sendDictToWatch} from './app_messaging';
 import Persistence, {StorageKeys} from './persistence';
 
@@ -13,6 +14,7 @@ import Persistence, {StorageKeys} from './persistence';
 const clay = new Clay(clayConfig, customClay, {autoHandleEvents: false});
 
 Pebble.addEventListener('showConfiguration', function () {
+    addReadingOptions(clay.config, config.getClaySettings());
     Pebble.openURL(clay.generateUrl());
 });
 
@@ -26,7 +28,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
     let settingsDictionary;
     try {
         // This also stores the settings in localStorage
-        settingsDictionary = clay.getSettings(e.response);
+        const settings = clay.getSettings(e.response, false);
+        settingsDictionary = Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settings));
     } catch (error) {
         logger.error('Could not read the settings of the config page: ' + error);
         return;
@@ -128,7 +131,7 @@ function sendAllSettings(onDone = () => {}) {
     }
     const settingsJson = config.getClaySettings().toJSON();
     if (settingsJson) {
-        sendSettingsToWatch(Clay.prepareSettingsForAppMessage(settingsJson), onDone);
+        sendSettingsToWatch(Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settingsJson)), onDone);
     } else {
         onDone();
     }

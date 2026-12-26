@@ -357,6 +357,8 @@ static bool is_unsupported_forecast_color(const char *name) {
 }
 
 static bool is_known_settings_key(const char *name) {
+    // The phone reads the plugins, so Row<N>Complication and Row<N>ComplicationEntry never reach the watch
+    if (strstr(name, "Complication") != NULL && strncmp(name, "Row", 3) == 0) return true;
     for (size_t i = 0; i < sizeof(s_phone_only_keys) / sizeof(s_phone_only_keys[0]); i++) {
         if (strcmp(name, s_phone_only_keys[i]) == 0) return true;
     }

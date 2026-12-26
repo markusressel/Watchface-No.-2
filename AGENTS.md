@@ -99,7 +99,8 @@ Modifying settings is a multi-step process:
 7. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in
    `app_messaging_test.c` with a mock `MESSAGE_KEY_*` definition; a test fails if a key of `configPage.js` is missing.
 
-Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
+Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6. Add them to `PHONE_ONLY_SETTINGS` in
+`src/js-modern/config/config.js`, so they are not sent to the watch.
 
 **Note**: A `just clean` is required if `package.json` message keys change to ensure they are picked up by the Pebble build system.
 
@@ -162,8 +163,9 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
   `sendDictToWatch()`, which queues them.
 - **Launch**: The phone acknowledges messages of the watch before its JavaScript runs, but they are lost. So `index.js`
   sends `PhoneReady`, and the watch then repeats all requests that were not answered.
-- **Plugins**: `plugins/complications.js` reads the user's preferred readings with `Pebble.subscribeToSource()` and sends
-  one text per complication row, in `ComplicationTexts`. `toDotText()` only lets characters through that the dot font of
+- **Plugins**: `plugins/complications.js` reads the selected or preferred readings with `Pebble.subscribeToSource()` and
+  sends one text per complication row, in `ComplicationTexts`. `plugins/reading_options.js` adds the readings of the
+  installed plugins to the config page when it is opened. `toDotText()` only lets characters through that the dot font of
   the watch has. The emulator has sample data for the built-in plugins.
 - **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it

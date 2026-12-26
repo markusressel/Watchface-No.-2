@@ -52,6 +52,24 @@ export function getActiveWidgets(claySettings) {
     return rows.map(widget => parseInt(widget, 10)).filter(widget => !isNaN(widget));
 }
 
+// Only used by the phone. The names of readings are long, all settings together wouldn't fit into a message.
+const PHONE_ONLY_SETTINGS = /^(Row\dComplication(Entry)?|ClearWeatherCache)$/;
+
+/**
+ * Removes the settings that the watch doesn't know.
+ * @param {object} settings - All settings by message key.
+ * @returns {object} A copy with the settings for the watch.
+ */
+export function withoutPhoneOnlySettings(settings) {
+    const watchSettings = {};
+    Object.keys(settings)
+        .filter(key => !PHONE_ONLY_SETTINGS.test(key))
+        .forEach(key => {
+            watchSettings[key] = settings[key];
+        });
+    return watchSettings;
+}
+
 /**
  * Loads the raw dictionary data from the persistence.
  * Use getClaySettings() to get a wrapper object that exposes all available settings.

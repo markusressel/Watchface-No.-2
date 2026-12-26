@@ -121,6 +121,30 @@ describe('index.js webviewclosed', () => {
         });
     });
 
+    test('stores the settings of the phone, but does not send them to the watch', async () => {
+        save({...SETTINGS, Row0Complication: {value: 'phone/phone_state/battery_level'}, Row0ComplicationEntry: {value: '1'}});
+        await flushPromises();
+        expect(JSON.parse(store[SETTINGS_KEY]).Row0Complication).toBe('phone/phone_state/battery_level');
+        const isPhoneOnly = key => /Complication|ClearWeatherCache/.test(key);
+        expect(Object.keys(await acknowledge()).filter(isPhoneOnly)).toEqual([]);
+
+        trigger('appmessage', {payload: {RequestSettings: 1}});
+        await acknowledge(); // weather
+        const message = await acknowledge();
+        expect(message['Theme:0']).toBe('DARK');
+        expect(Object.keys(message).filter(isPhoneOnly)).toEqual(['ComplicationTextColor:0']);
+    });
+
+    test('offers the readings of the installed plugins on the config page', () => {
+        Pebble.enumeratePlugins = () => [
+            {sources: [{category: 'phone', items: ['phone_state'], properties: {battery_level: ['shortText']}}]}
+        ];
+        trigger('ready', {});
+        trigger('showConfiguration', {});
+        const page = decodeURIComponent(Pebble.openURL.mock.calls[0][0]);
+        expect(page.split('phone/phone_state/battery_level')).toHaveLength(8);
+    });
+
     test('clears the weather only for the save that asked for it', async () => {
         save({...SETTINGS, ClearWeatherCache: {value: true}});
         await flushPromises();
