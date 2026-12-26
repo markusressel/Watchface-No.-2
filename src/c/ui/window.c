@@ -9,7 +9,7 @@
 #include "../system/health_listener.h"
 #include "../system/phone_connection.h"
 #include "layer/status.h"
-#include "layer/weather.h"
+#include "../weather/weather_data.h"
 
 // loads components into the main window
 void window_load(Window *window) {

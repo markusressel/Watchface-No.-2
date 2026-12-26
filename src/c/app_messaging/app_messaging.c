@@ -5,6 +5,7 @@
 #include "../main.h"
 #include "forecast_series.h"
 #include "../ui/layer/weather.h"
+#include "../weather/weather_data.h"
 #include "../settings/clay_settings.h"
 #include "../ui/window.h"
 #include "../ui/layer/weather_forecast.h"

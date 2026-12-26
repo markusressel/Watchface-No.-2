@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "../../ui/theme.h"
-#include "weather.h"
+#include "../../weather/weather_data.h"
 #include "../graphics/graph_utils.h"
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"

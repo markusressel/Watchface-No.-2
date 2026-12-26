@@ -41,7 +41,7 @@ void force_phone_connection_update() {}
 Layer *status_layer_create(Layer *parent) { return NULL; }
 void status_layer_destroy() {}
 
-#include "../../src/c/ui/layer/weather.h"
+#include "../../src/c/weather/weather_data.h"
 void weather_check_and_request_update() {}
 static bool s_weather_updates_running = false;
 void weather_start_updates() { s_weather_updates_running = true; }

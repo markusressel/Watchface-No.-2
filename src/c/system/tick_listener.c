@@ -3,7 +3,7 @@
 #include "../ui/layer/time.h"
 #include "../ui/layer/date.h"
 #include "../ui/layer/weather_forecast.h"
-#include "../ui/layer/weather.h"
+#include "../weather/weather_data.h"
 #include "../settings/clay_settings.h"
 
 static bool registered = false;

@@ -75,6 +75,8 @@ static inline int mock_memory_alloc_count() {
 #define PBL_COLOR
 #endif
 
+#define SECONDS_PER_HOUR 3600
+
 // Mock Pebble APP_LOG for host testing
 #define APP_LOG_LEVEL_DEBUG   1
 #define APP_LOG_LEVEL_INFO    2

@@ -13,7 +13,7 @@ static Theme s_theme;
 Theme *theme_get_theme() { return &s_theme; }
 
 // weather.h mocks
-#include "../../src/c/ui/layer/weather.h"
+#include "../../src/c/weather/weather_data.h"
 static WeatherData s_weather_data;
 WeatherData *weather_get_data() { return &s_weather_data; }
 

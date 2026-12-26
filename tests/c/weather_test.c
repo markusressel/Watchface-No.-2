@@ -113,7 +113,8 @@ void update_weather_forecast() {
 void weather_forecast_tick_update() {
 }
 
-// Include the C file to test static functions
+// Include the C files to test static functions
+#include "../../src/c/weather/weather_data.c"
 #include "../../src/c/ui/layer/weather.c"
 
 void setUp(void) {
@@ -551,11 +552,11 @@ void test_weather_layer_update_proc_all_slots(void) {
     // Call the update proc directly
     weather_layer_update_proc(layer, NULL);
     
-    // Setup for update_weather_ui
+    // Setup for update_weather
     s_row_count = 1;
     s_mock_widgets[0] = WIDGET_WEATHER;
     s_mock_layers[0] = layer;
-    update_weather_ui();
+    update_weather();
     
     // Test with simulation mode
     s_settings.WeatherUseSimulation = true;

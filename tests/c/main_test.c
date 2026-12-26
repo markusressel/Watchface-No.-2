@@ -12,7 +12,7 @@ ClaySettings *clay_get_settings() { return &s_settings; }
 #include "../../src/c/ui/theme.h"
 void apply_theme_from_settings(ClaySettings *settings, Window *window) {}
 
-#include "../../src/c/ui/layer/weather.h"
+#include "../../src/c/weather/weather_data.h"
 void weather_init_data() {}
 void deinit_weather_data() {}
 

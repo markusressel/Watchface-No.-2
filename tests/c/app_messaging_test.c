@@ -82,7 +82,7 @@ uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 108;
 
 // Mock dependencies
 #include "../../src/c/settings/clay_settings.h"
-#include "../../src/c/ui/layer/weather.h"
+#include "../../src/c/weather/weather_data.h"
 #include "../../src/c/ui/window.h"
 
 // Mock weather data
@@ -440,7 +440,7 @@ static void receive_weather(const char *temp_forecast, const char *rain_forecast
 void test_weather_data_does_not_use_the_heap(void) {
     mock_memory_reset();
     receive_weather("20,21,22", "1,2,3", 1000);
-    // weather.c clears expired data with memset(), so nothing in there may own heap memory
+    // weather_data.c clears expired data with memset(), so nothing in there may own heap memory
     TEST_ASSERT_EQUAL_INT(0, mock_memory_alloc_count());
 }
 
