@@ -8,36 +8,155 @@
 #include "../ui/watch_layout.h"
 #include "../ui/layer/weather_forecast.h"
 
-void queue_message(const uint32_t key, const int value) {
-    DictionaryIterator *iter;
-    app_message_outbox_begin(&iter);
-    if (iter == NULL) {
+// Requests for the phone. The outbox can only hold a single message, so requests are collected here, sent together in one
+// message and kept until the phone has acknowledged them. The phone also acknowledges messages that arrive before its
+// JavaScript runs, which are lost. So requests are remembered until they are answered, and repeated when the phone
+// reports that it is ready.
+typedef enum PhoneRequest {
+    PHONE_REQUEST_APP_READY = 1 << 0,
+    PHONE_REQUEST_SETTINGS = 1 << 1,
+    PHONE_REQUEST_WEATHER = 1 << 2,
+} PhoneRequest;
+
+#define RETRY_DELAY_MIN_MS 1000
+#define RETRY_DELAY_MAX_MS (60 * 1000)
+// A weather request that isn't answered within this time is considered lost
+#define WEATHER_ANSWER_TIMEOUT_S 60
+
+static uint8_t s_pending_requests = 0;
+static uint8_t s_in_flight_requests = 0;
+static uint8_t s_unanswered_requests = 0;
+static time_t s_weather_request_time = 0;
+static AppTimer *s_retry_timer = NULL;
+static uint32_t s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+
+static void send_pending_requests();
+
+// Ask the system instead of phone_connection, whose state is only valid once the window is loaded
+static bool is_phone_connected() {
+    return connection_service_peek_pebble_app_connection();
+}
+
+static void cancel_retry_timer() {
+    if (s_retry_timer != NULL) {
+        app_timer_cancel(s_retry_timer);
+        s_retry_timer = NULL;
+    }
+}
+
+static void on_retry_timer(void *data) {
+    s_retry_timer = NULL;
+    send_pending_requests();
+}
+
+/**
+ * Try again later, with a delay that doubles after every failure (PebbleKit JS may not be ready yet).
+ * Gives up when the maximum delay is reached, since every attempt costs battery. The requests are repeated when the phone
+ * reports that it is ready, and the settings are also requested at the next launch.
+ * While the phone is disconnected all requests are kept without a timer, see app_messaging_connection_changed().
+ */
+static void schedule_retry() {
+    if (s_retry_timer != NULL || !is_phone_connected()) {
         return;
     }
-    dict_write_uint8(iter, key, value);
+
+    if (s_retry_delay_ms >= RETRY_DELAY_MAX_MS) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Phone doesn't answer, giving up");
+        s_unanswered_requests |= s_pending_requests & ~PHONE_REQUEST_APP_READY;
+        s_pending_requests = 0;
+        s_weather_request_time = 0;
+        s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+        return;
+    }
+
+    s_retry_timer = app_timer_register(s_retry_delay_ms, on_retry_timer, NULL);
+    s_retry_delay_ms *= 2;
+    if (s_retry_delay_ms > RETRY_DELAY_MAX_MS) {
+        s_retry_delay_ms = RETRY_DELAY_MAX_MS;
+    }
+}
+
+static void send_pending_requests() {
+    if (!s_pending_requests || s_in_flight_requests) {
+        // If a message is in flight, the outbox callbacks continue with the pending requests
+        return;
+    }
+    if (!is_phone_connected()) {
+        APP_LOG(APP_LOG_LEVEL_DEBUG, "Phone not connected, sending requests after the reconnect");
+        return;
+    }
+
+    DictionaryIterator *iter = NULL;
+    AppMessageResult result = app_message_outbox_begin(&iter);
+    if (result != APP_MSG_OK || iter == NULL) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Error preparing the outbox: %d", (int) result);
+        schedule_retry();
+        return;
+    }
+
+    if (s_pending_requests & PHONE_REQUEST_APP_READY) {
+        dict_write_uint8(iter, MESSAGE_KEY_AppReady, 1);
+    }
+    if (s_pending_requests & PHONE_REQUEST_SETTINGS) {
+        dict_write_uint8(iter, MESSAGE_KEY_RequestSettings, 1);
+    }
+    if (s_pending_requests & PHONE_REQUEST_WEATHER) {
+        dict_write_uint8(iter, MESSAGE_KEY_RequestWeatherData, 1);
+    }
     dict_write_end(iter);
+
+    result = app_message_outbox_send();
+    if (result != APP_MSG_OK) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Error sending the outbox: %d", (int) result);
+        schedule_retry();
+        return;
+    }
+
+    s_in_flight_requests = s_pending_requests;
+    s_pending_requests = 0;
+    cancel_retry_timer();
+}
+
+void app_messaging_connection_changed(const bool connected) {
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    if (connected) {
+        send_pending_requests();
+    } else {
+        cancel_retry_timer();
+        // The answers may have been lost with the connection
+        s_pending_requests |= s_unanswered_requests;
+        s_unanswered_requests = 0;
+    }
+}
+
+static void request_from_phone(const uint8_t requests) {
+    s_pending_requests |= requests & ~s_in_flight_requests;
+    send_pending_requests();
 }
 
 void app_messaging_send_app_ready() {
-    queue_message(MESSAGE_KEY_AppReady, 1);
-    app_message_outbox_send();
+    request_from_phone(PHONE_REQUEST_APP_READY);
 }
 
 void app_messaging_send_app_ready_and_request_settings() {
-    DictionaryIterator *iter;
-    app_message_outbox_begin(&iter);
-    if (iter == NULL) {
-        return;
-    }
-    dict_write_uint8(iter, MESSAGE_KEY_AppReady, 1);
-    dict_write_uint8(iter, MESSAGE_KEY_RequestSettings, 1);
-    dict_write_end(iter);
-    app_message_outbox_send();
+    request_from_phone(PHONE_REQUEST_APP_READY | PHONE_REQUEST_SETTINGS);
 }
 
-void app_messaging_request_settings() {
-    queue_message(MESSAGE_KEY_RequestSettings, 1);
-    app_message_outbox_send();
+void app_messaging_request_weather() {
+    // Every reload of the layout asks for missing weather data, but the phone needs some time to get it
+    const time_t age = time(NULL) - s_weather_request_time;
+    if ((s_unanswered_requests & PHONE_REQUEST_WEATHER) && age >= 0 && age < WEATHER_ANSWER_TIMEOUT_S) {
+        APP_LOG(APP_LOG_LEVEL_DEBUG, "Weather has already been requested");
+        return;
+    }
+    s_weather_request_time = time(NULL);
+    request_from_phone(PHONE_REQUEST_WEATHER);
+}
+
+static void handle_phone_ready() {
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    cancel_retry_timer();
+    request_from_phone(s_unanswered_requests);
 }
 
 static int hex_to_int(const char *hex_str) {
@@ -75,17 +194,14 @@ static int tuple_to_int(const Tuple *tuple) {
     return tuple->value->int32;
 }
 
-static int clamp_layout_row_count(const int row_count) {
-    const int max_rows = WATCH_LAYOUT_MAX_ROWS;
-    const int min_rows = WATCH_LAYOUT_MIN_ROWS;
-
-    if (row_count < min_rows) {
-        return min_rows;
+// For settings stored as uint8_t: saturates instead of wrapping, so that clay_sanitize_settings() can detect and
+// correct values out of range.
+static uint8_t tuple_to_uint8(const Tuple *tuple) {
+    const int value = tuple_to_int(tuple);
+    if (value < 0) {
+        return 0;
     }
-    if (row_count > max_rows) {
-        return max_rows;
-    }
-    return row_count;
+    return value > UINT8_MAX ? UINT8_MAX : value;
 }
 
 static void apply_cstring_setting_from_tuple(const Tuple *tuple, char *destination, size_t destination_size) {
@@ -124,8 +240,6 @@ static void process_weather_data(
     Tuple *rain_forecast_encoded_tuple,
     Tuple *forecast_start_ts_tuple
 ) {
-    static int s_forecast_scratch[WEATHER_FORECAST_MAX_POINTS];
-
     weather_init_data(); // Ensure initialized flag is set if it wasn't already
     WeatherData *weatherData = weather_get_data();
 
@@ -154,50 +268,13 @@ static void process_weather_data(
         weatherData->RainPopPercent = tuple_to_int(rain_pop_percent_tuple);
     }
 
-    if (weatherData->is_temp_forecast_dynamic_alloc) {
-        if (weatherData->TemperatureForecast) {
-            free(weatherData->TemperatureForecast);
-        }
-        weatherData->is_temp_forecast_dynamic_alloc = false;
-    }
-
-    if (weatherData->is_rain_forecast_dynamic_alloc) {
-        if (weatherData->RainForecastMmX10) {
-            free(weatherData->RainForecastMmX10);
-        }
-        weatherData->is_rain_forecast_dynamic_alloc = false;
-    }
-
-    weatherData->TemperatureForecast = NULL;
-    weatherData->TemperatureForecastCount = 0;
-    weatherData->RainForecastMmX10 = NULL;
-    weatherData->RainForecastMmX10Count = 0;
-
-    if (temp_forecast_encoded_tuple) {
-        int count = parse_forecast_tuple_to_array(temp_forecast_encoded_tuple, s_forecast_scratch, WEATHER_FORECAST_MAX_POINTS);
-
-        if (count > 0) {
-            weatherData->TemperatureForecast = malloc(count * sizeof(int));
-            if (weatherData->TemperatureForecast) {
-                memcpy(weatherData->TemperatureForecast, s_forecast_scratch, count * sizeof(int));
-                weatherData->TemperatureForecastCount = count;
-                weatherData->is_temp_forecast_dynamic_alloc = true;
-            }
-        }
-    }
-
-    if (rain_forecast_encoded_tuple) {
-        int count = parse_forecast_tuple_to_array(rain_forecast_encoded_tuple, s_forecast_scratch, WEATHER_FORECAST_MAX_POINTS);
-
-        if (count > 0) {
-            weatherData->RainForecastMmX10 = malloc(count * sizeof(int));
-            if (weatherData->RainForecastMmX10) {
-                memcpy(weatherData->RainForecastMmX10, s_forecast_scratch, count * sizeof(int));
-                weatherData->RainForecastMmX10Count = count;
-                weatherData->is_rain_forecast_dynamic_alloc = true;
-            }
-        }
-    }
+    // The count is 0 if the message contains no forecast
+    weatherData->TemperatureForecastCount = parse_forecast_tuple_to_array(
+        temp_forecast_encoded_tuple, weatherData->TemperatureForecast, WEATHER_FORECAST_MAX_POINTS
+    );
+    weatherData->RainForecastMmX10Count = parse_forecast_tuple_to_array(
+        rain_forecast_encoded_tuple, weatherData->RainForecastMmX10, WEATHER_FORECAST_MAX_POINTS
+    );
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,
@@ -379,34 +456,34 @@ static void handle_settings_message(DictionaryIterator *iterator) {
             settings->HeartrateTextColor = GColorFromHEX(tuple_to_int(t));
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherSlot1) {
-            settings->WeatherSlot1 = tuple_to_int(t);
+            settings->WeatherSlot1 = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherSlot2) {
-            settings->WeatherSlot2 = tuple_to_int(t);
+            settings->WeatherSlot2 = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherSlot3) {
-            settings->WeatherSlot3 = tuple_to_int(t);
+            settings->WeatherSlot3 = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_LowBatteryThreshold) {
-            settings->LowBatteryThreshold = tuple_to_int(t);
+            settings->LowBatteryThreshold = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_BatteryWidth) {
-            settings->BatteryWidth = tuple_to_int(t);
+            settings->BatteryWidth = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDigitWidth) {
-            settings->DigitWidth = tuple_to_int(t);
+            settings->DigitWidth = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotWidth) {
-            settings->DotWidth = tuple_to_int(t);
+            settings->DotWidth = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotHeight) {
-            settings->DotHeight = tuple_to_int(t);
+            settings->DotHeight = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotHorizontalGap) {
-            settings->DotHorizontalGap = tuple_to_int(t);
+            settings->DotHorizontalGap = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotVerticalGap) {
-            settings->DotVerticalGap = tuple_to_int(t);
+            settings->DotVerticalGap = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_ToggleDotAutoScale) {
             settings->DotAutoScale = (tuple_to_int(t) == 1);
@@ -436,34 +513,34 @@ static void handle_settings_message(DictionaryIterator *iterator) {
             settings->WeatherUseApparentTemp = (tuple_to_int(t) == 1);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderWeatherForecastPreviewHoursCount) {
-            settings->SliderWeatherForecastPreviewHoursCount = tuple_to_int(t);
+            settings->SliderWeatherForecastPreviewHoursCount = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherUpdateIntervalMinutes) {
-            settings->WeatherUpdateIntervalMinutes = tuple_to_int(t);
+            settings->WeatherUpdateIntervalMinutes = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row0Widget) {
-            settings->Row0Widget = tuple_to_int(t);
+            settings->Row0Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row1Widget) {
-            settings->Row1Widget = tuple_to_int(t);
+            settings->Row1Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row2Widget) {
-            settings->Row2Widget = tuple_to_int(t);
+            settings->Row2Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row3Widget) {
-            settings->Row3Widget = tuple_to_int(t);
+            settings->Row3Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row4Widget) {
-            settings->Row4Widget = tuple_to_int(t);
+            settings->Row4Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row5Widget) {
-            settings->Row5Widget = tuple_to_int(t);
+            settings->Row5Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row6Widget) {
-            settings->Row6Widget = tuple_to_int(t);
+            settings->Row6Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_LayoutRowCount) {
-            settings->LayoutRowCount = clamp_layout_row_count(tuple_to_int(t));
+            settings->LayoutRowCount = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderTimeRowRatioPercent) {
             settings->TimeRowRatio = (float) tuple_to_int(t) / 100.0f;
@@ -472,6 +549,8 @@ static void handle_settings_message(DictionaryIterator *iterator) {
     }
 
     if (has_settings_update) {
+        s_unanswered_requests &= ~PHONE_REQUEST_SETTINGS;
+        clay_sanitize_settings(settings);
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
         clay_save_settings(settings);
@@ -485,7 +564,10 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
         return;
     }
 
-    if (is_weather_key(first->key)) {
+    if (first->key == MESSAGE_KEY_PhoneReady) {
+        handle_phone_ready();
+    } else if (is_weather_key(first->key)) {
+        s_unanswered_requests &= ~PHONE_REQUEST_WEATHER;
         handle_weather_message(iterator);
     } else {
         handle_settings_message(iterator);
@@ -498,10 +580,17 @@ static void inbox_dropped_callback(AppMessageResult reason, void *context) {
 
 static void outbox_failed_callback(DictionaryIterator *iterator, AppMessageResult reason, void *context) {
     APP_LOG(APP_LOG_LEVEL_ERROR, "Outbox send failed! %d", (int) reason);
+    s_pending_requests |= s_in_flight_requests;
+    s_in_flight_requests = 0;
+    schedule_retry();
 }
 
 static void outbox_sent_callback(DictionaryIterator *iterator, void *context) {
     APP_LOG(APP_LOG_LEVEL_INFO, "Outbox send success!");
+    s_unanswered_requests |= s_in_flight_requests & ~PHONE_REQUEST_APP_READY;
+    s_in_flight_requests = 0;
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    send_pending_requests();
 }
 
 void app_messaging_initialize() {

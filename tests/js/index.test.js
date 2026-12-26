@@ -1,5 +1,3 @@
-import * as config from '../../src/js-modern/config/config';
-
 jest.mock('@rebble/clay', () => {
     const mockClay = jest.fn();
     mockClay.prepareSettingsForAppMessage = jest.fn((settings) => {
@@ -47,6 +45,28 @@ describe('index.js settings sync', () => {
 
         // Require the file so it registers listeners
         require('../../src/js-modern/index');
+    });
+
+    describe('PhoneReady', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        const attempts = () => global.Pebble.sendAppMessage.mock.calls.filter(([dict]) => dict.PhoneReady === 1).length;
+
+        it('is sent once when the phone is ready', () => {
+            global.Pebble.sendAppMessage.mockImplementation((dict, onSuccess) => onSuccess());
+            pebbleListeners['ready']({});
+            jest.runAllTimers();
+            expect(attempts()).toBe(1);
+        });
+
+        it('is repeated a few times if the watch does not receive it', () => {
+            global.Pebble.sendAppMessage.mockImplementation((dict, onSuccess, onError) => onError());
+            pebbleListeners['ready']({});
+            expect(attempts()).toBe(1);
+            jest.runAllTimers();
+            expect(attempts()).toBe(5);
+        });
     });
 
     it('should format booleans to integers when sending initial settings to watch', () => {

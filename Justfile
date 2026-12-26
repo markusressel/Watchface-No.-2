@@ -21,7 +21,7 @@ build: generate
     ./scripts/build.py
 
 release: generate
-    PEBBLE_RELEASE=1 ./scripts/build.py --minify
+    PEBBLE_RELEASE=1 ./scripts/build.py
 
 clean-emulator platforms: kill wipe
 
@@ -83,7 +83,9 @@ lint-workflows:
 
 test: test-c test-js
 
+# Clay ships its code as a zip file, which only the Pebble build unpacks
 test-js: generate
+    [ -e node_modules/@rebble/clay/dist/js/index.js ] || python3 -m zipfile -e node_modules/@rebble/clay/dist.zip node_modules/@rebble/clay/dist
     ./node_modules/.bin/jest tests/js
 
 # All tests for color and black and white watches and for emery, with sanitizers

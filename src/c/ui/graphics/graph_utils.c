@@ -268,7 +268,14 @@ static void draw_line_fill_column(
 
     while (y <= drawable_height) {
         const int value_at_y = graph_y_to_value(y, min_value, max_value, drawable_height);
-        const GColor color = graph_color_for_value(config, value_at_y, min_value, max_value, x, y, config->dither_fill_colors);
+        GColor color = graph_color_for_value(config, value_at_y, min_value, max_value, x, y, config->dither_fill_colors);
+#if !defined(PBL_COLOR)
+        // PebbleOS draws gray fills as a checkerboard pattern on black and white displays. This is visible on black and
+        // white backgrounds, and lines drawn on top of the area stay readable.
+        if (config->dither_fill_colors && !gcolor_equal(color, GColorClear)) {
+            color = GColorLightGray;
+        }
+#endif
         draw_square_dot(ctx, bounds, x, y, 1, color);
         y++;
     }

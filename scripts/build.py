@@ -6,9 +6,8 @@ from utils import run_command
 
 
 def main():
-    """Main function to build and optionally minify the project."""
-    parser = argparse.ArgumentParser(description="Build the project and optionally minify JavaScript files.")
-    parser.add_argument('--minify', action='store_true', help='Enable JavaScript minification.')
+    """Main function to build the project."""
+    parser = argparse.ArgumentParser(description="Build the project. PEBBLE_RELEASE=1 selects a release build.")
     parser.add_argument('--emu', action='store_true', help='Build for emulator.')
     args = parser.parse_args()
 
@@ -21,34 +20,15 @@ def main():
     else:
         env.pop("PEBBLE_EMULATOR_BUILD", None)
 
+    # pebble-tool 5.3 builds with CMake when a CMakeLists.txt exists. Ours is only there for CLion, the SDK builds
+    # with waf (wscript).
+    env["PEBBLE_USE_WAF"] = "1"
+
     # The pebble build command creates the 'build' directory and transpiles the code.
     print("Running pebble build...")
     if run_command("pebble build", env=env, check=False, stream_output=True) != 0:
         print("Pebble build command failed.")
         exit(1)
-
-    if args.minify:
-        print("Minifying JS files...")
-        pkjs_dir = "build/generated/pkjs"
-        if not os.path.isdir(pkjs_dir):
-            print(f"Directory not found: {pkjs_dir}. Skipping minification.")
-            exit(1)
-
-        for root, _, files in os.walk(pkjs_dir):
-            for filename in files:
-                if filename.endswith(".js"):
-                    filepath = os.path.join(root, filename)
-                    print(f"Minifying {filepath}...")
-                    # Use npx to ensure terser is found
-                    if run_command(f"npx terser {filepath} -o {filepath} -c -m", env=env, check=False, stream_output=True) != 0:
-                        print(f"Minification failed for {filepath}")
-                        exit(1)
-                    else:
-                        print(f"Successfully minified {filepath}")
-
-        print("Minification complete.")
-    else:
-        print("Skipping minification.")
 
     print("Build process finished.")
 

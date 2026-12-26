@@ -1,5 +1,6 @@
 #include "dotted_text_layer.h"
 
+#include "../graphics/dot_metrics.h"
 #include "../graphics/pixel_matrix_drawer.h"
 #include "../../settings/clay_settings.h"
 
@@ -7,62 +8,56 @@ static DottedTextLayerData *get_layer_data(const DottedTextLayer *dotted_text_la
     return layer_get_data(dotted_text_layer);
 }
 
-static int matrix_base_height(int dot_height, int gap_vertical) {
-    return (5 * dot_height) + (4 * gap_vertical);
-}
+// Everything needed to lay out the text of a layer
+typedef struct TextMetrics {
+    DotMetrics dots;
+    int digit_width;
+    float character_offset;
+    float text_width;
+} TextMetrics;
 
-static float auto_scale_for_height(
-    int dot_height,
-    int gap_vertical,
-    int available_height,
-    DottedTextRenderingMode mode
-) {
-    const int base_height = matrix_base_height(dot_height, gap_vertical);
-    if (base_height <= 0 || available_height <= 0) {
-        return 1.0f;
+static TextMetrics measure_text(const DottedTextLayerData *data, const int available_height) {
+    const ClaySettings *settings = clay_get_settings();
+    DotBaseMetrics base = dot_metrics_base_from_settings(settings);
+    if (data->use_custom_metrics) {
+        base = (DotBaseMetrics){
+            .dot_width = data->custom_dot_width,
+            .dot_height = data->custom_dot_height,
+            .gap_horizontal = data->custom_gap_horizontal,
+            .gap_vertical = data->custom_gap_vertical,
+        };
     }
 
-    float scale = (float) available_height / (float) base_height;
-    if (scale <= 0.0f) {
-        return 1.0f;
-    }
+    TextMetrics metrics = {
+        .dots = dot_metrics_scale(base, data->auto_scale, data->scale_factor, available_height, data->rendering_mode),
+        .digit_width = data->custom_digit_width > 0 ? data->custom_digit_width : settings->DigitWidth,
+    };
 
-    if (mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-        // Calculate the total height with current scale using rounding.
-        int scaled_h = (int) ((float) dot_height * scale + 0.5f);
-        int scaled_g = (int) ((float) gap_vertical * scale + 0.5f);
-        int total_h = 5 * scaled_h + 4 * scaled_g;
-
-        if (total_h > available_height) {
-            // If rounded values exceed available height, apply a safe algebraic lower bound.
-            // The maximum possible rounding error for 9 segments is 4.5 pixels.
-            scale = (float) (available_height - 4.5f) / (float) base_height;
-            if (scale <= 0.0f) {
-                scale = 0.1f; // Minimum fallback scale
-            }
+    if (!data->character_offset_overridden) {
+        metrics.character_offset = 2.0f * metrics.dots.dot_width;
+    } else if (data->character_offset_unit == DOTTED_TEXT_OFFSET_UNIT_BLOCKS) {
+        metrics.character_offset = (float) data->character_offset_value * metrics.dots.dot_width;
+    } else {
+        metrics.character_offset = (float) data->character_offset_value * metrics.dots.scale;
+        if (data->rendering_mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
+            metrics.character_offset = (float) ((int) (metrics.character_offset + 0.5f));
         }
     }
 
-    return scale;
-}
-
-// Returns the scale factor to use based on the layer data and available height.
-static float get_scale_factor(
-    DottedTextLayerData *data,
-    int base_dot_height,
-    int base_gap_vertical,
-    int available_height
-) {
-    if (!data->auto_scale) {
-        return data->scale_factor;
+    // Calculate width in pixels using float math
+    const unsigned int length = strlen(data->text);
+    for (unsigned int i = 0; i < length; i++) {
+        const int glyph_width = pixel_matrix_drawer_char_width(data->text[i], metrics.digit_width);
+        metrics.text_width += (float) glyph_width * metrics.dots.dot_width;
+        if (glyph_width > 1) {
+            metrics.text_width += (float) (glyph_width - 1) * metrics.dots.gap_horizontal;
+        }
+        if (i + 1 < length) {
+            metrics.text_width += metrics.character_offset;
+        }
     }
 
-    return auto_scale_for_height(
-        base_dot_height,
-        base_gap_vertical,
-        available_height,
-        data->rendering_mode
-    );
+    return metrics;
 }
 
 static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
@@ -74,46 +69,10 @@ static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
         return;
     }
 
-    ClaySettings *settings = clay_get_settings();
-    int base_dot_width = data->use_custom_metrics ? data->custom_dot_width : settings->DotWidth;
-    int base_dot_height = data->use_custom_metrics ? data->custom_dot_height : settings->DotHeight;
-    int base_gap_horizontal = data->use_custom_metrics ? data->custom_gap_horizontal : settings->DotHorizontalGap;
-    int base_gap_vertical = data->use_custom_metrics ? data->custom_gap_vertical : settings->DotVerticalGap;
+    const TextMetrics metrics = measure_text(data, bounds.size.h);
+    const DotMetrics *dots = &metrics.dots;
 
-    float scale_factor = get_scale_factor(data, base_dot_height, base_gap_vertical, bounds.size.h);
-    if (scale_factor <= 0.0f) {
-        scale_factor = 1.0f;
-    }
-
-    float dot_width = (float) base_dot_width * scale_factor;
-    float dot_height = (float) base_dot_height * scale_factor;
-    float gap_size_horizontal = (float) base_gap_horizontal * scale_factor;
-    float gap_size_vertical = (float) base_gap_vertical * scale_factor;
-
-    if (data->rendering_mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-        dot_width = (float) ((int) (dot_width + 0.5f));
-        dot_height = (float) ((int) (dot_height + 0.5f));
-        gap_size_horizontal = (float) ((int) (gap_size_horizontal + 0.5f));
-        gap_size_vertical = (float) ((int) (gap_size_vertical + 0.5f));
-    }
-
-    const int digit_width = data->custom_digit_width > 0
-                                ? data->custom_digit_width
-                                : clay_get_settings()->DigitWidth;
-
-    float character_offset;
-    if (!data->character_offset_overridden) {
-        character_offset = 2.0f * dot_width;
-    } else if (data->character_offset_unit == DOTTED_TEXT_OFFSET_UNIT_BLOCKS) {
-        character_offset = (float) data->character_offset_value * dot_width;
-    } else {
-        character_offset = (float) data->character_offset_value * scale_factor;
-        if (data->rendering_mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-            character_offset = (float) ((int) (character_offset + 0.5f));
-        }
-    }
-
-    const float text_height = (5.0f * dot_height) + (4.0f * gap_size_vertical);
+    const float text_height = (5.0f * dots->dot_height) + (4.0f * dots->gap_vertical);
     float start_y = 0;
     if (data->vertical_alignment == VERTICAL_ALIGN_CENTER) {
         start_y = ((float) bounds.size.h - text_height) / 2.0f;
@@ -126,24 +85,11 @@ static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
 
     const unsigned int length = strlen(data->text);
 
-    // Calculate width in pixels using float math
-    float text_width = 0;
-    for (unsigned int i = 0; i < length; i++) {
-        const int glyph_width = pixel_matrix_drawer_char_width(data->text[i], digit_width);
-        text_width += (float) glyph_width * dot_width;
-        if (glyph_width > 1) {
-            text_width += (float) (glyph_width - 1) * gap_size_horizontal;
-        }
-        if (i + 1 < length) {
-            text_width += character_offset;
-        }
-    }
-
     float current_start_x = 0;
     if (data->horizontal_alignment == HORIZONTAL_ALIGN_CENTER) {
-        current_start_x = ((float) bounds.size.w - text_width) / 2.0f;
+        current_start_x = ((float) bounds.size.w - metrics.text_width) / 2.0f;
     } else if (data->horizontal_alignment == HORIZONTAL_ALIGN_RIGHT) {
-        current_start_x = (float) bounds.size.w - text_width;
+        current_start_x = (float) bounds.size.w - metrics.text_width;
     }
     if (current_start_x < 0) {
         current_start_x = 0;
@@ -157,17 +103,17 @@ static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
             current_start_x, start_y,
             current_character,
             data->text_color,
-            dot_width, dot_height,
-            gap_size_horizontal, gap_size_vertical,
+            dots->dot_width, dots->dot_height,
+            dots->gap_horizontal, dots->gap_vertical,
             false,
-            digit_width,
+            metrics.digit_width,
             data->rendering_mode
         );
 
-        current_start_x += (float) pixelated_char_width * dot_width
-                + ((float) (pixelated_char_width - 1) * gap_size_horizontal);
+        current_start_x += (float) pixelated_char_width * dots->dot_width
+                + ((float) (pixelated_char_width - 1) * dots->gap_horizontal);
         if (i + 1 < length) {
-            current_start_x += character_offset;
+            current_start_x += metrics.character_offset;
         }
     }
 }
@@ -417,61 +363,8 @@ int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) {
         return 0;
     }
 
-    GRect bounds = layer_get_bounds(dotted_text_layer);
-    ClaySettings *settings = clay_get_settings();
-    int base_dot_width = data->use_custom_metrics ? data->custom_dot_width : settings->DotWidth;
-    int base_dot_height = data->use_custom_metrics ? data->custom_dot_height : settings->DotHeight;
-    int base_gap_horizontal = data->use_custom_metrics ? data->custom_gap_horizontal : settings->DotHorizontalGap;
-    int base_gap_vertical = data->use_custom_metrics ? data->custom_gap_vertical : settings->DotVerticalGap;
-
-    float scale_factor = get_scale_factor(data, base_dot_height, base_gap_vertical, bounds.size.h);
-    if (scale_factor <= 0.0f) {
-        scale_factor = 1.0f;
-    }
-
-    float dot_width = (float) base_dot_width * scale_factor;
-    float dot_height = (float) base_dot_height * scale_factor;
-    float gap_size_horizontal = (float) base_gap_horizontal * scale_factor;
-    float gap_size_vertical = (float) base_gap_vertical * scale_factor;
-
-    if (data->rendering_mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-        dot_width = (float) ((int) (dot_width + 0.5f));
-        dot_height = (float) ((int) (dot_height + 0.5f));
-        gap_size_horizontal = (float) ((int) (gap_size_horizontal + 0.5f));
-        gap_size_vertical = (float) ((int) (gap_size_vertical + 0.5f));
-    }
-
-    const int digit_width = data->custom_digit_width > 0
-                                ? data->custom_digit_width
-                                : clay_get_settings()->DigitWidth;
-
-    float character_offset;
-    if (!data->character_offset_overridden) {
-        character_offset = 2.0f * dot_width;
-    } else if (data->character_offset_unit == DOTTED_TEXT_OFFSET_UNIT_BLOCKS) {
-        character_offset = (float) data->character_offset_value * dot_width;
-    } else {
-        character_offset = (float) data->character_offset_value * scale_factor;
-        if (data->rendering_mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-            character_offset = (float) ((int) (character_offset + 0.5f));
-        }
-    }
-
-
-    float width = 0;
-    const unsigned int length = strlen(data->text);
-    for (unsigned int i = 0; i < length; i++) {
-        const int glyph_width = pixel_matrix_drawer_char_width(data->text[i], digit_width);
-        width += (float) glyph_width * dot_width;
-        if (glyph_width > 1) {
-            width += (float) (glyph_width - 1) * gap_size_horizontal;
-        }
-        if (i + 1 < length) {
-            width += character_offset;
-        }
-    }
-
-    return (int) (width + 0.5f);
+    const GRect bounds = layer_get_bounds(dotted_text_layer);
+    return (int) (measure_text(data, bounds.size.h).text_width + 0.5f);
 }
 
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) {

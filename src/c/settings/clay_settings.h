@@ -85,6 +85,9 @@ typedef struct ClaySettings {
 // get current settings struct
 ClaySettings *clay_get_settings();
 
+// correct all values that are out of range, for settings from persistent storage and from the phone
+ClaySettings *clay_sanitize_settings(ClaySettings *settings);
+
 // save current settings struct to persistent storage
 ClaySettings *clay_save_settings(ClaySettings *settings);
 

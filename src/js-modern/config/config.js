@@ -1,7 +1,6 @@
-import {logger} from '../logger.js';
 import Settings from '../generated/settings';
 import Persistence, {StorageKeys} from '../persistence';
-import {clearWeatherData} from '../weather/weather';
+import {logger} from '../logger';
 
 /**
  *
@@ -43,17 +42,26 @@ function loadSettingsFromPersistence() {
     try {
         return Persistence.getJson(StorageKeys.CLAY_SETTINGS_KEY) || {};
     } catch (e) {
+        logger.error('Could not load the stored settings, using the defaults: ' + e);
         return {};
     }
 }
 
-export function saveClaySettings(settings) {
-    try {
-        Persistence.putJson(StorageKeys.CLAY_SETTINGS_KEY, settings.toJSON());
-        clearWeatherData();
-    } catch (e) {
-        logger.error('Could not save clay settings: ' + e);
+/**
+ * Checks whether the last save of the config page asked for clearing the weather data, and resets that request.
+ * Clay stores it like any other setting, so without the reset every later save would clear the weather data again.
+ * All other stored settings are left untouched.
+ *
+ * @returns {boolean} True if the weather data should be cleared.
+ */
+export function consumeClearWeatherCacheRequest() {
+    const storedSettings = loadSettingsFromPersistence();
+    if (!storedSettings.ClearWeatherCache) {
+        return false;
     }
+    storedSettings.ClearWeatherCache = false;
+    Persistence.putJson(StorageKeys.CLAY_SETTINGS_KEY, storedSettings);
+    return true;
 }
 
 export function isWeatherSimulationEnabled() {

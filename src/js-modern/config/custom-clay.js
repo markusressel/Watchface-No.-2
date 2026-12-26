@@ -1,10 +1,14 @@
-import {logger} from '../logger.js';
-
+/**
+ * Custom code for the config page.
+ *
+ * Clay serializes this function to source text and runs it in the webview of the config page.
+ * It must be self-contained: imports and module variables don't exist there.
+ *
+ * @param {object} minified - The minified.js library, provided by Clay.
+ * @returns {void}
+ */
 export default function (minified) {
     var clayConfig = this;
-    var _ = minified._;
-    var $ = minified.$;
-    var HTML = minified.HTML;
 
     var markdownComponent = {
         name: 'markdown',
@@ -52,7 +56,7 @@ export default function (minified) {
         var hiddenClearCacheToggle = clayConfig.getItemById('hidden_clear_cache');
 
         if (!clearWeatherButton || !hiddenClearCacheToggle) {
-            logger.error("Could not find components for weather cache clearing");
+            console.error("Could not find components for weather cache clearing");
             return;
         }
 
@@ -71,7 +75,7 @@ export default function (minified) {
                 // Optional: change button text to indicate it's queued
                 // clearWeatherButton.set("Cache will clear on Save");
             } catch (e) {
-                logger.error("Error queueing weather cache clear: " + e);
+                console.error("Error queueing weather cache clear: " + e);
                 alert("Failed to queue cache clear: " + e.message);
             }
         });

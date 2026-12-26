@@ -1,6 +1,8 @@
 #include "status.h"
 
+#include "debug_layer.h"
 #include "../layer_factory.h"
+#include "../theme.h"
 #include "../../settings/clay_settings.h"
 #include "../../system/phone_connection.h"
 
@@ -11,12 +13,20 @@
 
 static Layer *s_status_layer = NULL;
 
+static int status_layer_dot_width() {
+    const ClaySettings *settings = clay_get_settings();
+    // There is no row height to fit into, so auto scale means unscaled here
+    const float scale = settings->DotAutoScale ? 1.0f : settings->DotScaleFactor;
+    const int dot_width = (int) (settings->DotWidth * scale + 0.5f);
+    return dot_width < 1 ? 1 : dot_width;
+}
+
 static GColor status_layer_determine_segment_color(int i) {
     // Center segment (index 1) is used for "disconnected from phone" status.
     if (i == STATUS_SEGMENT_PHONE_CONNECTION) {
         bool connected = phone_connection_is_connected();
         if (!connected) {
-            return GColorRed;
+            return theme_visible_color(GColorRed);
         }
     }
 
@@ -32,10 +42,7 @@ void status_layer_draw_segment(GContext *ctx, int i, int dot_width, int segment_
 }
 
 static void status_layer_update_proc(Layer *layer, GContext *ctx) {
-    ClaySettings *settings = clay_get_settings();
-    float scale = settings->DotAutoScale ? settings->DotScaleFactor : 1.0f;
-    int dot_width = (int) (settings->DotWidth * scale + 0.5f);
-    if (dot_width < 1) dot_width = 1;
+    const int dot_width = status_layer_dot_width();
 
     GRect bounds = layer_get_bounds(layer);
 
@@ -54,10 +61,7 @@ static void status_layer_update_proc(Layer *layer, GContext *ctx) {
 Layer *status_layer_create(Layer *parent_layer) {
     GRect parent_bounds = layer_get_bounds(parent_layer);
 
-    ClaySettings *settings = clay_get_settings();
-    float scale = settings->DotAutoScale ? settings->DotScaleFactor : 1.0f;
-    int dot_width = (int) (settings->DotWidth * scale + 0.5f);
-    if (dot_width < 1) dot_width = 1;
+    const int dot_width = status_layer_dot_width();
 
     // Optimized Bounds: only as wide as the dot_width
     GRect bounds = GRect(0, 0, dot_width, parent_bounds.size.h);
@@ -73,6 +77,8 @@ Layer *status_layer_create(Layer *parent_layer) {
 
 void status_layer_destroy() {
     if (s_status_layer) {
+        // This layer is destroyed before the ones in ui_state.c, so its border has to go first
+        debug_layer_destroy_all_borders();
         layer_destroy(s_status_layer);
         s_status_layer = NULL;
     }

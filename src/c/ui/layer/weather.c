@@ -1,8 +1,8 @@
 #include <pebble.h>
 #include "weather.h"
-#include "../../developer_options.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
+#include "../../app_messaging/app_messaging.h"
 #include "dotted_text_layer.h"
 #include "weather_forecast.h"
 #include "../ui_state.h"
@@ -12,9 +12,6 @@
 static char s_buffer[32];
 
 static WeatherData s_weather_data;
-// static WeatherData s_mock_weather_data;
-static int s_runtime_temp_forecast[WEATHER_FORECAST_MAX_POINTS];
-static int s_runtime_rain_forecast[WEATHER_FORECAST_MAX_POINTS];
 
 static const uint16_t WEATHER_DATA_PERSIST_VERSION = 3;
 
@@ -31,50 +28,11 @@ typedef struct PersistedWeatherData {
     char CurrentConditions[48];
 } PersistedWeatherData;
 
-// static int s_mock_temp_forecast[WEATHER_FORECAST_MAX_POINTS] = {
-//     18, 20, 22, 24, 23, 21, 19, 17, 16, 15,
-//     17, 20, 23, 26, 28, 30, 29, 27, 25, 24,
-//     26, 28, 31, 33, 34, 32, 30, 28, 27, 25,
-//     22, 19, 16, 13, 10, 8, 7, 6, 5, 4,
-//     2, 0, -2, -4, -3, -1, 1, 3, 5, 7
-// };
-// static int s_mock_rain_forecast[WEATHER_FORECAST_MAX_POINTS] = {
-//     0, 0, 0, 0, 0, 5, 10, 8, 3, 0,
-//     0, 0, 0, 0, 0, 20, 50, 100, 30, 5,
-//     0, 0, 0, 0, 0, 0, 10, 30, 80, 20,
-//     0, 5, 15, 25, 20, 10, 5, 0, 0, 0,
-//     0, 0, 0, 5, 10, 15, 10, 5, 0, 0
-// };
-// static const WeatherData s_mock_weather_data_template = {
-//     .CurrentTemperature = 26,
-//     .MaxTemperature = 27,
-//     .MinTemperature = 19,
-//     .RainNextHourMmX10 = 0,
-//     .RainPopPercent = 0,
-//     .TemperatureForecastCount = sizeof(s_mock_temp_forecast) / sizeof(s_mock_temp_forecast[0]),
-//     .TemperatureForecast = s_mock_temp_forecast,
-//     .RainForecastMmX10Count = sizeof(s_mock_rain_forecast) / sizeof(s_mock_rain_forecast[0]),
-//     .RainForecastMmX10 = s_mock_rain_forecast,
-//     .ForecastStartTimestamp = 0,
-//     .CurrentConditions = "Mock",
-// };
-
 static int weather_get_current_temp(WeatherData *data);
 
 static void update_weather_ui();
 
 static void weather_clear_data();
-
-static void ensure_runtime_forecast_storage() {
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "ensuring runtime forecast storage");
-    // Only set default pointers if they are not dynamically allocated
-    if (!s_weather_data.is_temp_forecast_dynamic_alloc && s_weather_data.TemperatureForecast == NULL) {
-        s_weather_data.TemperatureForecast = s_runtime_temp_forecast;
-    }
-    if (!s_weather_data.is_rain_forecast_dynamic_alloc && s_weather_data.RainForecastMmX10 == NULL) {
-        s_weather_data.RainForecastMmX10 = s_runtime_rain_forecast;
-    }
-}
 
 static int clamp_forecast_count(const int value) {
     if (value < 0) {
@@ -86,38 +44,18 @@ static int clamp_forecast_count(const int value) {
     return value;
 }
 
-static void sanitize_weather_data() {
-    ensure_runtime_forecast_storage();
-
-    s_weather_data.TemperatureForecastCount = clamp_forecast_count(s_weather_data.TemperatureForecastCount);
-    s_weather_data.RainForecastMmX10Count = clamp_forecast_count(s_weather_data.RainForecastMmX10Count);
-
-    if (memchr(s_weather_data.CurrentConditions, '\0', sizeof(s_weather_data.CurrentConditions)) == NULL) {
-        s_weather_data.CurrentConditions[0] = '\0';
-    }
-    s_weather_data.CurrentConditions[sizeof(s_weather_data.CurrentConditions) - 1] = '\0';
-}
-
 static AppTimer *s_update_timer = NULL;
-static int s_active_weather_layers = 0;
 
+static bool is_weather_widget_active();
+
+static void restore_saved_weather_data();
+
+// Expired data is not cleared here, but in weather_tick_update(), which also requests new data.
 WeatherData *weather_get_data() {
-    weather_init_data();
+    if (is_weather_widget_active()) {
+        restore_saved_weather_data();
+    }
 
-    // if (clay_get_settings()->WeatherUseSimulation) {
-    //     memcpy(&s_mock_weather_data, &s_mock_weather_data_template, sizeof(WeatherData));
-    //     // set timestamp to a fixed point in the past (e.g. start of current hour) for testing
-    //     // this prevents the "treadmill" effect where the indicator never moves relative to now.
-    //     const time_t now = time(NULL);
-    //     const struct tm *t = localtime(&now);
-    //     struct tm start_of_hour = *t;
-    //     start_of_hour.tm_min = 0;
-    //     start_of_hour.tm_sec = 0;
-    //     s_mock_weather_data.ForecastStartTimestamp = mktime(&start_of_hour);
-    //     return &s_mock_weather_data;
-    // }
-
-    ensure_runtime_forecast_storage();
     return &s_weather_data;
 }
 
@@ -127,8 +65,6 @@ static void restore_saved_weather_data() {
     if (s_weather_data_initialized) {
         return;
     }
-
-    ensure_runtime_forecast_storage();
 
     if (!persist_exists(WEATHER_DATA_KEY)) {
         s_weather_data_initialized = true;
@@ -173,7 +109,6 @@ static void restore_saved_weather_data() {
 
     strncpy(s_weather_data.CurrentConditions, persisted.CurrentConditions, sizeof(s_weather_data.CurrentConditions) - 1);
     s_weather_data.CurrentConditions[sizeof(s_weather_data.CurrentConditions) - 1] = '\0';
-    sanitize_weather_data();
     s_weather_data.is_dirty = false;
     s_weather_data_initialized = true;
 }
@@ -312,8 +247,11 @@ void weather_tick_update() {
         return;
     }
     if (time(NULL) > max_valid_time) {
-        APP_LOG(APP_LOG_LEVEL_INFO, "Weather data expired. Clearing.");
+        // Without data the following ticks return early, so this requests new data only once.
+        // If the phone doesn't answer, the scheduled updates continue to ask for it.
+        APP_LOG(APP_LOG_LEVEL_INFO, "Weather data expired. Clearing and requesting new data.");
         weather_clear_data();
+        weather_request_update();
     } else {
         update_weather_ui();
     }
@@ -338,8 +276,6 @@ static void save_current_weather_data(WeatherData *weather_data) {
         APP_LOG(APP_LOG_LEVEL_DEBUG, "weather data not dirty, skipping save");
         return;
     }
-
-    ensure_runtime_forecast_storage();
 
     // PersistedWeatherData is too big to be allocated on the stack (will likely result in stackoverflow), so we use malloc here to allocate it on the heap instead
     PersistedWeatherData *persisted = malloc(sizeof(PersistedWeatherData));
@@ -367,7 +303,7 @@ static void save_current_weather_data(WeatherData *weather_data) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "Saving forecast arrays in fragmented chunks");
 
     // Save TemperatureForecast
-    if (weather_data->TemperatureForecast && persisted->TemperatureForecastCount > 0) {
+    if (persisted->TemperatureForecastCount > 0) {
         int count = persisted->TemperatureForecastCount;
         if (count > 64) {
             persist_write_data(PERSIST_KEY_WEATHER_FORECAST_TEMP_0, weather_data->TemperatureForecast, 64 * sizeof(int));
@@ -378,7 +314,7 @@ static void save_current_weather_data(WeatherData *weather_data) {
     }
 
     // Save RainForecast
-    if (weather_data->RainForecastMmX10 && persisted->RainForecastMmX10Count > 0) {
+    if (persisted->RainForecastMmX10Count > 0) {
         int count = persisted->RainForecastMmX10Count;
         if (count > 64) {
             persist_write_data(PERSIST_KEY_WEATHER_FORECAST_RAIN_0, weather_data->RainForecastMmX10, 64 * sizeof(int));
@@ -404,31 +340,8 @@ void weather_request_update() {
         return;
     }
 
-    // Declare the dictionary's iterator
-    DictionaryIterator *out_iter;
-
-    // Prepare the outbox buffer for this message
-    AppMessageResult result = app_message_outbox_begin(&out_iter);
-    if (result != APP_MSG_OK) {
-        // The outbox cannot be used right now
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Error preparing the outbox: %d", (int) result);
-        return;
-    }
-
-    // Construct the message with a dummy value
-    int value = 0;
-    // Add an item to ask for weather data
-    dict_write_int(out_iter, MESSAGE_KEY_RequestWeatherData, &value, sizeof(int), true);
-
-    APP_LOG(APP_LOG_LEVEL_INFO, "Sending RequestUpdate message for weather...");
-
-    // Send this message
-    result = app_message_outbox_send();
-
-    // Check the result
-    if (result != APP_MSG_OK) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Error sending the outbox: %d", (int) result);
-    }
+    APP_LOG(APP_LOG_LEVEL_INFO, "Requesting weather update from the phone...");
+    app_messaging_request_weather();
 }
 
 static void cancel_update_timer() {
@@ -493,6 +406,17 @@ static void on_scheduled_update_triggered(void *data) {
     //Register next execution
     const int next_request_ms = compute_next_weather_update_request_ms();
     schedule_next_update(next_request_ms, on_scheduled_update_triggered);
+}
+
+void weather_start_updates() {
+    if (!is_weather_widget_active()) {
+        return;
+    }
+    schedule_next_update(compute_next_weather_update_request_ms(), on_scheduled_update_triggered);
+}
+
+void weather_stop_updates() {
+    cancel_update_timer();
 }
 
 typedef enum WeatherValueType {
@@ -605,7 +529,12 @@ static void update_weather_for_layer(Layer *weather_container_layer) {
         }
 
         if (has_value) {
-            snprintf(s_buffer, sizeof(s_buffer), "%d", value);
+            if (weather_data->ForecastStartTimestamp > 0) {
+                snprintf(s_buffer, sizeof(s_buffer), "%d", value);
+            } else {
+                // No data yet, expired, or cleared by the phone
+                snprintf(s_buffer, sizeof(s_buffer), "--");
+            }
             dotted_text_layer_set_text(layer_data->slots[i], s_buffer);
             dotted_text_layer_set_color(layer_data->slots[i], color);
         } else {
@@ -627,7 +556,7 @@ static int weather_get_current_temp(WeatherData *data) {
         return 0;
     }
 
-    if (data->ForecastStartTimestamp <= 0 || data->TemperatureForecastCount <= 0 || data->TemperatureForecast == NULL) {
+    if (data->ForecastStartTimestamp <= 0 || data->TemperatureForecastCount <= 0) {
         return data->CurrentTemperature;
     }
 
@@ -666,7 +595,7 @@ static void update_weather_ui() {
     }
 }
 
-// update all weather layer instances (backward compatible wrapper)
+// update all weather layer instances
 void update_weather() {
     WeatherData *data = weather_get_data();
     if (data != NULL) {
@@ -724,29 +653,12 @@ Layer *create_weather_layer(LayerBuilder builder) {
         }
     }
 
-    s_active_weather_layers++;
-
     update_weather_for_layer(container);
-
-    if (s_update_timer == NULL) {
-        const int next_request_ms = compute_next_weather_update_request_ms();
-        s_update_timer = app_timer_register(next_request_ms, on_scheduled_update_triggered, NULL);
-    }
 
     return container;
 }
 
 void destroy_weather_layer(Layer *layer) {
-    s_active_weather_layers--;
-
-    if (s_update_timer) {
-        // cancel weather update timer only if this is the last instance
-        if (s_active_weather_layers <= 0) {
-            app_timer_cancel(s_update_timer);
-            s_update_timer = NULL;
-        }
-    }
-
     WeatherLayerData *data = layer_get_data(layer);
     for (int i = 0; i < 3; i++) {
         if (data->slots[i]) {
@@ -766,17 +678,4 @@ void deinit_weather_data() {
     }
 
     save_current_weather_data(&s_weather_data);
-
-    if (s_weather_data.is_temp_forecast_dynamic_alloc && s_weather_data.TemperatureForecast) {
-        free(s_weather_data.TemperatureForecast);
-        s_weather_data.is_temp_forecast_dynamic_alloc = false;
-    }
-    if (s_weather_data.is_rain_forecast_dynamic_alloc && s_weather_data.RainForecastMmX10) {
-        free(s_weather_data.RainForecastMmX10);
-        s_weather_data.is_rain_forecast_dynamic_alloc = false;
-    }
-    s_weather_data.TemperatureForecast = NULL;
-    s_weather_data.RainForecastMmX10 = NULL;
-    s_weather_data.TemperatureForecastCount = 0;
-    s_weather_data.RainForecastMmX10Count = 0;
 }

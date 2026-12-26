@@ -92,9 +92,19 @@ static inline int mock_memory_alloc_count() {
 // that includes pebble.h and is being tested.
 
 // Mock GColor
-typedef struct GColor {
+typedef union GColor {
     uint8_t argb;
+    struct {
+        uint8_t b: 2;
+        uint8_t g: 2;
+        uint8_t r: 2;
+        uint8_t a: 2;
+    };
 } GColor;
+
+#ifndef ARRAY_LENGTH
+#define ARRAY_LENGTH(array) (sizeof(array) / sizeof((array)[0]))
+#endif
 
 // Mock GColor constants (using arbitrary hex values for testing equality)
 #define GColorBlack     ((GColor){.argb = 0b11000000}) // Example ARGB
@@ -431,6 +441,8 @@ static inline status_t persist_write_int(const uint32_t key, const int32_t value
 typedef int AppMessageResult;
 #define APP_MSG_OK 0
 #define APP_MSG_INTERNAL_ERROR 1
+#define APP_MSG_SEND_TIMEOUT 2
+#define APP_MSG_BUSY 64
 
 typedef struct Tuple {
     uint32_t key;
@@ -480,20 +492,42 @@ static inline Tuple *dict_find(const DictionaryIterator *iter, uint32_t key) {
     return NULL;
 }
 
+// If s_mock_outbox_tracks_in_flight is set, the outbox is busy after a send until mock_outbox_complete() is called, like
+// on a real watch.
+#define MAX_MOCK_OUTBOX_KEYS 16
+static uint32_t s_mock_outbox_keys[MAX_MOCK_OUTBOX_KEYS]; // keys of the last started message
+static int s_mock_outbox_key_count = 0;
+static bool s_mock_outbox_tracks_in_flight = false;
+static bool s_mock_outbox_in_flight = false;
+
 static AppMessageResult s_mock_app_message_outbox_begin_result = APP_MSG_OK;
 static inline AppMessageResult app_message_outbox_begin(DictionaryIterator **iter) {
-    if (iter) *iter = (DictionaryIterator *) 1;
-    return s_mock_app_message_outbox_begin_result;
+    AppMessageResult result = s_mock_outbox_in_flight ? APP_MSG_BUSY : s_mock_app_message_outbox_begin_result;
+    if (iter) *iter = result == APP_MSG_OK ? (DictionaryIterator *) 1 : NULL;
+    if (result == APP_MSG_OK) s_mock_outbox_key_count = 0;
+    return result;
+}
+
+static inline void mock_outbox_add_key(uint32_t key) {
+    if (s_mock_outbox_key_count < MAX_MOCK_OUTBOX_KEYS) s_mock_outbox_keys[s_mock_outbox_key_count++] = key;
+}
+
+static inline bool mock_outbox_has_key(uint32_t key) {
+    for (int i = 0; i < s_mock_outbox_key_count; i++) {
+        if (s_mock_outbox_keys[i] == key) return true;
+    }
+    return false;
 }
 
 static inline void dict_write_int(DictionaryIterator *iter, uint32_t key, const void *value, size_t size, bool signed_val) {
     (void) iter;
-    (void) key;
     (void) value; (void) size; (void) signed_val;
+    mock_outbox_add_key(key);
 }
 
 static inline void dict_write_uint8(DictionaryIterator *iter, uint32_t key, uint8_t value) {
-    (void) iter; (void) key; (void) value;
+    (void) iter; (void) value;
+    mock_outbox_add_key(key);
 }
 
 static inline void dict_write_end(DictionaryIterator *iter) {
@@ -503,8 +537,13 @@ static inline void dict_write_end(DictionaryIterator *iter) {
 static int s_app_message_outbox_send_count = 0;
 static AppMessageResult s_mock_app_message_outbox_send_result = APP_MSG_OK;
 
+// Sending can fail at any time, so the watch code has to check the result
+__attribute__((warn_unused_result))
 static inline AppMessageResult app_message_outbox_send() {
     s_app_message_outbox_send_count++;
+    if (s_mock_outbox_tracks_in_flight && s_mock_app_message_outbox_send_result == APP_MSG_OK) {
+        s_mock_outbox_in_flight = true;
+    }
     return s_mock_app_message_outbox_send_result;
 }
 
@@ -616,7 +655,7 @@ static inline void health_service_events_unsubscribe() {
 
 static inline int health_service_peek_current_value(HealthMetric metric) {
     if (metric == HealthMetricHeartRateBPM) return s_mock_heart_rate;
-    if (metric == HealthMetricStepCount) return s_mock_step_count;
+    // Like in the SDK: metrics that accumulate over time (e.g. the step count) have no current value
     return 0;
 }
 
@@ -632,8 +671,20 @@ typedef void (*AppMessageOutboxSent)(DictionaryIterator *iterator, void *context
 
 static inline void app_message_register_inbox_received(AppMessageInboxReceived handler) { (void) handler; }
 static inline void app_message_register_inbox_dropped(AppMessageInboxDropped handler) { (void) handler; }
-static inline void app_message_register_outbox_failed(AppMessageOutboxFailed handler) { (void) handler; }
-static inline void app_message_register_outbox_sent(AppMessageOutboxSent handler) { (void) handler; }
+static AppMessageOutboxFailed s_mock_outbox_failed_handler = NULL;
+static AppMessageOutboxSent s_mock_outbox_sent_handler = NULL;
+static inline void app_message_register_outbox_failed(AppMessageOutboxFailed handler) { s_mock_outbox_failed_handler = handler; }
+static inline void app_message_register_outbox_sent(AppMessageOutboxSent handler) { s_mock_outbox_sent_handler = handler; }
+
+// Finish the message in flight: the phone acknowledged it (APP_MSG_OK), or sending failed with the given result
+static inline void mock_outbox_complete(AppMessageResult result) {
+    s_mock_outbox_in_flight = false;
+    if (result == APP_MSG_OK) {
+        if (s_mock_outbox_sent_handler) s_mock_outbox_sent_handler(NULL, NULL);
+    } else if (s_mock_outbox_failed_handler) {
+        s_mock_outbox_failed_handler(NULL, result, NULL);
+    }
+}
 
 static inline AppMessageResult app_message_open(uint32_t inbox_size, uint32_t outbox_size) {
     (void) inbox_size; (void) outbox_size;
@@ -644,14 +695,27 @@ static inline AppMessageResult app_message_open(uint32_t inbox_size, uint32_t ou
 typedef void AppTimer;
 typedef void (*AppTimerCallback)(void *data);
 
+static int s_mock_active_timer_count = 0;
+static AppTimerCallback s_mock_timer_callback = NULL; // callback of the last registered timer
+static uint32_t s_mock_timer_timeout_ms = 0;
+
 static inline AppTimer *app_timer_register(uint32_t timeout_ms, AppTimerCallback callback, void *data) {
-    (void) timeout_ms; (void) callback; (void) data;
+    (void) data;
+    s_mock_active_timer_count++;
+    s_mock_timer_callback = callback;
+    s_mock_timer_timeout_ms = timeout_ms;
     return (AppTimer *) 1; // Return a dummy non-NULL timer
 }
 
 static inline bool app_timer_cancel(AppTimer *timer) {
     (void) timer;
+    s_mock_active_timer_count--;
     return true;
+}
+
+static inline void mock_timer_fire() {
+    s_mock_active_timer_count--;
+    s_mock_timer_callback(NULL);
 }
 
 // Graphics mocks for pixel_matrix_drawer and graph_utils
@@ -737,7 +801,8 @@ static inline int get_graphics_draw_line_call_count() { return s_graphics_draw_l
 typedef void Animation;
 typedef uint32_t AnimationProgress;
 #define ANIMATION_NORMALIZED_MAX 65535
-#define ANIMATION_DURATION_INFINITE 0xFFFFFFFF
+#define ANIMATION_DURATION_INFINITE UINT32_MAX
+#define ANIMATION_PLAY_COUNT_INFINITE UINT32_MAX
 
 typedef enum {
     AnimationCurveLinear,
@@ -752,15 +817,49 @@ typedef struct {
     AnimationUpdateImplementation update;
 } AnimationImplementation;
 
-static inline Animation *animation_create() { return (Animation *)malloc(1); }
-static inline void animation_destroy(Animation *animation) { if (animation) free(animation); }
+// Like in the SDK, animations are handles: unscheduling an animation destroys it automatically, and destroying one
+// also unschedules it. Only a single animation can exist at a time in this mock.
+static uintptr_t s_mock_animation_last_handle = 0;
+static bool s_mock_animation_exists = false;
+static uint32_t s_mock_animation_play_count = 1;
+static int s_mock_animation_invalid_destroy_count = 0;
+
+static inline bool mock_animation_is_valid(const Animation *animation) {
+    return s_mock_animation_exists && (uintptr_t) animation == s_mock_animation_last_handle;
+}
+
+static inline void mock_animation_reset() {
+    s_mock_animation_exists = false;
+    s_mock_animation_play_count = 1;
+    s_mock_animation_invalid_destroy_count = 0;
+}
+
+static inline Animation *animation_create() {
+    s_mock_animation_exists = true;
+    s_mock_animation_play_count = 1;
+    return (Animation *) ++s_mock_animation_last_handle;
+}
+
+static inline bool animation_destroy(Animation *animation) {
+    if (!mock_animation_is_valid(animation)) {
+        s_mock_animation_invalid_destroy_count++;
+        return false;
+    }
+    s_mock_animation_exists = false;
+    return true;
+}
+
 static inline void animation_set_duration(Animation *animation, uint32_t duration_ms) { (void)animation; (void)duration_ms; }
 static inline void animation_set_delay(Animation *animation, uint32_t delay_ms) { (void)animation; (void)delay_ms; }
 static inline void animation_set_curve(Animation *animation, AnimationCurve curve) { (void)animation; (void)curve; }
 static inline void animation_set_implementation(Animation *animation, AnimationImplementation *implementation) { (void)animation; (void)implementation; }
-static inline void animation_set_play_count(Animation *animation, uint32_t play_count) { (void)animation; (void)play_count; }
+static inline void animation_set_play_count(Animation *animation, uint32_t play_count) { (void)animation; s_mock_animation_play_count = play_count; }
 static inline void animation_schedule(Animation *animation) { (void)animation; }
-static inline void animation_unschedule(Animation *animation) { (void)animation; }
+static inline bool animation_unschedule(Animation *animation) {
+    if (!mock_animation_is_valid(animation)) return false;
+    s_mock_animation_exists = false;
+    return true;
+}
 
 // Clock mocks
 static bool s_clock_is_24h_style = true;

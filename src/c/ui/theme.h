@@ -69,6 +69,10 @@ Theme *theme_set_fonts(Theme *theme, bool showSeconds);
 // Get current Theme struct
 Theme *theme_get_theme();
 
+// Returns the color to draw with on the background of the current theme. The same color, except on black and white
+// watches with a black background: they would draw dark colors in black, so these become white.
+GColor theme_visible_color(GColor color);
+
 // method to set application theme
 // @param theme        one of the ThemeEnum values DARK, LIGHT
 //                     if you want to set a custom theme use init_custom_theme();

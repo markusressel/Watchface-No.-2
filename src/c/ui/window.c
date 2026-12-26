@@ -31,6 +31,8 @@ void window_load(Window *window) {
     register_phone_connection_listener();
     force_phone_connection_update();
 
+    // Update the weather regularly while any weather widget is shown
+    weather_start_updates();
     // Check if weather update is needed on launch
     weather_check_and_request_update();
 }
@@ -38,6 +40,7 @@ void window_load(Window *window) {
 // destroys all components of the main window
 void window_unload(Window *window) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "main_window_unload");
+    weather_stop_updates();
     // unregister listeners
     unregister_tick_listener();
     unregister_battery_listener();

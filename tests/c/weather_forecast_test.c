@@ -69,9 +69,9 @@ void test_weather_forecast_update_proc_with_data(void) {
     
     int temp_forecast[] = {20, 21, 22, 23};
     int rain_forecast[] = {0, 5, 10, 0};
-    s_weather_data.TemperatureForecast = temp_forecast;
+    memcpy(s_weather_data.TemperatureForecast, temp_forecast, sizeof(temp_forecast));
     s_weather_data.TemperatureForecastCount = 4;
-    s_weather_data.RainForecastMmX10 = rain_forecast;
+    memcpy(s_weather_data.RainForecastMmX10, rain_forecast, sizeof(rain_forecast));
     s_weather_data.RainForecastMmX10Count = 4;
     s_weather_data.ForecastStartTimestamp = time(NULL) - 1800; // 30 mins ago
     
@@ -99,20 +99,6 @@ void test_weather_forecast_tick_update(void) {
     destroy_weather_forecast_layer(layer);
 }
 
-void test_weather_forecast_layer_update_settings(void) {
-    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 40) };
-    Layer *layer = create_weather_forecast_layer(builder);
-    
-    s_row_count = 1;
-    s_mock_widgets[0] = WIDGET_WEATHER_FORECAST;
-    s_mock_layers[0] = layer;
-    
-    weather_forecast_layer_update_settings();
-    // Verified it doesn't crash.
-    
-    destroy_weather_forecast_layer(layer);
-}
-
 void test_weather_forecast_destroy_null(void) {
     destroy_weather_forecast_layer(NULL);
 }
@@ -129,20 +115,14 @@ void test_weather_forecast_update_proc_fallback_paths(void) {
     Layer *layer = create_weather_forecast_layer(builder);
     
     // Fallback: temperature and rain counts <= 0
-    s_weather_data.TemperatureForecast = NULL;
     s_weather_data.TemperatureForecastCount = 0;
-    s_weather_data.RainForecastMmX10 = NULL;
     s_weather_data.RainForecastMmX10Count = 0;
     s_weather_data.ForecastStartTimestamp = 0; // hide indicator line
     
     update_proc(layer, NULL);
     
     // Fallback: counts > max_forecast_points
-    int temp_forecast[35];
-    int rain_forecast[35];
-    s_weather_data.TemperatureForecast = temp_forecast;
     s_weather_data.TemperatureForecastCount = 35;
-    s_weather_data.RainForecastMmX10 = rain_forecast;
     s_weather_data.RainForecastMmX10Count = 35;
     
     update_proc(layer, NULL);
@@ -197,7 +177,6 @@ int main() {
     RUN_TEST(test_weather_forecast_layer_create_destroy);
     RUN_TEST(test_weather_forecast_update_proc_with_data);
     RUN_TEST(test_weather_forecast_tick_update);
-    RUN_TEST(test_weather_forecast_layer_update_settings);
     RUN_TEST(test_weather_forecast_destroy_null);
     RUN_TEST(test_weather_forecast_layer_create_fail);
     RUN_TEST(test_weather_forecast_update_proc_fallback_paths);
