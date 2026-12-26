@@ -1,29 +1,11 @@
 #include "../ui/watch_layout.h"
 #include "../settings/clay_settings.h"
-#include "../ui/layer/widget.h"
+#include "../ui/widget_table.h"
 #include "../ui/theme.h"
 #include "../ui/window.h"
 
 // Layout is built at runtime from settings (see build_layout_from_settings).
 static WatchLayout s_layout;
-
-// Per-widget layout constants.
-// x            - left edge of the layer (pixels from screen left)
-// width_margin - total horizontal pixels subtracted from screen width
-typedef struct WidgetMetrics {
-    int x;
-    int width_margin;
-} WidgetMetrics;
-
-static const WidgetMetrics s_widget_metrics[WIDGET_COUNT] = {
-    [WIDGET_WEATHER] = {.x = 0, .width_margin = 3},
-    [WIDGET_DATE] = {.x = 0, .width_margin = 3},
-    [WIDGET_TIME] = {.x = 0, .width_margin = 3},
-    [WIDGET_STEPCOUNT] = {.x = 0, .width_margin = 3},
-    [WIDGET_BATTERY_BAR] = {.x = 7, .width_margin = 10},
-    [WIDGET_HEARTRATE] = {.x = 0, .width_margin = 3},
-    [WIDGET_WEATHER_FORECAST] = {.x = 3, .width_margin = 6},
-};
 
 #define EDGE_MARGIN 5
 #define ROW_GAP 1
@@ -168,8 +150,8 @@ LayerBuilder watch_layout_make_builder(
     int accumulated_gap_space = (gap_count > 0) ? (row_index * total_gap_space) / gap_count : 0;
     int y = EDGE_MARGIN + total_height_before + accumulated_gap_space;
 
-    const WidgetMetrics *m = &s_widget_metrics[layout->rows[row_index].widget];
-    GRect bounds = GRect(m->x, y, screen.size.w - m->width_margin, row_heights[row_index]);
+    const WidgetDescriptor *widget = &WIDGET_TABLE[layout->rows[row_index].widget];
+    GRect bounds = GRect(widget->x, y, screen.size.w - widget->width_margin, row_heights[row_index]);
     // APP_LOG(APP_LOG_LEVEL_DEBUG, "watch_layout: building row %d, widget %d, bounds=(%d,%d,%d,%d)", row_index, layout->rows[row_index].widget, bounds.origin.x, bounds.origin.y, bounds.size.w, bounds.size.h);
     return layer_builder_from_rect(window_layer, bounds);
 }

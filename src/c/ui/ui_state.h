@@ -11,8 +11,5 @@ void ui_state_create_layers(WatchLayout *layout);
 
 void ui_state_destroy_layers();
 
-int ui_state_get_row_count(void);
-
-Layer *ui_state_get_layer(int index);
-
-WidgetId ui_state_get_widget_id(int index);
+// Calls `callback` with the layer of every row that shows the given widget
+void ui_state_for_each_layer(WidgetId widget, void (*callback)(Layer *layer));

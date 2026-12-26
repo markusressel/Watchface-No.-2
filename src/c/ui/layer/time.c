@@ -22,11 +22,7 @@ static void update_time_for_layer(DottedTextLayer *time_layer) {
 }
 
 void update_time_layer() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_TIME) {
-            update_time_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_TIME, update_time_for_layer);
 }
 
 Layer *create_time_layer(LayerBuilder builder) {

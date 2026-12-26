@@ -33,14 +33,7 @@ static const uint32_t s_battery_charging_animation_repeat_count = ANIMATION_PLAY
 static void draw_battery_fill(int percent) {
     s_current_battery_level = percent;
     // Mark all battery layers as dirty
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_BATTERY_BAR) {
-            Layer *layer = ui_state_get_layer(i);
-            if (layer) {
-                layer_mark_dirty(layer);
-            }
-        }
-    }
+    ui_state_for_each_layer(WIDGET_BATTERY_BAR, layer_mark_dirty);
 }
 
 // update battery charging animation
@@ -184,14 +177,7 @@ void update_battery_bar() {
     s_current_battery_level = s_battery_level;
 
     // Update all battery layers (and redraw)
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_BATTERY_BAR) {
-            Layer *layer = ui_state_get_layer(i);
-            if (layer) {
-                layer_mark_dirty(layer);
-            }
-        }
-    }
+    ui_state_for_each_layer(WIDGET_BATTERY_BAR, layer_mark_dirty);
 }
 
 void update_battery_bar_layer(Layer *layer) {

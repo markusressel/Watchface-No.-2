@@ -6,6 +6,7 @@
 // Mock dependencies
 #include "../../src/c/ui/layer_factory.h"
 #include "../../src/c/settings/clay_settings.h"
+#include "../../src/c/ui/widget_table.h"
 
 ClaySettings s_settings;
 ClaySettings *clay_get_settings() { return &s_settings; }
@@ -28,6 +29,12 @@ LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {
         bounds = bounds
     };
 }
+
+// Only the metrics are used here
+const WidgetDescriptor WIDGET_TABLE[WIDGET_COUNT] = {
+    [WIDGET_WEATHER] = {.x = 0, .width_margin = 3},
+    [WIDGET_BATTERY_BAR] = {.x = 7, .width_margin = 10},
+};
 
 #include "../../src/c/ui/watch_layout.c"
 

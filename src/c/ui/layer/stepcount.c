@@ -20,11 +20,7 @@ static void update_stepcount_for_layer(DottedTextLayer *stepcount_layer) {
 
 // Backward compatible wrapper (called by health listener)
 void update_stepcount() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_STEPCOUNT) {
-            update_stepcount_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_STEPCOUNT, update_stepcount_for_layer);
 }
 
 // creates the stepcount layer

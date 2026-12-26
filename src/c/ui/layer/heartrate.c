@@ -22,11 +22,7 @@ static void update_heartrate_for_layer(DottedTextLayer *heartrate_layer) {
 }
 
 void update_heartrate() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_HEARTRATE) {
-            update_heartrate_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_HEARTRATE, update_heartrate_for_layer);
 }
 
 Layer *create_heartrate_layer(LayerBuilder builder) {

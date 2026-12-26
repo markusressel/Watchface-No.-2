@@ -93,13 +93,7 @@ void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, floa
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 10; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
-// ui_state.h mocks
-static Layer* s_mock_layers[5];
-static WidgetId s_mock_widgets[5];
-static int s_row_count = 0;
-int ui_state_get_row_count() { return s_row_count; }
-WidgetId ui_state_get_widget_id(int row) { return s_mock_widgets[row]; }
-Layer* ui_state_get_layer(int row) { return s_mock_layers[row]; }
+#include "ui_state_mock.h"
 
 // layer_factory.h mocks
 LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {

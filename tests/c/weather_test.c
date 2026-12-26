@@ -43,13 +43,7 @@ uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 1010;
 Theme s_theme;
 Theme *theme_get_theme() { return &s_theme; }
 
-static int s_row_count = 0;
-static WidgetId s_mock_widgets[5];
-static Layer *s_mock_layers[5];
-
-int ui_state_get_row_count() { return s_row_count; }
-WidgetId ui_state_get_widget_id(int row) { return s_mock_widgets[row]; }
-Layer *ui_state_get_layer(int row) { return s_mock_layers[row]; }
+#include "ui_state_mock.h"
 
 static int s_layer_data_size = 0;
 

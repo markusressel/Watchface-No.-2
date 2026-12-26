@@ -180,11 +180,7 @@ static void update_date_for_layer(Layer *container_layer) {
 
 // Backward compatible wrapper (called by tick listener)
 void update_date() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_DATE) {
-            update_date_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_DATE, update_date_for_layer);
 }
 
 // creates the date layer

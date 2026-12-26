@@ -27,13 +27,35 @@ typedef struct {
 #endif
 } WeatherForecastLayerData;
 
+static int max_forecast_points() {
+    return clay_get_settings()->SliderWeatherForecastPreviewHoursCount * FORECAST_POINTS_PER_HOUR;
+}
+
+// Position of the current time in forecast points
+static float indicator_x_index() {
+    const int diff_seconds = (int) (time(NULL) - weather_get_data()->ForecastStartTimestamp);
+    // Each point is exactly 15 minutes (900 seconds)
+    return (float) diff_seconds / 900.0f;
+}
+
+// Position of the current time in pixels
+static int indicator_x(const WeatherForecastLayerData *data, const GRect bounds) {
+    int max_dot_size = 1;
+    for (int s = 0; s < NUM_GRAPH_SERIES; s++) {
+        if (data->series_configs[s].dot_size > max_dot_size) {
+            max_dot_size = data->series_configs[s].dot_size;
+        }
+    }
+
+    const float pixels_per_index = (float) (bounds.size.w - max_dot_size) / (float) (max_forecast_points() - 1);
+    return (int) (indicator_x_index() * pixels_per_index);
+}
+
 static void update_proc(Layer *layer, GContext *ctx) {
     WeatherForecastLayerData *data = layer_get_data(layer);
     const GRect bounds = layer_get_bounds(layer);
     WeatherData *weather_data = weather_get_data();
-    ClaySettings *settings = clay_get_settings();
-
-    int max_forecast_points = settings->SliderWeatherForecastPreviewHoursCount * FORECAST_POINTS_PER_HOUR;
+    const int max_points = max_forecast_points();
 
     // Update rain data
     int rain_value_count = weather_data->RainForecastMmX10Count;
@@ -43,8 +65,8 @@ static void update_proc(Layer *layer, GContext *ctx) {
         rain_fallback_value[0] = weather_data->RainNextHourMmX10;
         rain_render_values = rain_fallback_value;
         rain_value_count = 1;
-    } else if (rain_value_count > max_forecast_points) {
-        rain_value_count = max_forecast_points;
+    } else if (rain_value_count > max_points) {
+        rain_value_count = max_points;
     }
     data->data[0].values = rain_render_values;
     data->data[0].value_count = rain_value_count;
@@ -57,34 +79,21 @@ static void update_proc(Layer *layer, GContext *ctx) {
         temp_fallback_value[0] = weather_data->CurrentTemperature;
         temp_render_values = temp_fallback_value;
         temp_value_count = 1;
-    } else if (temp_value_count > max_forecast_points) {
-        temp_value_count = max_forecast_points;
+    } else if (temp_value_count > max_points) {
+        temp_value_count = max_points;
     }
     data->data[1].values = temp_render_values;
     data->data[1].value_count = temp_value_count;
 
     // Update current time indicator
     if (weather_data->ForecastStartTimestamp > 0) {
-        const time_t now = time(NULL);
-        const int diff_seconds = (int) (now - weather_data->ForecastStartTimestamp);
-        // Each point is exactly 15 minutes (900 seconds)
-        const float x_index = (float) diff_seconds / 900.0f;
-
         data->forecast_graph.config.axis.show_indicator_line = true;
         data->forecast_graph.config.axis.interpolate_indicator_line = true;
-        data->forecast_graph.config.axis.indicator_line_x_index = x_index;
+        data->forecast_graph.config.axis.indicator_line_x_index = indicator_x_index();
         data->forecast_graph.config.axis.indicator_line_color = theme_get_theme()->WeatherIndicatorColor;
 
         // Update the tracked pixel position to stay in sync
-        int max_dot_size = 1;
-        for (int s = 0; s < NUM_GRAPH_SERIES; s++) {
-            if (data->series_configs[s].dot_size > max_dot_size) {
-                max_dot_size = data->series_configs[s].dot_size;
-            }
-        }
-
-        const float pixels_per_index = (float) (bounds.size.w - max_dot_size) / (float) (max_forecast_points - 1);
-        data->last_rendered_indicator_x = (int) (x_index * pixels_per_index);
+        data->last_rendered_indicator_x = indicator_x(data, bounds);
     } else {
         data->forecast_graph.config.axis.show_indicator_line = false;
     }
@@ -93,51 +102,20 @@ static void update_proc(Layer *layer, GContext *ctx) {
 }
 
 void update_weather_forecast() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_WEATHER_FORECAST) {
-            Layer *layer = ui_state_get_layer(i);
-            if (layer) {
-                layer_mark_dirty(layer);
-            }
-        }
+    ui_state_for_each_layer(WIDGET_WEATHER_FORECAST, layer_mark_dirty);
+}
+
+// Redraws the layer if the time indicator has moved by at least a pixel
+static void update_indicator_for_layer(Layer *layer) {
+    const WeatherForecastLayerData *data = layer_get_data(layer);
+    if (indicator_x(data, layer_get_bounds(layer)) != data->last_rendered_indicator_x) {
+        layer_mark_dirty(layer);
     }
 }
 
 void weather_forecast_tick_update() {
-    WeatherData *weather_data = weather_get_data();
-    if (weather_data->ForecastStartTimestamp <= 0) {
-        return;
-    }
-
-    ClaySettings *settings = clay_get_settings();
-    const int max_forecast_points = settings->SliderWeatherForecastPreviewHoursCount * FORECAST_POINTS_PER_HOUR;
-    const time_t now = time(NULL);
-    const int diff_seconds = (int) (now - weather_data->ForecastStartTimestamp);
-    const float x_index = (float) diff_seconds / 900.0f;
-
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_WEATHER_FORECAST) {
-            Layer *layer = ui_state_get_layer(i);
-            if (layer) {
-                WeatherForecastLayerData *data = layer_get_data(layer);
-                const GRect bounds = layer_get_bounds(layer);
-
-                int max_dot_size = 1;
-                for (int s = 0; s < NUM_GRAPH_SERIES; s++) {
-                    if (data->series_configs[s].dot_size > max_dot_size) {
-                        max_dot_size = data->series_configs[s].dot_size;
-                    }
-                }
-
-                const float pixels_per_index = (float) (bounds.size.w - max_dot_size) / (float) (max_forecast_points - 1);
-                const int current_x = (int) (x_index * pixels_per_index);
-
-                if (current_x != data->last_rendered_indicator_x) {
-                    // Pixel position changed, trigger redraw
-                    layer_mark_dirty(layer);
-                }
-            }
-        }
+    if (weather_get_data()->ForecastStartTimestamp > 0) {
+        ui_state_for_each_layer(WIDGET_WEATHER_FORECAST, update_indicator_for_layer);
     }
 }
 

@@ -17,14 +17,7 @@ Theme *theme_get_theme() { return &s_theme; }
 static WeatherData s_weather_data;
 WeatherData *weather_get_data() { return &s_weather_data; }
 
-// ui_state.h mocks
-#include "../../src/c/ui/ui_state.h"
-static Layer* s_mock_layers[5];
-static WidgetId s_mock_widgets[5];
-static int s_row_count = 0;
-int ui_state_get_row_count() { return s_row_count; }
-WidgetId ui_state_get_widget_id(int row) { return s_mock_widgets[row]; }
-Layer* ui_state_get_layer(int row) { return s_mock_layers[row]; }
+#include "ui_state_mock.h"
 
 // layer_factory.h mocks
 #include "../../src/c/ui/layer_factory.h"

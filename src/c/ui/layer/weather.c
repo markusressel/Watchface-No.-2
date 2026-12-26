@@ -562,11 +562,7 @@ static int weather_get_current_temp(WeatherData *data) {
 }
 
 static void update_weather_ui() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_WEATHER) {
-            update_weather_for_layer(ui_state_get_layer(i));
-        }
-    }
+    ui_state_for_each_layer(WIDGET_WEATHER, update_weather_for_layer);
 }
 
 // update all weather layer instances
