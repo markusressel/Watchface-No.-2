@@ -88,10 +88,9 @@ uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 108;
 static WeatherData s_test_weather_data;
 WeatherData *weather_get_data() { return &s_test_weather_data; }
 
-// Mock settings
-static ClaySettings s_test_settings;
-ClaySettings *clay_get_settings() { return &s_test_settings; }
-ClaySettings *clay_save_settings(ClaySettings *s) { return s; }
+// Use the real settings, received values have to be sanitized like persisted ones
+#include "../../src/c/settings/clay_settings.c"
+#define s_test_settings (*clay_get_settings())
 
 // Mock main functions
 void main_reload_layout(ClaySettings *settings, Window *window) {
@@ -107,9 +106,6 @@ void update_weather() {
 }
 
 void update_weather_forecast() {
-}
-
-void clay_log_settings_debug(const char *label, ClaySettings *s) {
 }
 
 void reset_mock_dict() {
@@ -150,6 +146,7 @@ Tuple *my_dict_find(const DictionaryIterator *iter, uint32_t key) {
 #include "../../src/c/app_messaging/app_messaging.c"
 
 void setUp(void) {
+    mock_storage_reset();
     memset(&s_test_settings, 0, sizeof(ClaySettings));
     memset(&s_test_weather_data, 0, sizeof(WeatherData));
     reset_mock_dict();
@@ -184,6 +181,54 @@ void test_inbox_received_settings_update(void) {
     TEST_ASSERT_TRUE(s_test_settings.DateZeroPadding);
     TEST_ASSERT_EQUAL_INT(1, s_test_settings.BatteryWidth);
     TEST_ASSERT_TRUE(s_test_settings.InitialSyncDone);
+}
+
+void test_inbox_received_row_count_uses_platform_limits(void) {
+    // Only emery supports more than 5 rows
+    add_mock_int_tuple(MESSAGE_KEY_LayoutRowCount, 7);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(5, s_test_settings.LayoutRowCount);
+
+    // The same value has to be shown after a restart
+    TEST_ASSERT_EQUAL_INT(5, clay_load_settings()->LayoutRowCount);
+
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_LayoutRowCount, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(5, s_test_settings.LayoutRowCount);
+}
+
+void test_inbox_received_settings_are_sanitized(void) {
+    add_mock_int_tuple(MESSAGE_KEY_SliderDotWidth, 9);
+    add_mock_int_tuple(MESSAGE_KEY_SliderDotScaleFactorPercent, 0);
+    add_mock_int_tuple(MESSAGE_KEY_SliderTimeRowRatioPercent, 1000);
+    add_mock_int_tuple(MESSAGE_KEY_Row0Widget, WIDGET_COUNT);
+
+    inbox_received_callback(NULL, NULL);
+
+    TEST_ASSERT_EQUAL_INT(3, s_test_settings.DotWidth);
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, s_test_settings.DotScaleFactor);
+    TEST_ASSERT_EQUAL_FLOAT(1.2f, s_test_settings.TimeRowRatio);
+    TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER_FORECAST, s_test_settings.Row0Widget);
+}
+
+void test_inbox_received_settings_do_not_wrap(void) {
+    // All of these are valid values after wrapping to uint8_t
+    add_mock_int_tuple(MESSAGE_KEY_LowBatteryThreshold, 256 + 10);
+    add_mock_int_tuple(MESSAGE_KEY_BatteryWidth, 256 + 44);
+    add_mock_int_tuple(MESSAGE_KEY_SliderDigitWidth, 256 + 3);
+    add_mock_int_tuple(MESSAGE_KEY_Row1Widget, 256 + WIDGET_TIME);
+    add_mock_int_tuple(MESSAGE_KEY_WeatherSlot1, 256);
+    add_mock_int_tuple(MESSAGE_KEY_SliderWeatherForecastPreviewHoursCount, 20 - 256);
+
+    inbox_received_callback(NULL, NULL);
+
+    TEST_ASSERT_EQUAL_INT(30, s_test_settings.LowBatteryThreshold);
+    TEST_ASSERT_EQUAL_INT(100, s_test_settings.BatteryWidth);
+    TEST_ASSERT_EQUAL_INT(4, s_test_settings.DigitWidth);
+    TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER, s_test_settings.Row1Widget);
+    TEST_ASSERT_EQUAL_INT(2, s_test_settings.WeatherSlot1);
+    TEST_ASSERT_EQUAL_INT(6, s_test_settings.SliderWeatherForecastPreviewHoursCount);
 }
 
 void test_inbox_received_weather_data(void) {
@@ -234,6 +279,9 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_app_messaging_send_app_ready);
     RUN_TEST(test_inbox_received_settings_update);
+    RUN_TEST(test_inbox_received_row_count_uses_platform_limits);
+    RUN_TEST(test_inbox_received_settings_are_sanitized);
+    RUN_TEST(test_inbox_received_settings_do_not_wrap);
     RUN_TEST(test_inbox_received_weather_data);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);
     RUN_TEST(test_app_messaging_initialize);

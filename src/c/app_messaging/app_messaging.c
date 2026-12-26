@@ -75,17 +75,14 @@ static int tuple_to_int(const Tuple *tuple) {
     return tuple->value->int32;
 }
 
-static int clamp_layout_row_count(const int row_count) {
-    const int max_rows = WATCH_LAYOUT_MAX_ROWS;
-    const int min_rows = WATCH_LAYOUT_MIN_ROWS;
-
-    if (row_count < min_rows) {
-        return min_rows;
+// For settings stored as uint8_t: saturates instead of wrapping, so that clay_sanitize_settings() can detect and
+// correct values out of range.
+static uint8_t tuple_to_uint8(const Tuple *tuple) {
+    const int value = tuple_to_int(tuple);
+    if (value < 0) {
+        return 0;
     }
-    if (row_count > max_rows) {
-        return max_rows;
-    }
-    return row_count;
+    return value > UINT8_MAX ? UINT8_MAX : value;
 }
 
 static void apply_cstring_setting_from_tuple(const Tuple *tuple, char *destination, size_t destination_size) {
@@ -379,34 +376,34 @@ static void handle_settings_message(DictionaryIterator *iterator) {
             settings->HeartrateTextColor = GColorFromHEX(tuple_to_int(t));
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherSlot1) {
-            settings->WeatherSlot1 = tuple_to_int(t);
+            settings->WeatherSlot1 = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherSlot2) {
-            settings->WeatherSlot2 = tuple_to_int(t);
+            settings->WeatherSlot2 = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherSlot3) {
-            settings->WeatherSlot3 = tuple_to_int(t);
+            settings->WeatherSlot3 = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_LowBatteryThreshold) {
-            settings->LowBatteryThreshold = tuple_to_int(t);
+            settings->LowBatteryThreshold = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_BatteryWidth) {
-            settings->BatteryWidth = tuple_to_int(t);
+            settings->BatteryWidth = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDigitWidth) {
-            settings->DigitWidth = tuple_to_int(t);
+            settings->DigitWidth = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotWidth) {
-            settings->DotWidth = tuple_to_int(t);
+            settings->DotWidth = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotHeight) {
-            settings->DotHeight = tuple_to_int(t);
+            settings->DotHeight = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotHorizontalGap) {
-            settings->DotHorizontalGap = tuple_to_int(t);
+            settings->DotHorizontalGap = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderDotVerticalGap) {
-            settings->DotVerticalGap = tuple_to_int(t);
+            settings->DotVerticalGap = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_ToggleDotAutoScale) {
             settings->DotAutoScale = (tuple_to_int(t) == 1);
@@ -436,34 +433,34 @@ static void handle_settings_message(DictionaryIterator *iterator) {
             settings->WeatherUseApparentTemp = (tuple_to_int(t) == 1);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderWeatherForecastPreviewHoursCount) {
-            settings->SliderWeatherForecastPreviewHoursCount = tuple_to_int(t);
+            settings->SliderWeatherForecastPreviewHoursCount = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_WeatherUpdateIntervalMinutes) {
-            settings->WeatherUpdateIntervalMinutes = tuple_to_int(t);
+            settings->WeatherUpdateIntervalMinutes = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row0Widget) {
-            settings->Row0Widget = tuple_to_int(t);
+            settings->Row0Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row1Widget) {
-            settings->Row1Widget = tuple_to_int(t);
+            settings->Row1Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row2Widget) {
-            settings->Row2Widget = tuple_to_int(t);
+            settings->Row2Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row3Widget) {
-            settings->Row3Widget = tuple_to_int(t);
+            settings->Row3Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row4Widget) {
-            settings->Row4Widget = tuple_to_int(t);
+            settings->Row4Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row5Widget) {
-            settings->Row5Widget = tuple_to_int(t);
+            settings->Row5Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row6Widget) {
-            settings->Row6Widget = tuple_to_int(t);
+            settings->Row6Widget = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_LayoutRowCount) {
-            settings->LayoutRowCount = clamp_layout_row_count(tuple_to_int(t));
+            settings->LayoutRowCount = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_SliderTimeRowRatioPercent) {
             settings->TimeRowRatio = (float) tuple_to_int(t) / 100.0f;
@@ -472,6 +469,7 @@ static void handle_settings_message(DictionaryIterator *iterator) {
     }
 
     if (has_settings_update) {
+        clay_sanitize_settings(settings);
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
         clay_save_settings(settings);
