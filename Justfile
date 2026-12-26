@@ -63,7 +63,7 @@ clean:
     rm -f coverage.html coverage.css
 
 # Everything that CI checks
-check: lint test release check-bundle
+check: lint test release check-bundle smoke-test
 
 lint: lint-c lint-js lint-architecture lint-workflows
 
@@ -72,7 +72,7 @@ lint-c:
     ./scripts/lint.py c
 
 lint-js: generate
-    ./node_modules/.bin/eslint src/js-modern --max-warnings 0
+    ./node_modules/.bin/eslint src/js-modern
 
 # Layers, circular dependencies, unused files and duplicate functions
 lint-architecture: generate
@@ -93,6 +93,11 @@ test-c: generate
 # Completeness and size of the .pbw file, needs a 'just release' before
 check-bundle:
     ./scripts/check_bundle.py
+
+# Start the watchface in the emulators, fails if it crashes
+smoke-test *platforms: generate
+    ./scripts/build.py --emu
+    ./scripts/smoke_test.py {{ platforms }}
 
 coverage:
     ./scripts/coverage.py

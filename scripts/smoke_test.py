@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""
+Starts the watchface in the emulator of every platform and waits until both sides are running: the window on the watch,
+and the PebbleKit JS code on the phone. Fails if the app crashes or logs a JavaScript error.
+
+Usage: smoke_test.py [platform]...  (default: all target platforms)
+Needs a debug build, because release builds don't log anything ('just smoke-test' creates it). Saves screenshots to build/screenshots.
+"""
+import glob
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from utils import print_color
+
+SCREENSHOT_DIR = "build/screenshots"
+
+# Logged by window.c and index.js. "received settings update" (app_messaging.c) would also cover the messages in both
+# directions, but the emulator loses the request for the settings: the watch sends it before the JavaScript is ready.
+EXPECTED_LOGS = ["main_window_load", "PebbleKit JS ready!"]
+# Logged by the firmware if an app crashes, and by the phone side for an uncaught exception
+FAILURE_LOGS = ["App fault!", "Error: "]
+
+TIMEOUT_SECONDS = 90
+# Keep watching for crashes for a moment
+SETTLE_SECONDS = 5
+
+
+def wait_for_app(process, lines):
+    """Returns None if the app started, otherwise the reason why it didn't."""
+    output = queue.Queue()
+
+    def read_output():
+        for line in process.stdout:
+            output.put(line.rstrip())
+        output.put(None)
+
+    threading.Thread(target=read_output, daemon=True).start()
+
+    missing = set(EXPECTED_LOGS)
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            line = output.get(timeout=remaining)
+        except queue.Empty:
+            break
+        if line is None:
+            return "the pebble tool stopped early"
+        lines.append(line)
+        if any(text in line for text in FAILURE_LOGS):
+            return f"found an error: {line}"
+        if missing:
+            missing = {text for text in missing if text not in line}
+            if not missing:
+                deadline = time.monotonic() + SETTLE_SECONDS
+    return f"not in the log after {TIMEOUT_SECONDS} s: {', '.join(sorted(missing))}" if missing else None
+
+
+def run_platform(platform, bundle):
+    """Returns the platform, the problem (None if everything is fine) and the log of the watch."""
+    lines = []
+    process = subprocess.Popen(
+        ["pebble", "install", "--emulator", platform, "--logs", bundle],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+    )
+    try:
+        problem = wait_for_app(process, lines)
+    finally:
+        process.terminate()
+        process.wait()
+
+    screenshot = os.path.join(SCREENSHOT_DIR, f"{platform}.png")
+    try:
+        subprocess.run(
+            ["pebble", "screenshot", "--no-open", "--emulator", platform, screenshot],
+            check=True, capture_output=True, text=True, timeout=60,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        lines.append(f"Screenshot failed: {e} {e.stderr or ''}")
+        problem = problem or "taking a screenshot failed"
+    return platform, problem, lines
+
+
+def main():
+    with open("package.json") as f:
+        platforms = sys.argv[1:] or json.load(f)["pebble"]["targetPlatforms"]
+    bundles = glob.glob("build/*.pbw")
+    if len(bundles) != 1:
+        raise SystemExit(f"Expected one .pbw file, found {len(bundles)}. Run 'just smoke-test'.")
+    os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+
+    failed = False
+    with ThreadPoolExecutor(len(platforms)) as executor:
+        for platform, problem, lines in executor.map(lambda p: run_platform(p, bundles[0]), platforms):
+            print("\n".join([f"--- {platform} ---", *lines]))
+            if problem:
+                failed = True
+                print_color(f"{platform}: FAILED, {problem}\n", "red")
+            else:
+                print_color(f"{platform}: OK\n", "green")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -76,10 +76,31 @@ jobs:
           path: build/*.pbw
           retention-days: 14
 
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install cppcheck and the libraries of the emulator
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck libsdl1.2debian libfdt1 xvfb
+      - run: just setup
+      - run: npm ci
+      - run: xvfb-run -a just smoke-test
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: build/screenshots
+          retention-days: 14
+
   # The only check that branch protection has to require
   ci-ok:
     if: always()
-    needs: [ lint, test-c, test-js, build ]
+    needs: [ lint, test-c, test-js, build, smoke-test ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

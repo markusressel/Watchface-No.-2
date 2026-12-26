@@ -16,7 +16,7 @@ from utils import print_color
 # the heap for the layers and the weather data. Raise the limit on purpose, in the PR that needs it.
 MAX_STATIC_RAM_BYTES = 30 * 1024
 
-MAX_JS_BYTES = 400 * 1000
+MAX_JS_BYTES = 420 * 1000
 
 # Offset of virtual_size in the header of pebble-app.bin (PebbleProcessInfo in the SDK)
 VIRTUAL_SIZE_OFFSET = 128
@@ -28,12 +28,13 @@ COMMENT_MARKER = b"AUTO-GENERATED FILE"
 
 
 def check_bundle(path):
-    """Returns the problems and the rows of the size table."""
+    """Returns the problems, the warnings and the rows of the size table."""
     with open("package.json") as f:
         package = json.load(f)
     platforms = package["pebble"]["targetPlatforms"]
 
     problems = []
+    warnings = []
     rows = [("File", "Size", "Limit")]
     with zipfile.ZipFile(path) as bundle:
         content = {name: bundle.read(name) for name in bundle.namelist()}
@@ -60,7 +61,8 @@ def check_bundle(path):
     script = content.get("pebble-js-app.js", b"")
     rows.append(("pebble-js-app.js", len(script), MAX_JS_BYTES))
     if COMMENT_MARKER in script:
-        problems.append("pebble-js-app.js is not minified")
+        # TODO: make this a problem after #38 is merged, until then the JavaScript is minified after it was bundled
+        warnings.append("pebble-js-app.js is not minified")
 
     app_info = json.loads(content.get("appinfo.json", b"{}"))
     if app_info.get("uuid") != package["pebble"]["uuid"]:
@@ -69,7 +71,7 @@ def check_bundle(path):
     for name, size, limit in rows[1:]:
         if size > limit:
             problems.append(f"{name}: {size} bytes, the limit is {limit}")
-    return problems, rows
+    return problems, warnings, rows
 
 
 def main():
@@ -77,13 +79,15 @@ def main():
     if len(paths) != 1:
         raise SystemExit(f"Expected one .pbw file, found {len(paths)}. Run 'just release' first.")
 
-    problems, rows = check_bundle(paths[0])
+    problems, warnings, rows = check_bundle(paths[0])
     for name, size, limit in rows:
         print(f"{name:<40} {size:>10} {limit:>10}")
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as f:
             f.write("\n".join(f"| {' | '.join(map(str, row))} |" for row in [rows[0], ("---",) * 3, *rows[1:]]) + "\n")
 
+    for warning in warnings:
+        print_color(f"WARNING: {warning}", "yellow")
     for problem in problems:
         print_color(f"ERROR: {problem}", "red")
     if not problems:

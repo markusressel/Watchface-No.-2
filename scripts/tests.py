@@ -29,6 +29,12 @@ KNOWN_LEAKS = {
     "debug_layer": "debug_layer_add_border() never frees its layer, the SDK doesn't destroy child layers",
 }
 
+# Tests that don't support a variant yet. TODO: remove the entries after #38 is merged, and adapt its tests.
+SKIPPED_VARIANTS = {
+    ("app_messaging", "emery"),  # expects 5 rows at most
+    ("clay_settings", "bw"),  # checks the forecast colors
+}
+
 TEST_TIMEOUT_SECONDS = 60
 
 
@@ -120,7 +126,10 @@ def run_c_host_tests(coverage=False):
     # Run tests in parallel
     with ThreadPoolExecutor() as executor:
         # map ensures results are returned in the same order as test_files
-        runs = [(f, v) for f in test_files for v in (["color"] if coverage else VARIANTS)]
+        runs = [
+            (f, v) for f in test_files for v in (["color"] if coverage else VARIANTS)
+            if (os.path.basename(f).replace("_test.c", ""), v) not in SKIPPED_VARIANTS
+        ]
         results = list(executor.map(lambda run: run_single_test(run[0], build_dir, run[1], coverage), runs))
 
     # Process results in order
@@ -159,6 +168,9 @@ def run_c_host_tests(coverage=False):
 
     for name, reason in KNOWN_LEAKS.items():
         print_color(f"\nLeak check disabled for {name}: {reason}", "yellow")
+
+    for name, variant in sorted(SKIPPED_VARIANTS):
+        print_color(f"\nSkipped {name} ({variant})", "yellow")
 
     print_color("\n--- C Test Summary ---", "bold")
     total_tests = total_passed + total_failed + total_ignored

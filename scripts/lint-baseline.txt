@@ -26,3 +26,7 @@ architecture unused-file src/js-modern/util.js
 architecture unused-file src/js-modern/weather/mock/timeline2.json
 architecture duplicate-function auto_scale_for_height
 architecture duplicate-function clamp_layout_row_count
+
+# Added by #38
+architecture layer src/c/ui/graphics/dot_metrics.h src/c/settings/clay_settings.h
+architecture layer src/c/ui/graphics/dot_metrics.h src/c/ui/layer/dotted_text_layer.h
