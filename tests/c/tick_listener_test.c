@@ -75,6 +75,22 @@ void test_tick_handler_callback_minute(void) {
     TEST_ASSERT_EQUAL_INT(1, s_weather_forecast_tick_count);
 }
 
+void test_tick_handler_updates_weather_only_when_the_minute_changes(void) {
+    s_settings.ShowSeconds = true;
+    register_tick_listener();
+
+    struct tm dummy_time = {0};
+    s_tick_handler(&dummy_time, SECOND_UNIT);
+    TEST_ASSERT_EQUAL_INT(1, s_update_time_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_tick_count);
+    TEST_ASSERT_EQUAL_INT(0, s_weather_forecast_tick_count);
+
+    s_tick_handler(&dummy_time, SECOND_UNIT | MINUTE_UNIT);
+    TEST_ASSERT_EQUAL_INT(2, s_update_time_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_tick_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_forecast_tick_count);
+}
+
 void test_tick_handler_callback_day(void) {
     register_tick_listener();
 
@@ -93,6 +109,7 @@ int main() {
     RUN_TEST(test_register_tick_listener_seconds);
     RUN_TEST(test_unregister_tick_listener);
     RUN_TEST(test_tick_handler_callback_minute);
+    RUN_TEST(test_tick_handler_updates_weather_only_when_the_minute_changes);
     RUN_TEST(test_tick_handler_callback_day);
     return UNITY_END();
 }
