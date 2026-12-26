@@ -10,6 +10,7 @@ import glob
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -24,7 +25,7 @@ SCREENSHOT_DIR = "build/screenshots"
 # directions, but the emulator loses the request for the settings: the watch sends it before the JavaScript is ready.
 EXPECTED_LOGS = ["main_window_load", "PebbleKit JS ready!"]
 # Logged by the firmware if an app crashes, and by the phone side for an uncaught exception
-FAILURE_LOGS = ["App fault!", "Error: "]
+FAILURE_LOG = re.compile(r"App fault!|pkjs> \w*Error: ")
 
 TIMEOUT_SECONDS = 90
 # Keep watching for crashes for a moment
@@ -52,7 +53,7 @@ def wait_for_app(process, lines):
         if line is None:
             return "the pebble tool stopped early"
         lines.append(line)
-        if any(text in line for text in FAILURE_LOGS):
+        if FAILURE_LOG.search(line):
             return f"found an error: {line}"
         if missing:
             missing = {text for text in missing if text not in line}
