@@ -2,9 +2,11 @@ import {logger} from '../logger.js';
 import * as config from '../config/config';
 import {WidgetId} from '../config/config';
 import * as appMessaging from '../app_messaging';
-import Persistence, {StorageKeys} from '../persistence';
 import timelineSimulation from './mock/timeline.json';
 import * as openmeteo from './openmeteo/openmeteo';
+
+const GEOLOCATION_TIMEOUT_MS = 15 * 1000;
+const GEOLOCATION_MAXIMUM_AGE_MS = 60 * 1000;
 
 export class WeatherData {
 
@@ -36,13 +38,6 @@ export class WeatherData {
         this.WEATHER_FORECAST_START_TS = forecastStartTimestamp || 0;
     }
 
-    static fromDict(dict) {
-        if (!dict) return null;
-        const instance = Object.create(WeatherData.prototype);
-        Object.assign(instance, dict);
-        return instance;
-    }
-
     toDict() {
         return {
             'WEATHER_TEMPERATURE_CURRENT': this.WEATHER_TEMPERATURE_CURRENT,
@@ -63,28 +58,11 @@ export function requestSimulatedWeatherData() {
         timelineSimulation,
         'simulation/timeline.json'
     );
-    cacheWeatherData(weatherData);
     sendWeatherToWatch(
         weatherData,
         'Weather data sent to Pebble successfully!',
         'Error sending weather data to Pebble!'
     );
-}
-
-/**
- *
- * @param weatherData {WeatherData}
- */
-export function cacheWeatherData(weatherData) {
-    if (!(weatherData instanceof WeatherData)) {
-        throw new Error('cacheWeatherData expects a WeatherData object');
-    }
-    try {
-        Persistence.putJson(StorageKeys.WEATHER_LAST_DATA_KEY, weatherData.toDict());
-        Persistence.putString(StorageKeys.WEATHER_LAST_FETCH_KEY, String(Date.now()));
-    } catch (e) {
-        logger.error('Could not cache weather data: ' + e);
-    }
 }
 
 /**
@@ -221,64 +199,6 @@ export function processOpenMeteoPayload(json, sourceLabel) {
     );
 }
 
-function getCachedWeatherData() {
-    const dict = Persistence.getJson(StorageKeys.WEATHER_LAST_DATA_KEY);
-    return WeatherData.fromDict(dict);
-}
-
-/**
- * Retrieves the timestamp of the last weather fetch from local storage.
- * @returns {number|null} - The timestamp of the last fetch, or null if not found.
- */
-export function getLastFetchTimestamp() {
-    const rawValue = Persistence.getInt(StorageKeys.WEATHER_LAST_FETCH_KEY)
-    if (rawValue === null || isNaN(rawValue)) {
-        return null;
-    }
-    return rawValue;
-}
-
-/**
- * Checks if the weather cache has expired based on the 15-minute update cycle.
- * The cycle boundaries are at 0, 15, 30, and 45 minutes past the hour, plus a 30-second buffer.
- * @returns {boolean} - True if the cache has expired or no fetch has occurred yet, false otherwise.
- */
-export function isWeatherCacheExpired() {
-    const lastFetchTimestamp = getLastFetchTimestamp();
-    if (!lastFetchTimestamp) {
-        return true;
-    }
-
-    const now = Date.now();
-    const date = new Date(now);
-
-    // Find the most recent boundary (0, 15, 30, 45)
-    const minutes = date.getMinutes();
-    const boundaryMinutes = Math.floor(minutes / 15) * 15;
-
-    const boundaryDate = new Date(now);
-    boundaryDate.setMinutes(boundaryMinutes);
-    boundaryDate.setSeconds(30);
-    boundaryDate.setMilliseconds(0);
-
-    // If current time is before the 30s mark of the current 15min block, 
-    // the previous boundary was 15 minutes ago.
-    if (now < boundaryDate.getTime()) {
-        boundaryDate.setTime(boundaryDate.getTime() - 15 * 60 * 1000);
-    }
-
-    return lastFetchTimestamp < boundaryDate.getTime();
-}
-
-function shouldFetchWeatherFromApi() {
-    const cached = getCachedWeatherData();
-    if (!cached) {
-        return true;
-    }
-
-    return isWeatherCacheExpired();
-}
-
 /**
  * Sends weather data to the watch and logs the result.
  * @param {WeatherData} weatherData
@@ -319,8 +239,6 @@ async function fetchWeatherData(latitude, longitude) {
  * @returns {void}
  */
 export function clearWeatherData(onDone) {
-    clearCache();
-
     // Send empty weather data to clear the display on the watchface
     const clearDictionary = new WeatherData(
         0,
@@ -339,11 +257,6 @@ export function clearWeatherData(onDone) {
         "Error clearing weather data!",
         onDone
     );
-}
-
-export function clearCache() {
-    Persistence.remove(StorageKeys.WEATHER_LAST_DATA_KEY);
-    Persistence.remove(StorageKeys.WEATHER_LAST_FETCH_KEY);
 }
 
 export function isAnyWeatherWidgetActive() {
@@ -366,7 +279,7 @@ export function isAnyWeatherWidgetActive() {
 }
 
 /**
- * Helper to fetch, cache, and send weather data for specified coordinates.
+ * Helper to fetch and send weather data for specified coordinates.
  * @param {number} latitude
  * @param {number} longitude
  * @param {boolean} isFallback
@@ -376,7 +289,6 @@ function fetchAndSendWeather(latitude, longitude, isFallback) {
         .then(weatherData => {
             logger.info('Weather fetch process completed.');
             if (weatherData) {
-                cacheWeatherData(weatherData);
                 sendWeatherToWatch(
                     weatherData,
                     isFallback ? 'Weather data sent to Pebble successfully (fallback location)!' : 'Weather data sent to Pebble successfully!',
@@ -390,24 +302,23 @@ function fetchAndSendWeather(latitude, longitude, isFallback) {
 }
 
 /**
- * Checks if the runtime is the Pebble emulator (running locally under Node.js).
+ * Checks if the runtime is pypkjs, which runs the JavaScript for the Pebble emulator.
  * @returns {boolean}
  */
 function isRunningInEmulator() {
-    return typeof process !== 'undefined' && process.versions && process.versions.node;
+    return Pebble.platform === 'pypkjs';
 }
 
 /**
- * Returns the currently most up-to-date weather data.
- * Data is either served from cache, if the data is still new enough.
- * Otherwise latest data is fetched, either from the selected API, or "timeline.json" file if simulation mode is enabled.
- * If no API key is configured for OpenWeatherMap, any existing weather data is cleared both in the cache and on the watchface.
- * Caches the last fetched weather data for [WEATHER_UPDATE_INTERVAL_MS] milliseconds to minimize unnecessary API calls.
- * Handles geolocation retrieval and API response processing, sending the relevant weather data to the Pebble watchface.
+ * Fetches the weather for the current location and sends it to the watch, unless no widget shows it.
+ * In simulation mode, the data of the bundled "timeline.json" is sent instead.
  *
- * @param {boolean} force - If true, forces a weather data fetch regardless of cache age.
+ * There is no cache on the phone: the watch stores the weather itself and only asks for it when it considers its own
+ * data outdated, so an answer from a cache would be just as old.
+ *
+ * @returns {void}
  */
-export function getWeather(force = false) {
+export function getWeather() {
     // check if any row is set to a widget that requires weather data
     if (!isAnyWeatherWidgetActive()) {
         logger.info('No weather widgets active, skipping weather data fetch.');
@@ -418,19 +329,6 @@ export function getWeather(force = false) {
         logger.info('Simulation mode enabled. Using timeline.json weather data.');
         requestSimulatedWeatherData();
         return;
-    }
-
-    if (!force && !shouldFetchWeatherFromApi()) {
-        const cachedDictionary = getCachedWeatherData();
-        if (cachedDictionary) {
-            logger.info('Using cached weather data, skipping API call.');
-            sendWeatherToWatch(
-                cachedDictionary,
-                'Cached weather data sent to Pebble successfully!',
-                'Error sending cached weather data to Pebble!'
-            );
-            return;
-        }
     }
 
     if (!navigator.geolocation) {
@@ -455,7 +353,7 @@ export function getWeather(force = false) {
                 logger.error('Error requesting location: ' + (err ? err.message : 'unknown'));
             }
         },
-        {timeout: 15.0.seconds, maximumAge: 60.0.seconds}
+        {timeout: GEOLOCATION_TIMEOUT_MS, maximumAge: GEOLOCATION_MAXIMUM_AGE_MS}
     );
 }
 

@@ -39,9 +39,9 @@ Pebble.addEventListener('webviewclosed', function (e) {
         function () {
             if (clearWeather) {
                 logger.info("ClearWeatherCache flag detected, clearing weather data.");
-                weather.clearWeatherData(() => weather.getWeather(true));
+                weather.clearWeatherData(() => weather.getWeather());
             } else {
-                weather.getWeather(true);
+                weather.getWeather();
             }
         }
     );
@@ -98,7 +98,7 @@ function onAppReady() {
 }
 
 function onRequestWeatherData() {
-    weather.getWeather(true);
+    weather.getWeather();
 }
 
 function onRequestSettings() {
