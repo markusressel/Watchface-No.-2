@@ -26,6 +26,18 @@ static uint32_t s_retry_delay_ms = RETRY_DELAY_MIN_MS;
 
 static void send_pending_requests();
 
+// Ask the system instead of phone_connection, whose state is only valid once the window is loaded
+static bool is_phone_connected() {
+    return connection_service_peek_pebble_app_connection();
+}
+
+static void cancel_retry_timer() {
+    if (s_retry_timer != NULL) {
+        app_timer_cancel(s_retry_timer);
+        s_retry_timer = NULL;
+    }
+}
+
 static void on_retry_timer(void *data) {
     s_retry_timer = NULL;
     send_pending_requests();
@@ -34,9 +46,10 @@ static void on_retry_timer(void *data) {
 /**
  * Try again later, with a delay that doubles after every failure (PebbleKit JS may not be ready yet).
  * When the maximum delay is reached only the settings request is kept, since nothing else would request them again.
+ * While the phone is disconnected all requests are kept without a timer, see app_messaging_connection_changed().
  */
 static void schedule_retry() {
-    if (s_retry_timer != NULL) {
+    if (s_retry_timer != NULL || !is_phone_connected()) {
         return;
     }
 
@@ -59,6 +72,10 @@ static void schedule_retry() {
 static void send_pending_requests() {
     if (!s_pending_requests || s_in_flight_requests) {
         // If a message is in flight, the outbox callbacks continue with the pending requests
+        return;
+    }
+    if (!is_phone_connected()) {
+        APP_LOG(APP_LOG_LEVEL_DEBUG, "Phone not connected, sending requests after the reconnect");
         return;
     }
 
@@ -90,9 +107,15 @@ static void send_pending_requests() {
 
     s_in_flight_requests = s_pending_requests;
     s_pending_requests = 0;
-    if (s_retry_timer != NULL) {
-        app_timer_cancel(s_retry_timer);
-        s_retry_timer = NULL;
+    cancel_retry_timer();
+}
+
+void app_messaging_connection_changed(const bool connected) {
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    if (connected) {
+        send_pending_requests();
+    } else {
+        cancel_retry_timer();
     }
 }
 

@@ -156,6 +156,8 @@ static void reset_messaging(void) {
     s_mock_app_message_outbox_send_result = APP_MSG_OK;
     app_messaging_initialize();
     s_mock_outbox_tracks_in_flight = true;
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
     for (int i = 0; i < 10 && (s_mock_outbox_in_flight || s_mock_active_timer_count > 0); i++) {
         if (s_mock_outbox_in_flight) {
             mock_outbox_complete(APP_MSG_OK);
@@ -372,6 +374,77 @@ void test_settings_request_is_never_given_up(void) {
     TEST_ASSERT_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
 }
 
+void test_nothing_is_sent_while_disconnected(void) {
+    // Connection state at launch: no connection event has been received yet
+    s_mock_connected = false;
+    app_messaging_send_app_ready_and_request_settings();
+
+    TEST_ASSERT_EQUAL_INT(0, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_pending_requests_are_sent_once_on_reconnect(void) {
+    s_mock_connected = false;
+    app_messaging_send_app_ready_and_request_settings();
+
+    // The weather check on reconnect requests an update first
+    s_mock_connected = true;
+    app_messaging_request_weather();
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(3, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+
+    mock_outbox_complete(APP_MSG_OK);
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+}
+
+void test_pending_settings_request_is_sent_on_reconnect_without_weather(void) {
+    s_mock_connected = false;
+    app_messaging_send_app_ready_and_request_settings();
+
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
+void test_disconnect_stops_retries_and_reconnect_resets_the_delay(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    fail_all_attempts(10);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
+
+    s_mock_connected = false;
+    app_messaging_connection_changed(false);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+
+    s_app_message_outbox_send_count = 0;
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+    TEST_ASSERT_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
+}
+
+void test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    s_mock_connected = false;
+    app_messaging_connection_changed(false);
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+
+    s_mock_connected = true;
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
 void test_app_messaging_initialize(void) {
     // Should call app_message_open and return success if mock returns OK
     app_messaging_initialize();
@@ -392,6 +465,11 @@ int main() {
     RUN_TEST(test_weather_and_settings_requests_are_combined);
     RUN_TEST(test_weather_request_gives_up_if_the_phone_does_not_answer);
     RUN_TEST(test_settings_request_is_never_given_up);
+    RUN_TEST(test_nothing_is_sent_while_disconnected);
+    RUN_TEST(test_pending_requests_are_sent_once_on_reconnect);
+    RUN_TEST(test_pending_settings_request_is_sent_on_reconnect_without_weather);
+    RUN_TEST(test_disconnect_stops_retries_and_reconnect_resets_the_delay);
+    RUN_TEST(test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect);
     return UNITY_END();
 }
 

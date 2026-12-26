@@ -15,6 +15,16 @@ void weather_check_and_request_update() {
     s_weather_check_request_update_calls++;
 }
 
+static int s_messaging_connected_calls = 0;
+static int s_messaging_disconnected_calls = 0;
+void app_messaging_connection_changed(bool connected) {
+    if (connected) {
+        s_messaging_connected_calls++;
+    } else {
+        s_messaging_disconnected_calls++;
+    }
+}
+
 #include "../../src/c/system/phone_connection.c"
 
 void setUp(void) {
@@ -23,6 +33,8 @@ void setUp(void) {
     s_connection_handler = NULL;
     s_mock_connected = true;
     s_weather_check_request_update_calls = 0;
+    s_messaging_connected_calls = 0;
+    s_messaging_disconnected_calls = 0;
 }
 
 void tearDown(void) {
@@ -69,6 +81,24 @@ void test_connection_handler_callback(void) {
     TEST_ASSERT_EQUAL(1, s_weather_check_request_update_calls);
 }
 
+void test_messaging_is_told_about_connection_changes(void) {
+    register_phone_connection_listener();
+
+    s_connection_handler(false);
+    TEST_ASSERT_EQUAL_INT(1, s_messaging_disconnected_calls);
+    s_connection_handler(true);
+    TEST_ASSERT_EQUAL_INT(1, s_messaging_connected_calls);
+}
+
+void test_messaging_is_told_about_a_reconnect_that_was_already_seen(void) {
+    // A layout reload registers the listener again and peeks the new state before the connection event is delivered
+    s_mock_connected = true;
+    register_phone_connection_listener();
+
+    s_connection_handler(true);
+    TEST_ASSERT_EQUAL_INT(1, s_messaging_connected_calls);
+}
+
 void test_force_phone_connection_update(void) {
     s_mock_connected = false;
     force_phone_connection_update();
@@ -84,6 +114,8 @@ int main() {
     RUN_TEST(test_register_phone_connection_listener);
     RUN_TEST(test_unregister_phone_connection_listener);
     RUN_TEST(test_connection_handler_callback);
+    RUN_TEST(test_messaging_is_told_about_connection_changes);
+    RUN_TEST(test_messaging_is_told_about_a_reconnect_that_was_already_seen);
     RUN_TEST(test_force_phone_connection_update);
     return UNITY_END();
 }
