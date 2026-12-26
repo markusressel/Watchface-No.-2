@@ -19,6 +19,7 @@ void update_stepcount() {
 void update_heartrate() {
 }
 
+#undef EXTERN // health_listener.c defines it itself, before it includes the header
 #include "../../src/c/system/health_listener.c"
 
 void setUp(void) {

@@ -73,6 +73,7 @@ void dotted_text_layer_set_scale_factor(DottedTextLayer *layer, float scale) {
 }
 
 void dotted_text_layer_destroy(DottedTextLayer *layer) {
+    free(layer);
 }
 
 Layer *layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUpdateProc update_proc, size_t data_size) {
