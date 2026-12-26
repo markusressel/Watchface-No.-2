@@ -13,7 +13,8 @@ static void tick_handler(tm *tick_time, TimeUnits units_changed) {
     (void) tick_time;
     APP_LOG(APP_LOG_LEVEL_DEBUG, "updating time & date");
 
-    if (units_changed & DAY_UNIT) {
+    // The first tick after subscribing reports no changed units, even if the day changed in the meantime
+    if (units_changed == 0 || (units_changed & DAY_UNIT)) {
         update_date();
     }
 

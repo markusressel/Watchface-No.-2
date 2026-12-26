@@ -92,9 +92,19 @@ static inline int mock_memory_alloc_count() {
 // that includes pebble.h and is being tested.
 
 // Mock GColor
-typedef struct GColor {
+typedef union GColor {
     uint8_t argb;
+    struct {
+        uint8_t b: 2;
+        uint8_t g: 2;
+        uint8_t r: 2;
+        uint8_t a: 2;
+    };
 } GColor;
+
+#ifndef ARRAY_LENGTH
+#define ARRAY_LENGTH(array) (sizeof(array) / sizeof((array)[0]))
+#endif
 
 // Mock GColor constants (using arbitrary hex values for testing equality)
 #define GColorBlack     ((GColor){.argb = 0b11000000}) // Example ARGB

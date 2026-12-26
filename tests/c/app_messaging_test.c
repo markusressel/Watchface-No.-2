@@ -381,6 +381,12 @@ void test_weather_and_settings_requests_are_combined(void) {
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 }
 
+static void receive_phone_ready(void) {
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_PhoneReady, 1);
+    inbox_received_callback(NULL, NULL);
+}
+
 // Let all attempts fail. Returns the number of messages sent, up to max_attempts.
 static int fail_all_attempts(int max_attempts) {
     int attempts = 0;
@@ -408,21 +414,47 @@ void test_weather_request_gives_up_if_the_phone_does_not_answer(void) {
     TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
 }
 
-void test_settings_request_is_never_given_up(void) {
-    app_messaging_request_weather();
+void test_settings_request_gives_up_until_the_phone_is_ready(void) {
     app_messaging_send_app_ready_and_request_settings();
-    TEST_ASSERT_EQUAL_INT(100, fail_all_attempts(100));
+    TEST_ASSERT_LESS_THAN_INT(15, fail_all_attempts(100));
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
 
-    // The delay between two attempts is limited, but long enough to save battery
-    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
-    TEST_ASSERT_EQUAL_INT(1, s_mock_outbox_key_count);
+    s_app_message_outbox_send_count = 0;
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 
-    // After a success, the next failure is retried quickly again
-    mock_outbox_complete(APP_MSG_OK);
-    app_messaging_request_weather();
+    // The next failure is retried quickly again
     mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
     TEST_ASSERT_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
+}
+
+void test_settings_request_is_repeated_on_reconnect_after_giving_up(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    fail_all_attempts(100);
+
+    s_app_message_outbox_send_count = 0;
+    app_messaging_connection_changed(false);
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
+void test_weather_is_not_requested_twice_while_waiting_for_the_answer(void) {
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_OK);
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+
+    // No answer for a while
+    s_weather_request_time -= WEATHER_ANSWER_TIMEOUT_S;
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    mock_outbox_complete(APP_MSG_OK);
+
+    receive_weather("", "", 0);
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
 }
 
 void test_nothing_is_sent_while_disconnected(void) {
@@ -465,10 +497,10 @@ void test_pending_settings_request_is_sent_on_reconnect_without_weather(void) {
 
 void test_disconnect_stops_retries_and_reconnect_resets_the_delay(void) {
     app_messaging_send_app_ready_and_request_settings();
-    fail_all_attempts(10);
+    fail_all_attempts(5);
     mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
     TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
-    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
+    TEST_ASSERT_EQUAL_UINT32(32 * 1000, s_mock_timer_timeout_ms);
 
     s_mock_connected = false;
     app_messaging_connection_changed(false);
@@ -494,12 +526,6 @@ void test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect(void
     app_messaging_connection_changed(true);
     TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
-}
-
-static void receive_phone_ready(void) {
-    reset_mock_dict();
-    add_mock_int_tuple(MESSAGE_KEY_PhoneReady, 1);
-    inbox_received_callback(NULL, NULL);
 }
 
 // The phone acknowledges messages that arrive before its JavaScript runs, but nobody answers them
@@ -570,7 +596,9 @@ int main() {
     RUN_TEST(test_nothing_is_sent_after_a_failed_begin);
     RUN_TEST(test_weather_and_settings_requests_are_combined);
     RUN_TEST(test_weather_request_gives_up_if_the_phone_does_not_answer);
-    RUN_TEST(test_settings_request_is_never_given_up);
+    RUN_TEST(test_settings_request_gives_up_until_the_phone_is_ready);
+    RUN_TEST(test_settings_request_is_repeated_on_reconnect_after_giving_up);
+    RUN_TEST(test_weather_is_not_requested_twice_while_waiting_for_the_answer);
     RUN_TEST(test_nothing_is_sent_while_disconnected);
     RUN_TEST(test_pending_requests_are_sent_once_on_reconnect);
     RUN_TEST(test_pending_settings_request_is_sent_on_reconnect_without_weather);

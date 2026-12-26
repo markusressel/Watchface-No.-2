@@ -5,6 +5,8 @@ import {logger} from './logger.js';
  */
 export const StorageKeys = Object.freeze({
     CLAY_SETTINGS_KEY: 'clay-settings',
+    // true while the watch has not received the latest settings
+    SETTINGS_UNDELIVERED_KEY: 'settings-undelivered',
 })
 
 class Persistence {

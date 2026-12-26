@@ -2,6 +2,7 @@
 
 #include "debug_layer.h"
 #include "../layer_factory.h"
+#include "../theme.h"
 #include "../../settings/clay_settings.h"
 #include "../../system/phone_connection.h"
 
@@ -25,7 +26,7 @@ static GColor status_layer_determine_segment_color(int i) {
     if (i == STATUS_SEGMENT_PHONE_CONNECTION) {
         bool connected = phone_connection_is_connected();
         if (!connected) {
-            return GColorRed;
+            return theme_visible_color(GColorRed);
         }
     }
 

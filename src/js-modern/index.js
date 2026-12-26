@@ -5,6 +5,7 @@ import customClay from './config/custom-clay';
 import * as config from './config/config';
 import * as weather from './weather/weather';
 import {sendDictToWatch} from './app_messaging';
+import Persistence, {StorageKeys} from './persistence';
 
 // Clay's own event handlers don't tell when the settings have reached the watch, but we have to wait for that
 // before sending weather data. So we handle the events ourselves.
@@ -32,20 +33,34 @@ Pebble.addEventListener('webviewclosed', function (e) {
 
     const clearWeather = config.consumeClearWeatherCacheRequest();
 
+    sendSettingsToWatch(settingsDictionary, function () {
+        if (clearWeather) {
+            logger.info("ClearWeatherCache flag detected, clearing weather data.");
+            weather.clearWeatherData(() => weather.getWeather());
+        } else {
+            weather.getWeather();
+        }
+    });
+});
+
+/**
+ * Sends settings to the watch, and remembers whether it received them. If not, they are sent again at the next launch.
+ * @param {object} settingsDictionary - The message with the settings.
+ * @param {function(): void} [onDone] - Called after the message was received or failed.
+ * @returns {void}
+ */
+function sendSettingsToWatch(settingsDictionary, onDone = () => {}) {
+    Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, true);
     sendDictToWatch(
         settingsDictionary,
         'Settings sent to Pebble successfully!',
         'Error sending settings to Pebble!',
-        function () {
-            if (clearWeather) {
-                logger.info("ClearWeatherCache flag detected, clearing weather data.");
-                weather.clearWeatherData(() => weather.getWeather());
-            } else {
-                weather.getWeather();
-            }
+        function (received) {
+            Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, !received);
+            onDone();
         }
     );
-});
+}
 
 // Listen for when the watchface is opened
 Pebble.addEventListener('ready',
@@ -72,7 +87,12 @@ const PHONE_READY_RETRY_DELAY_MS = 2000;
  * @returns {void}
  */
 function sendPhoneReady(attemptsLeft = PHONE_READY_ATTEMPTS) {
-    Pebble.sendAppMessage({PhoneReady: 1}, () => {}, () => {
+    Pebble.sendAppMessage({PhoneReady: 1}, () => {
+        if (Persistence.getJson(StorageKeys.SETTINGS_UNDELIVERED_KEY)) {
+            logger.info('The watch did not receive the latest settings, sending them again');
+            sendAllSettings();
+        }
+    }, () => {
         logger.error('The watch did not receive PhoneReady, attempts left: ' + (attemptsLeft - 1));
         if (attemptsLeft > 1) {
             setTimeout(() => sendPhoneReady(attemptsLeft - 1), PHONE_READY_RETRY_DELAY_MS);
@@ -80,15 +100,19 @@ function sendPhoneReady(attemptsLeft = PHONE_READY_ATTEMPTS) {
     });
 }
 
-function sendAllSettings() {
-    const settings = config.getClaySettings()
-    const settingsJson = settings.toJSON();
+/**
+ * Sends all settings to the watch.
+ * @param {function(): void} [onDone] - Called after the message was received or failed.
+ * @returns {void}
+ */
+function sendAllSettings(onDone = () => {}) {
+    const settingsJson = config.getClaySettings().toJSON();
     if (settingsJson) {
-        const dict = Clay.prepareSettingsForAppMessage(settingsJson);
-        Pebble.sendAppMessage(dict);
+        sendSettingsToWatch(Clay.prepareSettingsForAppMessage(settingsJson), onDone);
+    } else {
+        onDone();
     }
 }
-
 
 // Listen for when an AppMessage is received
 Pebble.addEventListener('appmessage',
@@ -101,11 +125,12 @@ Pebble.addEventListener('appmessage',
         if ("AppReady" in dict) {
             onAppReady();
         }
-        if ("RequestWeatherData" in dict) {
-            onRequestWeatherData()
-        }
+        // One message at a time: the watch drops messages while it is busy
+        const answerWeather = "RequestWeatherData" in dict ? onRequestWeatherData : () => {};
         if ("RequestSettings" in dict) {
-            onRequestSettings()
+            sendAllSettings(answerWeather);
+        } else {
+            answerWeather();
         }
     }
 );
@@ -116,8 +141,4 @@ function onAppReady() {
 
 function onRequestWeatherData() {
     weather.getWeather();
-}
-
-function onRequestSettings() {
-    sendAllSettings();
 }

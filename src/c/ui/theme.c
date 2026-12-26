@@ -15,6 +15,32 @@ Theme *theme_set_fonts(Theme *theme, bool showSeconds) {
     return theme;
 }
 
+GColor theme_visible_color(const GColor color) {
+#if defined(PBL_COLOR)
+    return color;
+#else
+    // Black and white watches draw dark colors like red as black, which can't be seen on a black background
+    const GColor background = s_theme.BackgroundColor;
+    const int luminance = (2126 * color.r + 7152 * color.g + 722 * color.b) / 3;
+    const bool is_drawn_black = luminance <= 3333;
+    const bool is_background_black = gcolor_equal(background, GColorBlack);
+    return is_drawn_black && is_background_black && !gcolor_equal(color, background) ? GColorWhite : color;
+#endif
+}
+
+static void ensure_colors_are_visible(Theme *theme) {
+    GColor *colors[] = {
+        &theme->TimeTextColor, &theme->DateTextColor, &theme->WeekdayTextColor, &theme->DateSeparatorColor,
+        &theme->BatteryOutlineColor, &theme->BatteryFillColor, &theme->BatteryLowColor,
+        &theme->WeatherTextColor, &theme->WeatherMaxTempColor, &theme->WeatherCurrentTempColor,
+        &theme->WeatherMinTempColor, &theme->WeatherAxisTickColor, &theme->WeatherIndicatorColor,
+        &theme->WeatherSeparatorColor, &theme->StepcountTextColor, &theme->HeartrateTextColor,
+    };
+    for (size_t i = 0; i < ARRAY_LENGTH(colors); i++) {
+        *colors[i] = theme_visible_color(*colors[i]);
+    }
+}
+
 static void set_colors(Theme *theme, enum ThemeEnum themeEnum) {
     GColor mainTextColor;
     GColor foregroundColor;
@@ -143,6 +169,8 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
     } else {
         set_theme(theme, settings->ShowSeconds);
     }
+
+    ensure_colors_are_visible(&s_theme);
 
     // Safely update the window background if the window exists
     if (window) {

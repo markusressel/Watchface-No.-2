@@ -28,6 +28,10 @@ void debug_layer_destroy_all_borders(void) {
     s_layers_when_borders_destroyed = mock_memory_alloc_count();
 }
 
+// theme.h mocks
+#include "../../src/c/ui/theme.h"
+GColor theme_visible_color(const GColor color) { return color; }
+
 #include "../../src/c/ui/layer/status.c"
 
 void setUp(void) {
