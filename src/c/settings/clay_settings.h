@@ -8,7 +8,7 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 29
+#define SETTINGS_VERSION 30
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
@@ -53,6 +53,7 @@ typedef struct ClaySettings {
 #endif
     GColor StepcountTextColor;
     GColor HeartrateTextColor;
+    GColor ComplicationTextColor;
     float DotScaleFactor;
     float TimeRowRatio;
     uint8_t WeatherSlot1;

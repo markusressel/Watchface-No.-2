@@ -30,14 +30,14 @@ void test_char_width(void) {
     TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_width('0', 5)); // Digit size 5
     TEST_ASSERT_EQUAL(4, pixel_matrix_drawer_char_width('0', 4)); // Digit size 4
     TEST_ASSERT_EQUAL(3, pixel_matrix_drawer_char_width('0', 3)); // Digit size 3
-    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_width('Z', 4)); // Undefined char should return default width
+    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_width('~', 4)); // Undefined char should return default width
 }
 
-// Test pixel_matrix_drawer_draw_char for a simple character 'X' (from s_default)
+// Test pixel_matrix_drawer_draw_char for a undefined character (from s_default)
 void test_draw_char_X(void) {
     GContext *ctx = (GContext *) 1; // Dummy context
     GPoint point_zero = {.x = 10, .y = 20};
-    char character = 'X'; // This character is not defined, so it should use s_default
+    char character = '~'; // This character is not defined, so it should use s_default
     int dot_width = 2;
     int dot_height = 3;
     int gap_h = 1;
@@ -172,11 +172,24 @@ void test_char_outside_of_ascii_uses_default_glyph(void) {
 
 void test_draw_char_dots_are_at_least_one_pixel(void) {
     pixel_matrix_drawer_draw_char(
-        (GContext *) 1, 0, 0, 'X', GColorBlack, 0.3f, 0.4f, 1, 1, false, 4, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        (GContext *) 1, 0, 0, '~', GColorBlack, 0.3f, 0.4f, 1, 1, false, 4, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
     );
 
     TEST_ASSERT_TRUE(GRect_equal(get_graphics_fill_rect_calls()[0].rect, GRect(0, 0, 1, 1)));
     TEST_ASSERT_TRUE(GRect_equal(get_graphics_fill_rect_calls()[24].rect, GRect(8, 8, 1, 1)));
+}
+
+void test_all_characters_of_dot_text_are_defined(void) {
+    // Everything that toDotText() in src/js-modern/plugins/dot_text.js lets through
+    const char *characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ .,:|-/%*+'!?()$&";
+    for (const char *c = characters; *c; c++) {
+        const Glyph *glyph = &s_chars[(unsigned char) *c];
+        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, glyph->width, c);
+        TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(5, glyph->width, c);
+        for (const char *other = characters; other < c; other++) {
+            TEST_ASSERT_FALSE_MESSAGE(s_chars[(unsigned char) *other].pixels == glyph->pixels, c);
+        }
+    }
 }
 
 int main() {
@@ -185,6 +198,7 @@ int main() {
     RUN_TEST(test_draw_char_X);
     RUN_TEST(test_draw_char_0_size_4);
     RUN_TEST(test_draw_char_align_right);
+    RUN_TEST(test_all_characters_of_dot_text_are_defined);
     RUN_TEST(test_char_outside_of_ascii_uses_default_glyph);
     RUN_TEST(test_draw_char_dots_are_at_least_one_pixel);
     return UNITY_END();

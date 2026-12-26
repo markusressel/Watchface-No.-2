@@ -12,6 +12,7 @@ import {logger} from '../logger';
  *                     {"label": "Battery", "value": 4},
  *                     {"label": "Heartrate", "value": 5},
  *                     {"label": "Weather Forecast", "value": 6},
+ *                     {"label": "Complication (Plugin)", "value": 7},
  *                 ]
  *
  * @enum {integer}
@@ -24,12 +25,31 @@ export const WidgetId = Object.freeze({
     Battery: 4,
     Heartrate: 5,
     WeatherForecast: 6,
+    Complication: 7,
 })
 
 export function getClaySettings() {
     return new Settings(
         loadSettingsFromPersistence()
     )
+}
+
+/**
+ * Returns the widgets of all rows of the configured layout, from top to bottom.
+ * @param {Settings} claySettings - The result of getClaySettings().
+ * @returns {number[]} The ids of the widgets, see WidgetId.
+ */
+export function getActiveWidgets(claySettings) {
+    const rows = [
+        claySettings.Row0Widget,
+        claySettings.Row1Widget,
+        claySettings.Row2Widget,
+        claySettings.Row3Widget,
+        claySettings.Row4Widget
+    ];
+    if (claySettings.LayoutRowCount > 5) rows.push(claySettings.Row5Widget);
+    if (claySettings.LayoutRowCount > 6) rows.push(claySettings.Row6Widget);
+    return rows.map(widget => parseInt(widget, 10)).filter(widget => !isNaN(widget));
 }
 
 /**

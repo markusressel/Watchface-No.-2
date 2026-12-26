@@ -129,6 +129,7 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 - `src/js-resources/`: Images inlined into the config page through `resource:<file>` placeholders.
 - `src/js-modern/`: Modern JavaScript source (ES6+).
   - `config/`: Settings access and custom config page code.
+  - `plugins/`: Reads data of Pebble app plugins for the complication rows.
   - `weather/`: Weather provider implementations.
   - `generated/`: Auto-generated JS helpers (Do not edit).
 - `scripts/`: Build and utility scripts (Python).
@@ -161,6 +162,9 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
   `sendDictToWatch()`, which queues them.
 - **Launch**: The phone acknowledges messages of the watch before its JavaScript runs, but they are lost. So `index.js`
   sends `PhoneReady`, and the watch then repeats all requests that were not answered.
+- **Plugins**: `plugins/complications.js` reads the user's preferred readings with `Pebble.subscribeToSource()` and sends
+  one text per complication row, in `ComplicationTexts`. `toDotText()` only lets characters through that the dot font of
+  the watch has. The emulator has sample data for the built-in plugins.
 - **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
   in the config page's webview. It must be self-contained: imports and module variables don't exist there.

@@ -4,6 +4,7 @@ import clayConfig from './generated/configPage';
 import customClay from './config/custom-clay';
 import * as config from './config/config';
 import * as weather from './weather/weather';
+import * as complications from './plugins/complications';
 import {sendDictToWatch} from './app_messaging';
 import Persistence, {StorageKeys} from './persistence';
 
@@ -30,6 +31,8 @@ Pebble.addEventListener('webviewclosed', function (e) {
         logger.error('Could not read the settings of the config page: ' + error);
         return;
     }
+
+    complications.start();
 
     const clearWeather = config.consumeClearWeatherCacheRequest();
 
@@ -81,6 +84,7 @@ Pebble.addEventListener('ready',
         // localStorage.clear();
 
         sendPhoneReady();
+        complications.start();
     }
 );
 
@@ -153,6 +157,7 @@ Pebble.addEventListener('appmessage',
 
 function onAppReady() {
     logger.info("Watchface is ready!");
+    complications.resend();
 }
 
 function onRequestWeatherData() {

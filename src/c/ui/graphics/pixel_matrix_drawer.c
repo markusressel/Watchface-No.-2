@@ -316,6 +316,227 @@ static const Glyph s_chars[128] = {
             ROW(X, _, _, _, _),
             ROW(X, _, _, _, _)
         )
+    },
+
+    ['B'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, X, _, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, _, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, _, _, _)
+        )
+    },
+
+    ['G'] = {
+        .width = 4, .pixels = MATRIX(
+            ROW(X, X, X, X, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, X, X, _),
+            ROW(X, _, _, X, _),
+            ROW(X, X, X, X, _)
+        )
+    },
+
+    ['J'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(_, _, X, _, _),
+            ROW(_, _, X, _, _),
+            ROW(_, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, X, _, _)
+        )
+    },
+
+    ['K'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, _, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _)
+        )
+    },
+
+    ['L'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, X, X, _, _)
+        )
+    },
+
+    ['N'] = {
+        .width = 4, .pixels = MATRIX(
+            ROW(X, _, _, X, _),
+            ROW(X, X, _, X, _),
+            ROW(X, _, X, X, _),
+            ROW(X, _, _, X, _),
+            ROW(X, _, _, X, _)
+        )
+    },
+
+    ['P'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, X, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, X, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _)
+        )
+    },
+
+    ['Q'] = {
+        .width = 4, .pixels = MATRIX(
+            ROW(X, X, X, X, _),
+            ROW(X, _, _, X, _),
+            ROW(X, _, _, X, _),
+            ROW(X, _, X, X, _),
+            ROW(X, X, X, X, _)
+        )
+    },
+
+    ['V'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(_, X, _, _, _)
+        )
+    },
+
+    ['X'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(_, X, _, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _)
+        )
+    },
+
+    ['Y'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, _, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, X, _, _),
+            ROW(_, X, _, _, _),
+            ROW(_, X, _, _, _)
+        )
+    },
+
+    ['Z'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, X, X, _, _),
+            ROW(_, _, X, _, _),
+            ROW(_, X, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, X, X, _, _)
+        )
+    },
+
+    ['%'] = {
+        .width = 5, .pixels = MATRIX(
+            ROW(X, _, _, _, X),
+            ROW(_, _, _, X, _),
+            ROW(_, _, X, _, _),
+            ROW(_, X, _, _, _),
+            ROW(X, _, _, _, X)
+        )
+    },
+
+    // Drawn as a degree sign, which is not part of ASCII
+    ['*'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, X, X, _, _),
+            ROW(X, _, X, _, _),
+            ROW(X, X, X, _, _),
+            ROW(_, _, _, _, _),
+            ROW(_, _, _, _, _)
+        )
+    },
+
+    ['+'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(_, _, _, _, _),
+            ROW(_, X, _, _, _),
+            ROW(X, X, X, _, _),
+            ROW(_, X, _, _, _),
+            ROW(_, _, _, _, _)
+        )
+    },
+
+    ['\''] = {
+        .width = 1, .pixels = MATRIX(
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(_, _, _, _, _),
+            ROW(_, _, _, _, _),
+            ROW(_, _, _, _, _)
+        )
+    },
+
+    ['!'] = {
+        .width = 1, .pixels = MATRIX(
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(_, _, _, _, _),
+            ROW(X, _, _, _, _)
+        )
+    },
+
+    ['?'] = {
+        .width = 3, .pixels = MATRIX(
+            ROW(X, X, X, _, _),
+            ROW(_, _, X, _, _),
+            ROW(_, X, X, _, _),
+            ROW(_, _, _, _, _),
+            ROW(_, X, _, _, _)
+        )
+    },
+
+    ['('] = {
+        .width = 2, .pixels = MATRIX(
+            ROW(_, X, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(_, X, _, _, _)
+        )
+    },
+
+    [')'] = {
+        .width = 2, .pixels = MATRIX(
+            ROW(X, _, _, _, _),
+            ROW(_, X, _, _, _),
+            ROW(_, X, _, _, _),
+            ROW(_, X, _, _, _),
+            ROW(X, _, _, _, _)
+        )
+    },
+
+    ['$'] = {
+        .width = 5, .pixels = MATRIX(
+            ROW(_, X, X, X, X),
+            ROW(X, _, X, _, _),
+            ROW(_, X, X, X, _),
+            ROW(_, _, X, _, X),
+            ROW(X, X, X, X, _)
+        )
+    },
+
+    ['&'] = {
+        .width = 4, .pixels = MATRIX(
+            ROW(_, X, _, _, _),
+            ROW(X, _, X, _, _),
+            ROW(_, X, _, _, _),
+            ROW(X, _, X, X, _),
+            ROW(_, X, X, X, _)
+        )
     }
 };
 

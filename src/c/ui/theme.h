@@ -57,6 +57,9 @@ typedef struct Theme {
 
     // Heartrate layer
     GColor HeartrateTextColor;
+
+    // Complication layer
+    GColor ComplicationTextColor;
 } __attribute__((__packed__)) Theme;
 
 // Get current Theme struct

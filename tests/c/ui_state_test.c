@@ -42,6 +42,11 @@ Layer *create_battery_bar_layer(LayerBuilder builder) { return (Layer *) 7; }
 void destroy_battery_bar_layer(Layer *layer) {
 }
 
+Layer *create_complication_layer(LayerBuilder builder) { return (Layer *) 8; }
+
+void destroy_complication_layer(Layer *layer) {
+}
+
 void debug_layer_destroy_all_borders() {
 }
 

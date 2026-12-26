@@ -45,6 +45,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             },
             {
@@ -60,6 +61,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             },
             {
@@ -75,6 +77,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             },
             {
@@ -90,6 +93,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             },
             {
@@ -105,6 +109,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             },
             {
@@ -120,6 +125,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             },
             {
@@ -135,6 +141,7 @@ export default [
                     {"label": "Battery", "value": 4},
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
+                    {"label": "Complication (Plugin)", "value": 7},
                 ]
             }
         ]
@@ -188,6 +195,14 @@ export default [
                 "messageKey": "DateZeroPadding",
                 "label": "Zero Padding of Date Values (e.g., 01.01.26 vs. 1.1.26)",
                 "defaultValue": true
+            },
+            {
+                "type": "subheader",
+                "defaultValue": "Complication"
+            },
+            {
+                "type": "markdown",
+                "defaultValue": "Shows data from the plugins of the Pebble app, like your phone's battery or your next event.<br>The first Complication row shows the first of your preferred readings, the second row the next one, and so on. Choose them in the Pebble app: <b>Settings → Plugins → Complications</b>."
             },
             {
                 "type": "subheader",
@@ -641,6 +656,16 @@ export default [
                 "type": "color",
                 "messageKey": "HeartrateTextColor",
                 "defaultValue": "0xFF55AA",
+                "label": "Text"
+            },
+            {
+                "type": "subheader",
+                "defaultValue": "Complication"
+            },
+            {
+                "type": "color",
+                "messageKey": "ComplicationTextColor",
+                "defaultValue": "0xAAFFFF",
                 "label": "Text"
             }
         ]

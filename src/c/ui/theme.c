@@ -24,6 +24,7 @@ static void ensure_colors_are_visible(Theme *theme) {
         &theme->WeatherTextColor, &theme->WeatherMaxTempColor, &theme->WeatherCurrentTempColor,
         &theme->WeatherMinTempColor, &theme->WeatherAxisTickColor, &theme->WeatherIndicatorColor,
         &theme->WeatherSeparatorColor, &theme->StepcountTextColor, &theme->HeartrateTextColor,
+        &theme->ComplicationTextColor,
     };
     for (size_t i = 0; i < ARRAY_LENGTH(colors); i++) {
         *colors[i] = theme_visible_color(*colors[i]);
@@ -85,6 +86,7 @@ static void set_colors(Theme *theme, enum ThemeEnum themeEnum) {
 
     theme->StepcountTextColor = mainTextColor;
     theme->HeartrateTextColor = mainTextColor;
+    theme->ComplicationTextColor = mainTextColor;
 }
 
 Theme *theme_get_theme() {
@@ -151,6 +153,7 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
 
         custom_theme.StepcountTextColor = settings->StepcountTextColor;
         custom_theme.HeartrateTextColor = settings->HeartrateTextColor;
+        custom_theme.ComplicationTextColor = settings->ComplicationTextColor;
 
         set_custom_theme(&custom_theme);
     } else {

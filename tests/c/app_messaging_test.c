@@ -39,6 +39,8 @@ uint32_t MESSAGE_KEY_ForecastRainColor50 = 25;
 uint32_t MESSAGE_KEY_ForecastRainColor100 = 26;
 uint32_t MESSAGE_KEY_StepcountTextColor = 27;
 uint32_t MESSAGE_KEY_HeartrateTextColor = 28;
+uint32_t MESSAGE_KEY_ComplicationTextColor = 68;
+uint32_t MESSAGE_KEY_ComplicationTexts = 109;
 uint32_t MESSAGE_KEY_WeatherSlot1 = 29;
 uint32_t MESSAGE_KEY_WeatherSlot2 = 30;
 uint32_t MESSAGE_KEY_WeatherSlot3 = 31;
@@ -114,6 +116,11 @@ void update_weather() {
 static int s_update_weather_forecast_count = 0;
 void update_weather_forecast() {
     s_update_weather_forecast_count++;
+}
+
+static char s_complication_texts[64];
+void complication_set_texts(const char *texts) {
+    strncpy(s_complication_texts, texts, sizeof(s_complication_texts) - 1);
 }
 
 void reset_mock_dict() {
@@ -332,6 +339,7 @@ static const struct {
 #endif
     CONFIG_KEY(StepcountTextColor),
     CONFIG_KEY(HeartrateTextColor),
+    CONFIG_KEY(ComplicationTextColor),
     CONFIG_KEY(WeatherUseSimulation),
 };
 #define SETTINGS_KEY_COUNT ((int) (sizeof(s_settings_keys) / sizeof(s_settings_keys[0])))
@@ -356,6 +364,24 @@ static bool is_known_settings_key(const char *name) {
         if (strcmp(name, s_settings_keys[i].name) == 0) return true;
     }
     return false;
+}
+
+void test_complication_texts_are_forwarded(void) {
+    s_complication_texts[0] = '\0';
+    s_layout_reload_count = 0;
+    reset_mock_dict();
+    add_mock_string_tuple(MESSAGE_KEY_ComplicationTexts, "18*C\n87%");
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_STRING("18*C\n87%", s_complication_texts);
+    TEST_ASSERT_EQUAL_INT(0, s_layout_reload_count);
+}
+
+void test_complication_texts_of_wrong_type_are_ignored(void) {
+    s_complication_texts[0] = '\0';
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_ComplicationTexts, 5);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_STRING("", s_complication_texts);
 }
 
 void test_all_config_page_keys_are_known(void) {
@@ -782,6 +808,8 @@ int main() {
     RUN_TEST(test_inbox_received_row_count_uses_platform_limits);
     RUN_TEST(test_inbox_received_settings_are_sanitized);
     RUN_TEST(test_inbox_received_settings_do_not_wrap);
+    RUN_TEST(test_complication_texts_are_forwarded);
+    RUN_TEST(test_complication_texts_of_wrong_type_are_ignored);
     RUN_TEST(test_all_config_page_keys_are_known);
     RUN_TEST(test_every_settings_key_changes_its_own_field);
     RUN_TEST(test_unknown_keys_are_no_settings_update);

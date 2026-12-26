@@ -38,7 +38,7 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,
-        "%s colors bg=%lu time=%lu date=%lu weekday=%lu separator=%lu weather=%lu max=%lu cur=%lu min=%lu tick=%lu ind=%lu weather_sep=%lu step=%lu hr=%lu bat_low=%lu",
+        "%s colors bg=%lu time=%lu date=%lu weekday=%lu separator=%lu weather=%lu max=%lu cur=%lu min=%lu tick=%lu ind=%lu weather_sep=%lu step=%lu hr=%lu complication=%lu bat_low=%lu",
         label,
         (unsigned long) settings->BackgroundColor.argb,
         (unsigned long) settings->TimeTextColor.argb,
@@ -54,6 +54,7 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
         (unsigned long) settings->WeatherSeparatorColor.argb,
         (unsigned long) settings->StepcountTextColor.argb,
         (unsigned long) settings->HeartrateTextColor.argb,
+        (unsigned long) settings->ComplicationTextColor.argb,
         (unsigned long) settings->BatteryLowColor.argb
     );
 
@@ -256,6 +257,9 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
 
     // Heartrate layer
     settings->HeartrateTextColor = GColorBrilliantRose;
+
+    // Complication layer
+    settings->ComplicationTextColor = GColorCeleste;
 
     settings->ShowYear = false;
     settings->ShowSeconds = false;

@@ -133,6 +133,7 @@ typedef union GColor {
 #define GColorClear     ((GColor){.argb = 0b00000000}) // Mock GColorClear
 #define GColorPastelYellow ((GColor){.argb = 0b11111110})
 #define GColorMintGreen   ((GColor){.argb = 0b11101110})
+#define GColorCeleste     ((GColor){.argb = 0b11101111})
 #define GColorBrilliantRose ((GColor){.argb = 0b11110110})
 #define GColorRajah       ((GColor){.argb = 0b11111001})
 

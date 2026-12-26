@@ -62,6 +62,11 @@ Every widget is highly configurable to suit your information needs:
 * Assign **Current Temperature**, **Max Temp**, or **Min Temp** to any slot, or leave it empty.
 * Separators between slots can be customized with their own color.
 
+### 🧩 Complication Widget (Pebble Plugins)
+* Shows data from the **plugins** of the Pebble app: your phone's battery, your next event, or anything a plugin from the Pebble appstore offers.
+* The first Complication row shows the first of your preferred readings, the second row the next one, and so on. Choose them in the Pebble app: **Settings → Plugins → Complications**.
+* Needs version 2.0.0 or later of the Pebble app.
+
 ### 📈 Weather Forecast Graph Widget
 * Displays a detailed graphical view of the forecast over a **1 to 24-hour preview window**.
 * Renders a custom **temperature curve** and **precipitation bar graph**.

@@ -266,22 +266,8 @@ export function clearWeatherData(onDone) {
 }
 
 export function isAnyWeatherWidgetActive() {
-    const claySettings = config.getClaySettings();
-    logger.info('Checking if any weather widget is active. Settings: ' + JSON.stringify(claySettings));
-    const weatherWidgetTypes = [WidgetId.Weather, WidgetId.WeatherForecast]
-    let activeRowTypes = [
-        claySettings.Row0Widget,
-        claySettings.Row1Widget,
-        claySettings.Row2Widget,
-        claySettings.Row3Widget,
-        claySettings.Row4Widget
-    ];
-    if (claySettings.LayoutRowCount > 5) activeRowTypes.push(claySettings.Row5Widget);
-    if (claySettings.LayoutRowCount > 6) activeRowTypes.push(claySettings.Row6Widget);
-
-    activeRowTypes = activeRowTypes.filter(option => option !== undefined && option !== null);
-
-    return activeRowTypes.some(option => weatherWidgetTypes.includes(parseInt(option, 10)));
+    const weatherWidgets = [WidgetId.Weather, WidgetId.WeatherForecast];
+    return config.getActiveWidgets(config.getClaySettings()).some(widget => weatherWidgets.includes(widget));
 }
 
 /**
