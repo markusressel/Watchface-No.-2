@@ -38,8 +38,7 @@ uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 1010;
 #include "../../src/c/system/phone_connection.h"
 
 // Mock functions that are not in headers or need simple implementations
-ClaySettings s_settings;
-ClaySettings *clay_get_settings() { return &s_settings; }
+#include "../../src/c/settings/clay_settings.c"
 
 Theme s_theme;
 Theme *theme_get_theme() { return &s_theme; }
@@ -133,7 +132,7 @@ void setUp(void) {
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.WeatherUpdateIntervalMinutes = 15;
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
     memset(&s_theme, 0, sizeof(Theme));
     s_row_count = 0;
     memset(s_mock_widgets, 0, sizeof(s_mock_widgets));
@@ -491,7 +490,7 @@ void test_weather_init_skipped_if_inactive(void) {
 
     // 2. Set widgets to inactive
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST + 10; // some inactive widget
+    s_settings.RowWidgets[0] = WIDGET_WEATHER_FORECAST + 10; // some inactive widget
 
     // 3. Initialize
     s_weather_data_initialized = false;
@@ -510,7 +509,7 @@ void test_weather_get_data_loads_on_demand(void) {
 
     // 2. Set widget active, but don't call weather_init_data() yet (keep initialized = false)
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
     s_weather_data_initialized = false;
     memset(&s_weather_data, 0, sizeof(WeatherData));
 
@@ -525,7 +524,7 @@ void test_weather_get_data_loads_on_demand(void) {
 void test_weather_updates_ignored_if_inactive(void) {
     // Set widget to inactive
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST + 10; // inactive
+    s_settings.RowWidgets[0] = WIDGET_WEATHER_FORECAST + 10; // inactive
     s_weather_request_count = 0;
 
     // Call request update
@@ -631,49 +630,49 @@ void test_weather_widget_active_other_rows(void) {
     
     // Set each row to active weather one by one
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 2;
-    s_settings.Row1Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[1] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 3;
-    s_settings.Row2Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[2] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 4;
-    s_settings.Row3Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[3] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 5;
-    s_settings.Row4Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[4] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 6;
-    s_settings.Row5Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[5] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 7;
-    s_settings.Row6Widget = WIDGET_WEATHER;
+    s_settings.RowWidgets[6] = WIDGET_WEATHER;
     TEST_ASSERT_TRUE(is_weather_widget_active());
 
     // Out of bounds row (default case)
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.LayoutRowCount = 8;
-    s_settings.Row0Widget = 1;
-    s_settings.Row1Widget = 1;
-    s_settings.Row2Widget = 1;
-    s_settings.Row3Widget = 1;
-    s_settings.Row4Widget = 1;
-    s_settings.Row5Widget = 1;
-    s_settings.Row6Widget = 1;
+    s_settings.RowWidgets[0] = 1;
+    s_settings.RowWidgets[1] = 1;
+    s_settings.RowWidgets[2] = 1;
+    s_settings.RowWidgets[3] = 1;
+    s_settings.RowWidgets[4] = 1;
+    s_settings.RowWidgets[5] = 1;
+    s_settings.RowWidgets[6] = 1;
     TEST_ASSERT_FALSE(is_weather_widget_active());
 }
 
@@ -730,7 +729,7 @@ void test_weather_save_restore_large_rain_forecast(void) {
 }
 
 void test_weather_updates_scheduled_with_forecast_widget_only(void) {
-    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER_FORECAST;
 
     weather_start_updates();
     TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
@@ -745,7 +744,7 @@ void test_weather_updates_scheduled_with_forecast_widget_only(void) {
 }
 
 void test_weather_updates_not_scheduled_without_weather_widget(void) {
-    s_settings.Row0Widget = WIDGET_TIME;
+    s_settings.RowWidgets[0] = WIDGET_TIME;
 
     weather_start_updates();
     TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
@@ -760,13 +759,13 @@ void test_weather_updates_survive_layout_reload_with_a_single_timer(void) {
 
     // Layout reload: the weather widget is replaced by the forecast widget
     weather_stop_updates();
-    s_settings.Row0Widget = WIDGET_WEATHER_FORECAST;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER_FORECAST;
     weather_start_updates();
     TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
 
     // Layout reload: all weather widgets are removed
     weather_stop_updates();
-    s_settings.Row0Widget = WIDGET_TIME;
+    s_settings.RowWidgets[0] = WIDGET_TIME;
     weather_start_updates();
     TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
 }

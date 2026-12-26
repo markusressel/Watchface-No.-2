@@ -230,7 +230,7 @@ void test_inbox_received_settings_are_sanitized(void) {
     TEST_ASSERT_EQUAL_INT(3, s_test_settings.DotWidth);
     TEST_ASSERT_EQUAL_FLOAT(1.0f, s_test_settings.DotScaleFactor);
     TEST_ASSERT_EQUAL_FLOAT(1.2f, s_test_settings.TimeRowRatio);
-    TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER_FORECAST, s_test_settings.Row0Widget);
+    TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER_FORECAST, s_test_settings.RowWidgets[0]);
 }
 
 void test_inbox_received_settings_do_not_wrap(void) {
@@ -247,7 +247,7 @@ void test_inbox_received_settings_do_not_wrap(void) {
     TEST_ASSERT_EQUAL_INT(30, s_test_settings.LowBatteryThreshold);
     TEST_ASSERT_EQUAL_INT(100, s_test_settings.BatteryWidth);
     TEST_ASSERT_EQUAL_INT(4, s_test_settings.DigitWidth);
-    TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER, s_test_settings.Row1Widget);
+    TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER, s_test_settings.RowWidgets[1]);
     TEST_ASSERT_EQUAL_INT(2, s_test_settings.WeatherSlot1);
     TEST_ASSERT_EQUAL_INT(6, s_test_settings.SliderWeatherForecastPreviewHoursCount);
 }

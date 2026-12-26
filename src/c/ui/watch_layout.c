@@ -186,21 +186,10 @@ void build_layout_from_settings(ClaySettings *settings) {
         row_count = WATCH_LAYOUT_MAX_ROWS;
     }
 
-    s_layout = (WatchLayout)
-    {
-        .
-        row_count = row_count,
-        .
-        rows = {
-            [0] = {.widget = (WidgetId) settings->Row0Widget},
-            [1] = {.widget = (WidgetId) settings->Row1Widget},
-            [2] = {.widget = (WidgetId) settings->Row2Widget},
-            [3] = {.widget = (WidgetId) settings->Row3Widget},
-            [4] = {.widget = (WidgetId) settings->Row4Widget},
-            [5] = {.widget = (WidgetId) settings->Row5Widget},
-            [6] = {.widget = (WidgetId) settings->Row6Widget},
-        },
-    };
+    s_layout.row_count = row_count;
+    for (int i = 0; i < WATCH_LAYOUT_MAX_ROWS; i++) {
+        s_layout.rows[i].widget = (WidgetId) settings->RowWidgets[i];
+    }
 }
 
 void main_reload_layout(ClaySettings *settings, Window *window) {

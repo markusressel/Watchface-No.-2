@@ -36,11 +36,11 @@ void setUp(void) {
     s_settings.DotHeight = 3;
     s_settings.DotVerticalGap = 3;
     s_settings.LayoutRowCount = 5;
-    s_settings.Row0Widget = WIDGET_WEATHER;
-    s_settings.Row1Widget = WIDGET_TIME;
-    s_settings.Row2Widget = WIDGET_DATE;
-    s_settings.Row3Widget = WIDGET_STEPCOUNT;
-    s_settings.Row4Widget = WIDGET_BATTERY_BAR;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
+    s_settings.RowWidgets[1] = WIDGET_TIME;
+    s_settings.RowWidgets[2] = WIDGET_DATE;
+    s_settings.RowWidgets[3] = WIDGET_STEPCOUNT;
+    s_settings.RowWidgets[4] = WIDGET_BATTERY_BAR;
     s_settings.DotAutoScale = false;
     s_settings.DotScaleFactor = 1.0f;
 }

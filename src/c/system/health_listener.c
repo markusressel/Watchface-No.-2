@@ -4,7 +4,6 @@
 #include "../ui/layer/stepcount.h"
 #include "../ui/layer/heartrate.h"
 #include "../settings/persist_keys.h"
-#include "../ui/layer/widget.h"
 #include "../settings/clay_settings.h"
 
 static bool registered = false;
@@ -64,26 +63,7 @@ static void health_handler(HealthEventType event, void *context) {
 #endif
 
 static bool is_health_widget_active() {
-    ClaySettings *settings = clay_get_settings();
-    int row_count = settings->LayoutRowCount;
-    
-    for (int i = 0; i < row_count; i++) {
-        int widget = 0;
-        switch (i) {
-            case 0: widget = settings->Row0Widget; break;
-            case 1: widget = settings->Row1Widget; break;
-            case 2: widget = settings->Row2Widget; break;
-            case 3: widget = settings->Row3Widget; break;
-            case 4: widget = settings->Row4Widget; break;
-            case 5: widget = settings->Row5Widget; break;
-            case 6: widget = settings->Row6Widget; break;
-            default: break;
-        }
-        if (widget == WIDGET_STEPCOUNT || widget == WIDGET_HEARTRATE) {
-            return true;
-        }
-    }
-    return false;
+    return clay_layout_contains(WIDGET_STEPCOUNT) || clay_layout_contains(WIDGET_HEARTRATE);
 }
 
 void register_health_event_listener() {

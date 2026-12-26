@@ -10,8 +10,7 @@
 #include "../../src/c/ui/layer_factory.h"
 #include "../../src/c/ui/ui_state.h"
 
-ClaySettings s_settings;
-ClaySettings *clay_get_settings() { return &s_settings; }
+#include "../../src/c/settings/clay_settings.c"
 
 static Theme s_theme = {
     .HeartrateTextColor = {.argb = 0b11111111}
@@ -124,7 +123,7 @@ static Layer *load_window_with_heartrate(void) {
     s_mock_widgets[0] = WIDGET_HEARTRATE;
     s_mock_layers[0] = layer;
     s_settings.LayoutRowCount = 1;
-    s_settings.Row0Widget = WIDGET_HEARTRATE;
+    s_settings.RowWidgets[0] = WIDGET_HEARTRATE;
     register_health_event_listener();
     return layer;
 }

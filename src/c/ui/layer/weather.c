@@ -114,33 +114,7 @@ static void restore_saved_weather_data() {
 }
 
 static bool is_weather_widget_active() {
-    ClaySettings *settings = clay_get_settings();
-    int row_count = settings->LayoutRowCount;
-
-    for (int i = 0; i < row_count; i++) {
-        int widget = -1;
-        switch (i) {
-            case 0: widget = settings->Row0Widget;
-                break;
-            case 1: widget = settings->Row1Widget;
-                break;
-            case 2: widget = settings->Row2Widget;
-                break;
-            case 3: widget = settings->Row3Widget;
-                break;
-            case 4: widget = settings->Row4Widget;
-                break;
-            case 5: widget = settings->Row5Widget;
-                break;
-            case 6: widget = settings->Row6Widget;
-                break;
-            default: break;
-        }
-        if (widget == WIDGET_WEATHER || widget == WIDGET_WEATHER_FORECAST) {
-            return true;
-        }
-    }
-    return false;
+    return clay_layout_contains(WIDGET_WEATHER) || clay_layout_contains(WIDGET_WEATHER_FORECAST);
 }
 
 void weather_init_data() {

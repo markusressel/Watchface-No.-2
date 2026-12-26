@@ -496,25 +496,25 @@ static void handle_settings_message(DictionaryIterator *iterator) {
             settings->WeatherUpdateIntervalMinutes = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row0Widget) {
-            settings->Row0Widget = tuple_to_uint8(t);
+            settings->RowWidgets[0] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row1Widget) {
-            settings->Row1Widget = tuple_to_uint8(t);
+            settings->RowWidgets[1] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row2Widget) {
-            settings->Row2Widget = tuple_to_uint8(t);
+            settings->RowWidgets[2] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row3Widget) {
-            settings->Row3Widget = tuple_to_uint8(t);
+            settings->RowWidgets[3] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row4Widget) {
-            settings->Row4Widget = tuple_to_uint8(t);
+            settings->RowWidgets[4] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row5Widget) {
-            settings->Row5Widget = tuple_to_uint8(t);
+            settings->RowWidgets[5] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_Row6Widget) {
-            settings->Row6Widget = tuple_to_uint8(t);
+            settings->RowWidgets[6] = tuple_to_uint8(t);
             has_settings_update = true;
         } else if (key == MESSAGE_KEY_LayoutRowCount) {
             settings->LayoutRowCount = tuple_to_uint8(t);

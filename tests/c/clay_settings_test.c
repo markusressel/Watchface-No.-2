@@ -186,13 +186,13 @@ void test_clay_default_values_match_config_page(void) {
     TEST_ASSERT_EQUAL_INT(
         clamp_layout_row_count(config_page_int("LayoutRowCount")), settings->LayoutRowCount
     );
-    ASSERT_DEFAULT_INT(Row0Widget, "Row0Widget");
-    ASSERT_DEFAULT_INT(Row1Widget, "Row1Widget");
-    ASSERT_DEFAULT_INT(Row2Widget, "Row2Widget");
-    ASSERT_DEFAULT_INT(Row3Widget, "Row3Widget");
-    ASSERT_DEFAULT_INT(Row4Widget, "Row4Widget");
-    ASSERT_DEFAULT_INT(Row5Widget, "Row5Widget");
-    ASSERT_DEFAULT_INT(Row6Widget, "Row6Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[0], "Row0Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[1], "Row1Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[2], "Row2Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[3], "Row3Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[4], "Row4Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[5], "Row5Widget");
+    ASSERT_DEFAULT_INT(RowWidgets[6], "Row6Widget");
 
     ASSERT_DEFAULT_INT(ShowSeconds, "ShowSeconds");
     ASSERT_DEFAULT_INT(ShowYear, "ShowYear");
@@ -269,8 +269,8 @@ void test_stored_settings_layout_is_unchanged(void) {
     TEST_ASSERT_EQUAL_INT(68, sizeof(ClaySettings));
     TEST_ASSERT_EQUAL_INT(28, offsetof(ClaySettings, DotScaleFactor));
     TEST_ASSERT_EQUAL_INT(46, offsetof(ClaySettings, LayoutRowCount));
-    TEST_ASSERT_EQUAL_INT(47, offsetof(ClaySettings, Row0Widget));
-    TEST_ASSERT_EQUAL_INT(53, offsetof(ClaySettings, Row6Widget));
+    TEST_ASSERT_EQUAL_INT(47, offsetof(ClaySettings, RowWidgets[0]));
+    TEST_ASSERT_EQUAL_INT(53, offsetof(ClaySettings, RowWidgets[6]));
     TEST_ASSERT_EQUAL_INT(54, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
     TEST_ASSERT_EQUAL_INT(56, offsetof(ClaySettings, ThemeValue));
 

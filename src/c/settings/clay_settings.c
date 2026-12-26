@@ -1,16 +1,22 @@
 #include <pebble.h>
 #include "clay_settings.h"
 #include "../generated/version.h"
-#include "../ui/layer/widget.h"
-#include "../app_messaging/app_messaging.h"
-#include "../ui/watch_layout.h"
-
 
 #ifdef WF_EMULATOR
 const char *THEME_DEFAULT = THEME_DARK_STR;
 #else
 const char *THEME_DEFAULT = THEME_LIGHT_STR;
 #endif
+
+static const uint8_t DEFAULT_ROW_WIDGETS[WATCH_LAYOUT_MAX_ROWS] = {
+    WIDGET_WEATHER_FORECAST,
+    WIDGET_WEATHER,
+    WIDGET_DATE,
+    WIDGET_TIME,
+    WIDGET_STEPCOUNT,
+    WIDGET_BATTERY_BAR,
+    WIDGET_HEARTRATE,
+};
 
 // An instance of the struct
 static ClaySettings s_settings;
@@ -105,13 +111,13 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
         "%s layout rows=%d r0=%d r1=%d r2=%d r3=%d r4=%d r5=%d r6=%d",
         label,
         settings->LayoutRowCount,
-        settings->Row0Widget,
-        settings->Row1Widget,
-        settings->Row2Widget,
-        settings->Row3Widget,
-        settings->Row4Widget,
-        settings->Row5Widget,
-        settings->Row6Widget
+        settings->RowWidgets[0],
+        settings->RowWidgets[1],
+        settings->RowWidgets[2],
+        settings->RowWidgets[3],
+        settings->RowWidgets[4],
+        settings->RowWidgets[5],
+        settings->RowWidgets[6]
     );
 
     APP_LOG(
@@ -124,10 +130,6 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
         settings->WeatherUpdateIntervalMinutes,
         (double) settings->TimeRowRatio
     );
-}
-
-static bool is_row_widget_valid(const uint8_t widget) {
-    return widget < WIDGET_COUNT;
 }
 
 static int layout_row_count_max_for_platform() {
@@ -176,13 +178,9 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
 
     settings->LayoutRowCount = clamp_layout_row_count(settings->LayoutRowCount);
 
-    if (!is_row_widget_valid(settings->Row0Widget)) settings->Row0Widget = WIDGET_WEATHER_FORECAST;
-    if (!is_row_widget_valid(settings->Row1Widget)) settings->Row1Widget = WIDGET_WEATHER;
-    if (!is_row_widget_valid(settings->Row2Widget)) settings->Row2Widget = WIDGET_DATE;
-    if (!is_row_widget_valid(settings->Row3Widget)) settings->Row3Widget = WIDGET_TIME;
-    if (!is_row_widget_valid(settings->Row4Widget)) settings->Row4Widget = WIDGET_STEPCOUNT;
-    if (!is_row_widget_valid(settings->Row5Widget)) settings->Row5Widget = WIDGET_BATTERY_BAR;
-    if (!is_row_widget_valid(settings->Row6Widget)) settings->Row6Widget = WIDGET_HEARTRATE;
+    for (int i = 0; i < WATCH_LAYOUT_MAX_ROWS; i++) {
+        if (settings->RowWidgets[i] >= WIDGET_COUNT) settings->RowWidgets[i] = DEFAULT_ROW_WIDGETS[i];
+    }
 
     if (settings->SliderWeatherForecastPreviewHoursCount < 1 || settings->SliderWeatherForecastPreviewHoursCount > 24) {
         settings->SliderWeatherForecastPreviewHoursCount = 6;
@@ -279,14 +277,7 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
 
     settings->LayoutRowCount = clamp_layout_row_count(6);
 
-    // Row layout defaults matching configPage.js:
-    settings->Row0Widget = WIDGET_WEATHER_FORECAST;
-    settings->Row1Widget = WIDGET_WEATHER;
-    settings->Row2Widget = WIDGET_DATE;
-    settings->Row3Widget = WIDGET_TIME;
-    settings->Row4Widget = WIDGET_STEPCOUNT;
-    settings->Row5Widget = WIDGET_BATTERY_BAR;
-    settings->Row6Widget = WIDGET_HEARTRATE;
+    memcpy(settings->RowWidgets, DEFAULT_ROW_WIDGETS, sizeof(settings->RowWidgets));
 
     settings->WeatherUseSimulation = false;
     settings->WeatherUseApparentTemp = true;
@@ -301,6 +292,15 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
 
 ClaySettings *clay_get_settings() {
     return &s_settings;
+}
+
+bool clay_layout_contains(const WidgetId widget) {
+    for (int i = 0; i < s_settings.LayoutRowCount && i < WATCH_LAYOUT_MAX_ROWS; i++) {
+        if (s_settings.RowWidgets[i] == widget) {
+            return true;
+        }
+    }
+    return false;
 }
 
 ClaySettings *clay_delete_saved_settings() {
