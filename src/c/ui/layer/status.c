@@ -1,5 +1,6 @@
 #include "status.h"
 
+#include "debug_layer.h"
 #include "../layer_factory.h"
 #include "../../settings/clay_settings.h"
 #include "../../system/phone_connection.h"
@@ -75,6 +76,8 @@ Layer *status_layer_create(Layer *parent_layer) {
 
 void status_layer_destroy() {
     if (s_status_layer) {
+        // This layer is destroyed before the ones in ui_state.c, so its border has to go first
+        debug_layer_destroy_all_borders();
         layer_destroy(s_status_layer);
         s_status_layer = NULL;
     }

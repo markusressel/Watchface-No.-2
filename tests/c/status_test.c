@@ -22,6 +22,12 @@ Layer* layer_factory_create_custom_layer(LayerBuilder builder, LayerUpdateProc u
     return layer;
 }
 
+// debug_layer.h mocks
+static int s_layers_when_borders_destroyed = -1;
+void debug_layer_destroy_all_borders(void) {
+    s_layers_when_borders_destroyed = mock_memory_alloc_count();
+}
+
 #include "../../src/c/ui/layer/status.c"
 
 void setUp(void) {
@@ -46,8 +52,11 @@ void test_status_layer_create_destroy(void) {
     TEST_ASSERT_NOT_NULL(status);
     TEST_ASSERT_EQUAL_PTR(status, s_status_layer);
     
+    const int layers_before_destroy = mock_memory_alloc_count();
     status_layer_destroy();
     TEST_ASSERT_NULL(s_status_layer);
+    // A debug border must be destroyed before the layer it belongs to
+    TEST_ASSERT_EQUAL_INT(layers_before_destroy, s_layers_when_borders_destroyed);
     
     layer_destroy(parent);
 }
