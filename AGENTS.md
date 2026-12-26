@@ -45,6 +45,7 @@ just deploy debug emery
 ```
 
 - `just build` generates code, runs cppcheck and ESLint, transpiles with Babel and compiles all target platforms.
+  cppcheck findings are printed, but don't fail the build.
 - Target platforms are `basalt`, `diorite`, `flint` and `emery` (`targetPlatforms` in `package.json`). The recipes also
   accept `chalk`, but the app isn't built for it.
 - A build can rewrite `package-lock.json` with newer dependency versions. Don't commit that with unrelated changes.
@@ -55,7 +56,7 @@ The flags are set as compiler options in `wscript`, never with a `#define` in th
 
 - **Debug Build**: `WF_DEBUG` (default)
 - **Release Build**: `WF_RELEASE` (via `just release`, or the `release` mode of `just run`/`just deploy`). Compiles
-  `APP_LOG` out and makes the JS `logger` a no-op.
+  `APP_LOG` out, makes the JS `logger` a no-op and minifies the JavaScript (in `wscript`, before it is bundled).
 - **Emulator Build**: `WF_EMULATOR` (set by `just run`/`just deploy` for emulator platforms, not by `just build`).
   Defaults to the dark theme and keeps the backlight on.
 
@@ -133,8 +134,13 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 - **Limited Environment**: No Node.js built-ins. Use standard ES5/ES6 features.
 - **Dependencies**: NO external dependencies allowed in the final JS bundle, except for `@rebble/clay` for the config page. Babel transpiles modern features, but do not add new
   `npm` packages to the logic.
+- **Clay events**: `index.js` handles `showConfiguration` and `webviewclosed` itself (`autoHandleEvents: false`), because
+  the watch drops messages while it is busy: send several messages one after the other with the `onDone` callback of
+  `sendDictToWatch()`.
+- **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
   in the config page's webview. It must be self-contained: imports and module variables don't exist there.
+  `tests/js/config/custom-clay.test.js` checks that, also for the minified code.
 
 # Codestyle
 
