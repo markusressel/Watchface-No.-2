@@ -109,7 +109,7 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 3. Add a row to `WIDGET_TABLE` in `src/c/ui/widget_table.c`.
 4. Call the update function where its data changes (e.g. a listener in `src/c/system/`).
 5. Add it to the options of all `Row<N>Widget` selects in `src/js-config/configPage.js`.
-6. Add a `tests/c/<widget>_test.c`.
+6. Add a `tests/c/<widget>_test.c`, and mocks of the create and destroy functions to `ui_state_test.c`.
 
 # Project Structure
 
