@@ -7,7 +7,7 @@
 # - Added dynamic generation of generated_settings.js based on package.json messageKeys
 # - Added Babel transpilation step for modern JavaScript
 # - Added minification of the JavaScript in release builds
-# - Added cppcheck static analysis
+# - Added cppcheck static analysis, its findings fail the build
 #
 
 import os
@@ -33,20 +33,22 @@ def run_cppcheck(ctx):
         from sh import cppcheck
         print("Running cppcheck...")
         try:
-            findings = cppcheck(
-                '--enable=all',
-                '--inconclusive',
+            cppcheck(
+                # Everything except for "information", which reports how cppcheck works instead of problems in the
+                # code (e.g. missingIncludeSystem, normalCheckLevelMaxBranches or checkersReport). Neither
+                # --inconclusive: guesses must not fail the build, and they differ a lot between versions.
+                '--enable=warning,style,performance,portability,unusedFunction',
                 '--std=c99',
-                '--suppress=missingIncludeSystem',
-                '--suppress=unusedFunction',
+                # The signatures of callbacks are given by the SDK. Unknown ids are ignored by older versions.
+                '--suppress=constParameterCallback',
                 '--inline-suppr',
+                '--quiet',
                 '--template=gcc',
+                '--error-exitcode=1',
                 'src/c',
                 _tty_out=False,
                 _err_to_out=True
             )
-            # cppcheck exits with 0 even if it found something
-            print(findings)
         except ErrorReturnCode as e:
             ctx.fatal(f"\ncppcheck failed:\n" + e.stdout.decode('utf-8'))
     except (ImportError, CommandNotFound):
