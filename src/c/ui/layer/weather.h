@@ -39,7 +39,7 @@ void weather_stop_updates();
 
 void weather_tick_update();
 
-// update all weather layer instances (backward compatible wrapper)
+// update all weather layer instances
 void update_weather();
 
 // create the layer (returns the created layer)

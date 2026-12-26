@@ -1,6 +1,5 @@
 #include <pebble.h>
 #include "weather.h"
-#include "../../developer_options.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
 #include "../../app_messaging/app_messaging.h"
@@ -13,7 +12,6 @@
 static char s_buffer[32];
 
 static WeatherData s_weather_data;
-// static WeatherData s_mock_weather_data;
 
 static const uint16_t WEATHER_DATA_PERSIST_VERSION = 3;
 
@@ -29,34 +27,6 @@ typedef struct PersistedWeatherData {
     int RainForecastMmX10Count;
     char CurrentConditions[48];
 } PersistedWeatherData;
-
-// static int s_mock_temp_forecast[WEATHER_FORECAST_MAX_POINTS] = {
-//     18, 20, 22, 24, 23, 21, 19, 17, 16, 15,
-//     17, 20, 23, 26, 28, 30, 29, 27, 25, 24,
-//     26, 28, 31, 33, 34, 32, 30, 28, 27, 25,
-//     22, 19, 16, 13, 10, 8, 7, 6, 5, 4,
-//     2, 0, -2, -4, -3, -1, 1, 3, 5, 7
-// };
-// static int s_mock_rain_forecast[WEATHER_FORECAST_MAX_POINTS] = {
-//     0, 0, 0, 0, 0, 5, 10, 8, 3, 0,
-//     0, 0, 0, 0, 0, 20, 50, 100, 30, 5,
-//     0, 0, 0, 0, 0, 0, 10, 30, 80, 20,
-//     0, 5, 15, 25, 20, 10, 5, 0, 0, 0,
-//     0, 0, 0, 5, 10, 15, 10, 5, 0, 0
-// };
-// static const WeatherData s_mock_weather_data_template = {
-//     .CurrentTemperature = 26,
-//     .MaxTemperature = 27,
-//     .MinTemperature = 19,
-//     .RainNextHourMmX10 = 0,
-//     .RainPopPercent = 0,
-//     .TemperatureForecastCount = sizeof(s_mock_temp_forecast) / sizeof(s_mock_temp_forecast[0]),
-//     .TemperatureForecast = s_mock_temp_forecast,
-//     .RainForecastMmX10Count = sizeof(s_mock_rain_forecast) / sizeof(s_mock_rain_forecast[0]),
-//     .RainForecastMmX10 = s_mock_rain_forecast,
-//     .ForecastStartTimestamp = 0,
-//     .CurrentConditions = "Mock",
-// };
 
 static int weather_get_current_temp(WeatherData *data);
 
@@ -74,16 +44,6 @@ static int clamp_forecast_count(const int value) {
     return value;
 }
 
-static void sanitize_weather_data() {
-    s_weather_data.TemperatureForecastCount = clamp_forecast_count(s_weather_data.TemperatureForecastCount);
-    s_weather_data.RainForecastMmX10Count = clamp_forecast_count(s_weather_data.RainForecastMmX10Count);
-
-    if (memchr(s_weather_data.CurrentConditions, '\0', sizeof(s_weather_data.CurrentConditions)) == NULL) {
-        s_weather_data.CurrentConditions[0] = '\0';
-    }
-    s_weather_data.CurrentConditions[sizeof(s_weather_data.CurrentConditions) - 1] = '\0';
-}
-
 static AppTimer *s_update_timer = NULL;
 
 static bool is_weather_widget_active();
@@ -95,19 +55,6 @@ WeatherData *weather_get_data() {
     if (is_weather_widget_active()) {
         restore_saved_weather_data();
     }
-
-    // if (clay_get_settings()->WeatherUseSimulation) {
-    //     memcpy(&s_mock_weather_data, &s_mock_weather_data_template, sizeof(WeatherData));
-    //     // set timestamp to a fixed point in the past (e.g. start of current hour) for testing
-    //     // this prevents the "treadmill" effect where the indicator never moves relative to now.
-    //     const time_t now = time(NULL);
-    //     const struct tm *t = localtime(&now);
-    //     struct tm start_of_hour = *t;
-    //     start_of_hour.tm_min = 0;
-    //     start_of_hour.tm_sec = 0;
-    //     s_mock_weather_data.ForecastStartTimestamp = mktime(&start_of_hour);
-    //     return &s_mock_weather_data;
-    // }
 
     return &s_weather_data;
 }
@@ -162,7 +109,6 @@ static void restore_saved_weather_data() {
 
     strncpy(s_weather_data.CurrentConditions, persisted.CurrentConditions, sizeof(s_weather_data.CurrentConditions) - 1);
     s_weather_data.CurrentConditions[sizeof(s_weather_data.CurrentConditions) - 1] = '\0';
-    sanitize_weather_data();
     s_weather_data.is_dirty = false;
     s_weather_data_initialized = true;
 }
@@ -649,7 +595,7 @@ static void update_weather_ui() {
     }
 }
 
-// update all weather layer instances (backward compatible wrapper)
+// update all weather layer instances
 void update_weather() {
     WeatherData *data = weather_get_data();
     if (data != NULL) {

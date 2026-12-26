@@ -99,20 +99,6 @@ void test_weather_forecast_tick_update(void) {
     destroy_weather_forecast_layer(layer);
 }
 
-void test_weather_forecast_layer_update_settings(void) {
-    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 40) };
-    Layer *layer = create_weather_forecast_layer(builder);
-    
-    s_row_count = 1;
-    s_mock_widgets[0] = WIDGET_WEATHER_FORECAST;
-    s_mock_layers[0] = layer;
-    
-    weather_forecast_layer_update_settings();
-    // Verified it doesn't crash.
-    
-    destroy_weather_forecast_layer(layer);
-}
-
 void test_weather_forecast_destroy_null(void) {
     destroy_weather_forecast_layer(NULL);
 }
@@ -191,7 +177,6 @@ int main() {
     RUN_TEST(test_weather_forecast_layer_create_destroy);
     RUN_TEST(test_weather_forecast_update_proc_with_data);
     RUN_TEST(test_weather_forecast_tick_update);
-    RUN_TEST(test_weather_forecast_layer_update_settings);
     RUN_TEST(test_weather_forecast_destroy_null);
     RUN_TEST(test_weather_forecast_layer_create_fail);
     RUN_TEST(test_weather_forecast_update_proc_fallback_paths);

@@ -625,12 +625,6 @@ void test_weather_clamp_forecast_count(void) {
     TEST_ASSERT_EQUAL_INT(WEATHER_FORECAST_MAX_POINTS, clamp_forecast_count(9999));
 }
 
-void test_weather_sanitize_no_null_terminator(void) {
-    memset(s_weather_data.CurrentConditions, 'A', sizeof(s_weather_data.CurrentConditions));
-    sanitize_weather_data();
-    TEST_ASSERT_EQUAL_CHAR('\0', s_weather_data.CurrentConditions[0]);
-}
-
 void test_weather_widget_active_other_rows(void) {
     // Clear s_settings widget row values first so they are 0
     memset(&s_settings, 0, sizeof(ClaySettings));
@@ -855,7 +849,6 @@ int main() {
     RUN_TEST(test_weather_layer_auto_scale);
     RUN_TEST(test_on_scheduled_update_triggered);
     RUN_TEST(test_weather_clamp_forecast_count);
-    RUN_TEST(test_weather_sanitize_no_null_terminator);
     RUN_TEST(test_weather_widget_active_other_rows);
     RUN_TEST(test_weather_interval_less_than_zero);
     RUN_TEST(test_save_weather_simulation_or_null);

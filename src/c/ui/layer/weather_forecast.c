@@ -11,7 +11,6 @@
 #include "../ui_state.h"
 
 #define FORECAST_POINTS_PER_HOUR 4
-#define MAX_FORECAST_POINTS (FORECAST_POINTS_PER_HOUR * 24)
 #define NUM_GRAPH_SERIES 2
 
 static const int s_rain_scale_steps[] = {25, 50, 100, 250, 500, 1000};
@@ -142,40 +141,6 @@ void weather_forecast_tick_update() {
     }
 }
 
-static void update_layer_settings(WeatherForecastLayerData *data) {
-    const Theme *theme = theme_get_theme();
-    data->series_configs[1].default_color = theme->WeatherTextColor;
-    data->forecast_graph.config.axis.tick_color_x = theme->WeatherAxisTickColor;
-
-#if defined(PBL_COLOR)
-    data->temperature_color_stops[0] = (GraphColorStop){.value = -10, .color = theme->ForecastTempColorM10};
-    data->temperature_color_stops[1] = (GraphColorStop){.value = 0, .color = theme->ForecastTempColor0};
-    data->temperature_color_stops[2] = (GraphColorStop){.value = 10, .color = theme->ForecastTempColor10};
-    data->temperature_color_stops[3] = (GraphColorStop){.value = 20, .color = theme->ForecastTempColor20};
-    data->temperature_color_stops[4] = (GraphColorStop){.value = 30, .color = theme->ForecastTempColor30};
-    data->temperature_color_stops[5] = (GraphColorStop){.value = 40, .color = theme->ForecastTempColor40};
-
-    data->rain_color_stops[0] = (GraphColorStop){.value = 0, .color = theme->ForecastRainColor0};
-    data->rain_color_stops[1] = (GraphColorStop){.value = 3, .color = theme->ForecastRainColor3};
-    data->rain_color_stops[2] = (GraphColorStop){.value = 10, .color = theme->ForecastRainColor10};
-    data->rain_color_stops[3] = (GraphColorStop){.value = 50, .color = theme->ForecastRainColor50};
-    data->rain_color_stops[4] = (GraphColorStop){.value = 100, .color = theme->ForecastRainColor100};
-#endif
-}
-
-void weather_forecast_layer_update_settings() {
-    for (int i = 0; i < ui_state_get_row_count(); i++) {
-        if (ui_state_get_widget_id(i) == WIDGET_WEATHER_FORECAST) {
-            Layer *layer = ui_state_get_layer(i);
-            if (layer) {
-                WeatherForecastLayerData *data = layer_get_data(layer);
-                update_layer_settings(data);
-                layer_mark_dirty(layer);
-            }
-        }
-    }
-}
-
 Layer *create_weather_forecast_layer(LayerBuilder builder) {
     Layer *layer = layer_factory_create_custom_layer_with_data(builder, update_proc, sizeof(WeatherForecastLayerData));
     if (layer == NULL) {
@@ -185,6 +150,8 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
 
     WeatherForecastLayerData *data = layer_get_data(layer);
     data->last_rendered_indicator_x = -1;
+
+    const Theme *theme = theme_get_theme();
 
     // Rain Y-axis scaling
     data->y_axis_scaling_configs[0] = (GraphYAxisScalingConfig){
@@ -200,8 +167,20 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
         .has_y_axis_range = false,
     };
 
-    // Initialize color stops in data struct
-    update_layer_settings(data);
+#if defined(PBL_COLOR)
+    data->temperature_color_stops[0] = (GraphColorStop){.value = -10, .color = theme->ForecastTempColorM10};
+    data->temperature_color_stops[1] = (GraphColorStop){.value = 0, .color = theme->ForecastTempColor0};
+    data->temperature_color_stops[2] = (GraphColorStop){.value = 10, .color = theme->ForecastTempColor10};
+    data->temperature_color_stops[3] = (GraphColorStop){.value = 20, .color = theme->ForecastTempColor20};
+    data->temperature_color_stops[4] = (GraphColorStop){.value = 30, .color = theme->ForecastTempColor30};
+    data->temperature_color_stops[5] = (GraphColorStop){.value = 40, .color = theme->ForecastTempColor40};
+
+    data->rain_color_stops[0] = (GraphColorStop){.value = 0, .color = theme->ForecastRainColor0};
+    data->rain_color_stops[1] = (GraphColorStop){.value = 3, .color = theme->ForecastRainColor3};
+    data->rain_color_stops[2] = (GraphColorStop){.value = 10, .color = theme->ForecastRainColor10};
+    data->rain_color_stops[3] = (GraphColorStop){.value = 50, .color = theme->ForecastRainColor50};
+    data->rain_color_stops[4] = (GraphColorStop){.value = 100, .color = theme->ForecastRainColor100};
+#endif
 
     // Rain series config
     data->series_configs[0] = (GraphSeriesConfig){
@@ -212,7 +191,7 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
         .dither_fill_colors = true,
         .suppress_exact_zero_value = true,
         .interpolate_color_stops = true,
-        .default_color = theme_get_theme()->WeatherTextColor,
+        .default_color = theme->WeatherTextColor,
 #if defined(PBL_COLOR)
         .color_stops = data->rain_color_stops,
         .color_stop_count = 5,
@@ -232,7 +211,7 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
         .dither_fill_colors = false,
         .suppress_exact_zero_value = false,
         .interpolate_color_stops = true,
-        .default_color = theme_get_theme()->WeatherTextColor,
+        .default_color = theme->WeatherTextColor,
 #if defined(PBL_COLOR)
         .color_stops = data->temperature_color_stops,
         .color_stop_count = 6,
@@ -248,7 +227,7 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
         .series_count = NUM_GRAPH_SERIES,
         .axis = {
             .tick_interval_x = FORECAST_POINTS_PER_HOUR,
-            .tick_color_x = theme_get_theme()->WeatherAxisTickColor,
+            .tick_color_x = theme->WeatherAxisTickColor,
             .tick_length_y = 3,
         }
     };
