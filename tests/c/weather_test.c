@@ -56,7 +56,7 @@ int dotted_text_layer_get_content_width(DottedTextLayer *layer) { return 10; }
 static char s_shown_texts[8][16];
 static int s_shown_text_count = 0;
 
-void dotted_text_layer_set_text(DottedTextLayer *layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *layer, const char *text) {
     if (s_shown_text_count < 8) {
         snprintf(s_shown_texts[s_shown_text_count++], sizeof(s_shown_texts[0]), "%s", text ? text : "");
     }

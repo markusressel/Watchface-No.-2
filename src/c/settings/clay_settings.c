@@ -303,14 +303,14 @@ bool clay_layout_contains(const WidgetId widget) {
     return false;
 }
 
-ClaySettings *clay_delete_saved_settings() {
+static ClaySettings *clay_delete_saved_settings() {
     persist_delete(SETTINGS_KEY);
     persist_delete(SETTINGS_VERSION_KEY);
     persist_delete(PERSIST_KEY_APP_VERSION);
     return clay_reset_to_default_settings(clay_get_settings());
 }
 
-ClaySettings *internal_load_settings() {
+static ClaySettings *internal_load_settings() {
     // Start out with the default settings
     ClaySettings *settings = clay_get_settings();
     settings = clay_reset_to_default_settings(settings);

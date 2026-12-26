@@ -55,7 +55,7 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds);
 //
 // @param dotted_text_layer  the layer you want to set the text to
 // @param text               the text to set
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text);
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text);
 
 
 // Use this method to set the text color for the layer
@@ -82,8 +82,8 @@ void dotted_text_layer_set_rendering_mode(
 // This scales dot size, dot gaps, and spacing between characters.
 //
 // @param dotted_text_layer  the layer you want to set the color to
-// @param scale              the scale factor to set (> 0.0f)
-void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale);
+// @param scale_factor       the scale factor to set (> 0.0f)
+void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale_factor);
 
 // Override spacing between adjacent characters.
 // unit:

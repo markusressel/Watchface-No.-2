@@ -51,22 +51,26 @@ static void load_forecast(const uint32_t first_key, const uint32_t second_key, i
     if (count <= 0) {
         return;
     }
-    const int first_count = count > FORECAST_VALUES_PER_KEY ? FORECAST_VALUES_PER_KEY : count;
-    persist_read_data(first_key, values, first_count * sizeof(int));
-    if (count > first_count) {
-        persist_read_data(second_key, values + first_count, (count - first_count) * sizeof(int));
+    if (count <= FORECAST_VALUES_PER_KEY) {
+        persist_read_data(first_key, values, count * sizeof(int));
+        return;
     }
+    const int remaining_count = count - FORECAST_VALUES_PER_KEY;
+    persist_read_data(first_key, values, FORECAST_VALUES_PER_KEY * sizeof(int));
+    persist_read_data(second_key, values + FORECAST_VALUES_PER_KEY, remaining_count * sizeof(int));
 }
 
 static void save_forecast(const uint32_t first_key, const uint32_t second_key, const int *values, const int count) {
     if (count <= 0) {
         return;
     }
-    const int first_count = count > FORECAST_VALUES_PER_KEY ? FORECAST_VALUES_PER_KEY : count;
-    persist_write_data(first_key, values, first_count * sizeof(int));
-    if (count > first_count) {
-        persist_write_data(second_key, values + first_count, (count - first_count) * sizeof(int));
+    if (count <= FORECAST_VALUES_PER_KEY) {
+        persist_write_data(first_key, values, count * sizeof(int));
+        return;
     }
+    const int remaining_count = count - FORECAST_VALUES_PER_KEY;
+    persist_write_data(first_key, values, FORECAST_VALUES_PER_KEY * sizeof(int));
+    persist_write_data(second_key, values + FORECAST_VALUES_PER_KEY, remaining_count * sizeof(int));
 }
 
 static void restore_saved_weather_data() {
@@ -131,7 +135,7 @@ static int update_interval_minutes() {
     return interval_mins > 0 ? interval_mins : 15;
 }
 
-void weather_delete_persisted_data() {
+static void weather_delete_persisted_data() {
     if (!persist_exists(WEATHER_DATA_KEY)) {
         return;
     }
@@ -168,6 +172,21 @@ void weather_init_data() {
             weather_clear_data();
         }
     }
+}
+
+static void weather_request_update() {
+    if (!is_weather_widget_active()) {
+        APP_LOG(APP_LOG_LEVEL_DEBUG, "Skipping weather update request: no weather widget active.");
+        return;
+    }
+
+    if (!phone_connection_is_connected()) {
+        APP_LOG(APP_LOG_LEVEL_INFO, "Skipping weather update: Phone not connected.");
+        return;
+    }
+
+    APP_LOG(APP_LOG_LEVEL_INFO, "Requesting weather update from the phone...");
+    app_messaging_request_weather();
 }
 
 void weather_check_and_request_update() {
@@ -286,21 +305,6 @@ static void save_current_weather_data(WeatherData *weather_data) {
     free(persisted);
     weather_data->is_dirty = false;
     APP_LOG(APP_LOG_LEVEL_DEBUG, "saved fragmented weather data");
-}
-
-void weather_request_update() {
-    if (!is_weather_widget_active()) {
-        APP_LOG(APP_LOG_LEVEL_DEBUG, "Skipping weather update request: no weather widget active.");
-        return;
-    }
-
-    if (!phone_connection_is_connected()) {
-        APP_LOG(APP_LOG_LEVEL_INFO, "Skipping weather update: Phone not connected.");
-        return;
-    }
-
-    APP_LOG(APP_LOG_LEVEL_INFO, "Requesting weather update from the phone...");
-    app_messaging_request_weather();
 }
 
 static void cancel_update_timer() {

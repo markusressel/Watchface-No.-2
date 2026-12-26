@@ -54,7 +54,7 @@ static int indicator_x(const WeatherForecastLayerData *data, const GRect bounds)
 static void update_proc(Layer *layer, GContext *ctx) {
     WeatherForecastLayerData *data = layer_get_data(layer);
     const GRect bounds = layer_get_bounds(layer);
-    WeatherData *weather_data = weather_get_data();
+    const WeatherData *weather_data = weather_get_data();
     const int max_points = max_forecast_points();
 
     // Update rain data

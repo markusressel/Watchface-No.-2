@@ -138,7 +138,7 @@ void update_battery_bar() {
 }
 
 Layer *create_battery_bar_layer(LayerBuilder builder) {
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     int original_width = builder.bounds.size.w;
     int new_width = (original_width * settings->BatteryWidth) / 100;
     if (new_width < 1) {

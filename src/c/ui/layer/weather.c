@@ -78,10 +78,10 @@ static void weather_layer_update_proc(Layer *layer, GContext *ctx) {
 static void update_weather_for_layer(Layer *weather_container_layer) {
     WeatherLayerData *layer_data = layer_get_data(weather_container_layer);
     const WeatherData *weather_data = weather_get_data();
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     Theme *theme = theme_get_theme();
 
-    int slot_configs[3] = {
+    const int slot_configs[3] = {
         settings->WeatherSlot1,
         settings->WeatherSlot2,
         settings->WeatherSlot3
@@ -147,7 +147,7 @@ Layer *create_weather_layer(LayerBuilder builder) {
     );
     WeatherLayerData *data = layer_get_data(container);
 
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     Theme *theme = theme_get_theme();
     LayerBuilder child_builder = layer_builder_from_rect(container, GRect(0, 0, builder.bounds.size.w, builder.bounds.size.h));
 

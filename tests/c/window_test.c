@@ -10,7 +10,7 @@ WatchLayout *watch_layout_get_layout() { return NULL; }
 // Order of the calls while reloading the layout
 static char s_calls[8];
 static void record_call(char call) { s_calls[strlen(s_calls)] = call; }
-void build_layout_from_settings(ClaySettings *settings) { record_call('b'); }
+void build_layout_from_settings(const ClaySettings *settings) { record_call('b'); }
 
 #include "../../src/c/ui/theme.h"
 void apply_theme_from_settings(ClaySettings *settings, Window *window) { record_call('t'); }

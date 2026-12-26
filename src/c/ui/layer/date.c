@@ -28,7 +28,7 @@ typedef struct DateLayerData {
 static void date_layer_update_proc(Layer *layer, GContext *ctx) {
     DateLayerData *data = layer_get_data(layer);
     GRect bounds = layer_get_bounds(layer);
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
 
     // 1. Calculate metrics and dynamic spacing
     // The spacing has to match the dots drawn by the parts, which use the pixel perfect mode
@@ -105,9 +105,9 @@ static void update_date_for_layer(Layer *container_layer) {
 
     // Get a tm structure
     time_t temp = time(NULL);
-    struct tm *tick_time = localtime(&temp);
+    const struct tm *tick_time = localtime(&temp);
 
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     Theme *theme = theme_get_theme();
 
     // 1. Set text on active parts
@@ -191,7 +191,7 @@ Layer *create_date_layer(LayerBuilder builder) {
     );
     DateLayerData *data = layer_get_data(container);
 
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     LayerBuilder child_builder = layer_builder_from_rect(container, GRect(0, 0, builder.bounds.size.w, builder.bounds.size.h));
 
     for (int i = 0; i < DATE_PART_COUNT; i++) {

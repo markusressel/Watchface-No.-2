@@ -24,7 +24,7 @@ DottedTextLayer *layer_factory_create_dotted_text_layer(
     dotted_text_layer_set_horizontal_alignment(layer, horizontal_alignment);
     dotted_text_layer_set_vertical_alignment(layer, vertical_alignment);
     if (initial_text) {
-        dotted_text_layer_set_text(layer, (char *) initial_text);
+        dotted_text_layer_set_text(layer, initial_text);
     }
 
     layer_add_child(builder.parent, layer);

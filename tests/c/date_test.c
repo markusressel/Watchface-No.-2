@@ -34,7 +34,7 @@ static DottedTextLayer *s_mock_month_layer = NULL;
 static DottedTextLayer *s_mock_sep2_layer = NULL;
 static DottedTextLayer *s_mock_year_layer = NULL;
 
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     char *dest = NULL;
     size_t size = 0;
     if (dotted_text_layer == s_mock_weekday_layer) {

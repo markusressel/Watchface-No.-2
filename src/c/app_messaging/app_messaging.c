@@ -209,15 +209,15 @@ static int parse_forecast_tuple_to_array(const Tuple *tuple, int *destination, c
 }
 
 static void process_weather_data(
-    Tuple *temp_cur_tuple,
-    Tuple *temp_min_tuple,
-    Tuple *temp_max_tuple,
-    Tuple *condition_tuple,
-    Tuple *rain_next_hour_tuple,
-    Tuple *rain_pop_percent_tuple,
-    Tuple *temp_forecast_encoded_tuple,
-    Tuple *rain_forecast_encoded_tuple,
-    Tuple *forecast_start_ts_tuple
+    const Tuple *temp_cur_tuple,
+    const Tuple *temp_min_tuple,
+    const Tuple *temp_max_tuple,
+    const Tuple *condition_tuple,
+    const Tuple *rain_next_hour_tuple,
+    const Tuple *rain_pop_percent_tuple,
+    const Tuple *temp_forecast_encoded_tuple,
+    const Tuple *rain_forecast_encoded_tuple,
+    const Tuple *forecast_start_ts_tuple
 ) {
     weather_init_data(); // Ensure initialized flag is set if it wasn't already
     WeatherData *weatherData = weather_get_data();
@@ -287,17 +287,17 @@ static bool is_weather_key(uint32_t key) {
 }
 
 static void handle_weather_message(DictionaryIterator *iterator) {
-    Tuple *temp_cur_tuple = NULL;
-    Tuple *temp_min_tuple = NULL;
-    Tuple *temp_max_tuple = NULL;
-    Tuple *condition_tuple = NULL;
-    Tuple *rain_next_hour_tuple = NULL;
-    Tuple *rain_pop_percent_tuple = NULL;
-    Tuple *temp_forecast_encoded_tuple = NULL;
-    Tuple *rain_forecast_encoded_tuple = NULL;
-    Tuple *forecast_start_ts_tuple = NULL;
+    const Tuple *temp_cur_tuple = NULL;
+    const Tuple *temp_min_tuple = NULL;
+    const Tuple *temp_max_tuple = NULL;
+    const Tuple *condition_tuple = NULL;
+    const Tuple *rain_next_hour_tuple = NULL;
+    const Tuple *rain_pop_percent_tuple = NULL;
+    const Tuple *temp_forecast_encoded_tuple = NULL;
+    const Tuple *rain_forecast_encoded_tuple = NULL;
+    const Tuple *forecast_start_ts_tuple = NULL;
 
-    for (Tuple *t = dict_read_first(iterator); t != NULL; t = dict_read_next(iterator)) {
+    for (const Tuple *t = dict_read_first(iterator); t != NULL; t = dict_read_next(iterator)) {
         uint32_t key = t->key;
 
         if (key == MESSAGE_KEY_WEATHER_TEMPERATURE_CURRENT) {
@@ -483,7 +483,7 @@ static void handle_settings_message(DictionaryIterator *iterator) {
 }
 
 static void inbox_received_callback(DictionaryIterator *iterator, void *context) {
-    Tuple *first = dict_read_first(iterator);
+    const Tuple *first = dict_read_first(iterator);
     if (first == NULL) {
         return;
     }

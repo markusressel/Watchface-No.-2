@@ -23,7 +23,7 @@ void dotted_text_layer_set_horizontal_alignment(DottedTextLayer *layer, Horizont
 void dotted_text_layer_set_vertical_alignment(DottedTextLayer *layer, VerticalAlignment alignment) {
 }
 
-void dotted_text_layer_set_text(DottedTextLayer *layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *layer, const char *text) {
 }
 
 void dotted_text_layer_destroy(DottedTextLayer *layer) { free(layer); }

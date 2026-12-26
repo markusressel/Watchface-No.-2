@@ -7,9 +7,6 @@
 void status_layer_update() {
 }
 
-void weather_request_update() {
-}
-
 static int s_weather_check_request_update_calls = 0;
 void weather_check_and_request_update() {
     s_weather_check_request_update_calls++;

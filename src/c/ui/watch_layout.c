@@ -14,7 +14,7 @@ static int scaled_dimension(int value, float scale_factor) {
 }
 
 static int pixel_row_height_for_scale(WidgetId widget, float scale_factor) {
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     int base_dot_height = settings->DotHeight;
     int base_gap_vertical = settings->DotVerticalGap;
 
@@ -48,7 +48,7 @@ static void compute_auto_row_heights(
         available = layout->row_count;
     }
 
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
     const int base_h = settings->DotHeight;
     const int base_g = settings->DotVerticalGap;
     const int base_std_total_h = (5 * base_h) + (4 * base_g);
@@ -116,7 +116,7 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 ) {
     const GRect screen = layer_get_bounds(window_layer);
-    ClaySettings *settings = clay_get_settings();
+    const ClaySettings *settings = clay_get_settings();
 
     int row_heights[WATCH_LAYOUT_MAX_ROWS] = {0};
     int gap_padding = 0;
@@ -154,7 +154,7 @@ LayerBuilder watch_layout_make_builder(
     return layer_builder_from_rect(window_layer, bounds);
 }
 
-void build_layout_from_settings(ClaySettings *settings) {
+void build_layout_from_settings(const ClaySettings *settings) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "build_layout_from_settings");
 
     int row_count = settings->LayoutRowCount;

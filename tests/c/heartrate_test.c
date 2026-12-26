@@ -21,7 +21,7 @@ Theme *theme_get_theme() { return &s_theme; }
 
 // DottedTextLayer mocks
 static char s_last_dotted_text[32];
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     if (text) strncpy(s_last_dotted_text, text, sizeof(s_last_dotted_text));
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}

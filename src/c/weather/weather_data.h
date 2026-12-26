@@ -25,8 +25,6 @@ void weather_init_data();
 
 void weather_check_and_request_update();
 
-void weather_request_update();
-
 // start requesting weather updates periodically, if the layout contains any weather widget
 void weather_start_updates();
 

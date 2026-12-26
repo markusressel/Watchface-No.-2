@@ -27,6 +27,6 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 );
 
-void build_layout_from_settings(ClaySettings *settings);
+void build_layout_from_settings(const ClaySettings *settings);
 
 WatchLayout *watch_layout_get_layout();

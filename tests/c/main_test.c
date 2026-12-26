@@ -21,7 +21,7 @@ void ui_state_init(Window *window) {}
 void ui_state_deinit() {}
 
 #include "../../src/c/ui/watch_layout.h"
-void build_layout_from_settings(ClaySettings *settings) {}
+void build_layout_from_settings(const ClaySettings *settings) {}
 
 #include "../../src/c/app_messaging/app_messaging.h"
 void app_messaging_initialize() {}

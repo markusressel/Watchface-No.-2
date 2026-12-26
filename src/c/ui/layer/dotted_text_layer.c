@@ -146,7 +146,7 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds) {
     return dotted_text_layer;
 }
 
-void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, char *text) {
+void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *text) {
     if (!dotted_text_layer) {
         APP_LOG(APP_LOG_LEVEL_ERROR, "DottedTextLayer is NULL!");
         return;
@@ -342,7 +342,7 @@ int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) {
         return 0;
     }
 
-    DottedTextLayerData *data = get_layer_data(dotted_text_layer);
+    const DottedTextLayerData *data = get_layer_data(dotted_text_layer);
     if (!data->text) {
         return 0;
     }
