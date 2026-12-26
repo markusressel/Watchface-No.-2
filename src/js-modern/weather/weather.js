@@ -88,6 +88,48 @@ export function cacheWeatherData(weatherData) {
 }
 
 /**
+ * Converts a time of an Open-Meteo response to a unix timestamp.
+ * @param {number|string} time - A unix timestamp (timeformat=unixtime), or an ISO 8601 string (the bundled simulation
+ * data). Strings without a timezone are local to the location of the forecast.
+ * @param {number} utcOffsetSeconds - The UTC offset of the location of the forecast.
+ * @returns {number} The unix timestamp in seconds.
+ */
+function parseOpenMeteoTime(time, utcOffsetSeconds) {
+    if (typeof time === 'number') {
+        return time;
+    }
+    const hasTimezone = /(Z|[+-]\d{2}:?\d{2})$/.test(time);
+    if (hasTimezone) {
+        return Math.floor(Date.parse(time) / 1000);
+    }
+    return Math.floor(Date.parse(time + 'Z') / 1000) - utcOffsetSeconds;
+}
+
+/**
+ * Fills the gaps in a series of temperatures, because the watch expects one value for every 15 minutes.
+ * Gaps are interpolated, missing values at the start are set to the first known one. The series ends with the last
+ * known value.
+ * @param {Array<number|null>|undefined} values - The temperatures, null if missing.
+ * @returns {number[]} The temperatures without gaps, empty if none is known.
+ */
+function fillMissingTemperatures(values) {
+    const filled = [];
+    let previousIndex = -1;
+    (values || []).forEach((value, index) => {
+        if (typeof value !== 'number') {
+            return;
+        }
+        const previous = previousIndex >= 0 ? filled[previousIndex] : value;
+        for (let i = previousIndex + 1; i < index; i++) {
+            filled[i] = previous + (value - previous) * (i - previousIndex) / (index - previousIndex);
+        }
+        filled[index] = value;
+        previousIndex = index;
+    });
+    return filled;
+}
+
+/**
  * Processes OpenMeteo API payload and returns WeatherData.
  * @param json {object}
  * @param sourceLabel {string}
@@ -109,11 +151,23 @@ export function processOpenMeteoPayload(json, sourceLabel) {
         return null;
     }
 
-    // Convert ISO time strings to UTC timestamps (seconds)
-    const dts = [];
-    for (let i = 0; i < times.length; i++) {
-        dts.push(Math.floor(new Date(times[i]).getTime() / 1000));
+    const claySettings = config.getClaySettings();
+    let temperatures = [];
+    if (claySettings.WeatherUseApparentTemp) {
+        temperatures = fillMissingTemperatures(data.apparent_temperature);
     }
+    if (temperatures.length === 0) {
+        temperatures = fillMissingTemperatures(data.temperature_2m);
+    }
+    if (temperatures.length === 0) {
+        logger.info('No temperature data available from ' + sourceLabel + '.');
+        return null;
+    }
+    const precipitation = data.precipitation || [];
+
+    const dts = times
+        .slice(0, temperatures.length)
+        .map(time => parseOpenMeteoTime(time, json.utc_offset_seconds || 0));
 
     const nowUtc = Math.floor(Date.now() / 1000);
     let currentIndex = 0;
@@ -127,43 +181,16 @@ export function processOpenMeteoPayload(json, sourceLabel) {
         }
     }
 
-    const claySettings = config.getClaySettings();
-    const useApparent = !!claySettings.WeatherUseApparentTemp;
-    let tempField = useApparent ? 'apparent_temperature' : 'temperature_2m';
-    if (!data[tempField]) {
-        tempField = 'temperature_2m';
-    }
-    if (!data[tempField]) {
-        logger.info('No temperature data available in ' + tempField + ' from ' + sourceLabel + '.');
-        return null;
-    }
-
     const forecastPointCount = (parseInt(claySettings.SliderWeatherForecastPreviewHoursCount, 10) || 6) * 4;
     const limit = Math.min(dts.length, forecastPointCount);
+    const forecastTemperatures = temperatures.slice(0, limit);
 
-    // Determine min/max over the forecast window
-    let minTemp = null;
-    let maxTemp = null;
-
-    for (let i = 0; i < limit; i++) {
-        const t = data[tempField][i];
-        if (typeof t === 'number') {
-            if (minTemp === null || t < minTemp) minTemp = t;
-            if (maxTemp === null || t > maxTemp) maxTemp = t;
-        }
-    }
-
-    if (minTemp === null) minTemp = data[tempField][currentIndex] || 0;
-    if (maxTemp === null) maxTemp = data[tempField][currentIndex] || 0;
-
-    const timezoneOffsetSeconds = json.utc_offset_seconds || 0;
-
-    const temperatureCurrent = Math.round(data[tempField][currentIndex]);
-    const temperatureMin = Math.round(minTemp);
-    const temperatureMax = Math.round(maxTemp);
+    const temperatureCurrent = Math.round(temperatures[currentIndex]);
+    const temperatureMin = Math.round(Math.min(...forecastTemperatures));
+    const temperatureMax = Math.round(Math.max(...forecastTemperatures));
 
     const conditions = ''; // Ignore for now
-    const rainMm = data.precipitation[currentIndex] || 0;
+    const rainMm = precipitation[currentIndex] || 0;
     const popPercent = 0; // Not available in minutely_15
 
     logger.info('Current Temperature is ' + temperatureCurrent);
@@ -171,15 +198,12 @@ export function processOpenMeteoPayload(json, sourceLabel) {
     logger.info('Max Temperature is ' + temperatureMax);
     logger.info('Rain from selected entry (mm/h): ' + rainMm + ', pop (%): ' + popPercent);
 
-    const forecastStartTimestamp = limit > 0 ? dts[0] : 0;
+    const forecastStartTimestamp = dts[0];
 
-    const temperatureForecastSeries = [];
-    const rainForecastSeries = [];
-
-    for (let i = 0; i < limit; i++) {
-        temperatureForecastSeries.push(Math.round(data[tempField][i]));
-        rainForecastSeries.push(appMessaging.encodeDecimalAsInt(data.precipitation[i], 1));
-    }
+    const temperatureForecastSeries = forecastTemperatures.map(temperature => Math.round(temperature));
+    const rainForecastSeries = forecastTemperatures.map(
+        (_, i) => appMessaging.encodeDecimalAsInt(precipitation[i], 1)
+    );
 
     logger.info('Temperature forecast series: ' + temperatureForecastSeries);
     logger.info('Rain forecast series: ' + rainForecastSeries);

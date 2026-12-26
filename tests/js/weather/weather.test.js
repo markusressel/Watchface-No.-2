@@ -240,6 +240,92 @@ describe('weather.js', () => {
     });
 
 
+    describe('processOpenMeteoPayload timestamps', () => {
+        const START = 1678881600; // March 15, 2023 12:00:00 PM UTC
+
+        const startTimestampOf = (time, utcOffsetSeconds) => weather.processOpenMeteoPayload({
+            "minutely_15": {"time": time, "temperature_2m": [7], "precipitation": [0]},
+            "utc_offset_seconds": utcOffsetSeconds
+        }, 'test_source').WEATHER_FORECAST_START_TS;
+
+        test.each([[0], [32400], [-18000]])('unix timestamps are UTC, whatever the offset (%p)', offset => {
+            expect(startTimestampOf([START], offset)).toBe(START);
+        });
+
+        // Whatever the timezone of the machine running this is, it can't match all of these
+        test.each([
+            ['2023-03-15T12:00', 0],
+            ['2023-03-15T21:00', 32400],
+            ['2023-03-15T07:00', -18000],
+        ])('%p is local to the location (offset %p), not to the phone', (time, offset) => {
+            expect(startTimestampOf([time], offset)).toBe(START);
+        });
+
+        test('a time with an explicit timezone ignores the offset', () => {
+            expect(startTimestampOf(['2023-03-15T12:00:00Z'], 32400)).toBe(START);
+            expect(startTimestampOf(['2023-03-15T13:00:00+01:00'], 32400)).toBe(START);
+        });
+    });
+
+    describe('processOpenMeteoPayload with missing values', () => {
+        const START = 1678881600;
+        const process = (temperatures, precipitation, extra = {}) => {
+            Date.now = jest.fn(() => START * 1000);
+            return weather.processOpenMeteoPayload({
+                "minutely_15": {
+                    "time": temperatures.map((_, i) => START + i * 900),
+                    "temperature_2m": temperatures,
+                    "precipitation": precipitation,
+                    ...extra
+                },
+                "utc_offset_seconds": 0
+            }, 'test_source');
+        };
+
+        test('interpolates gaps in the temperatures', () => {
+            const result = process([10, null, null, 16], [0, 0, 0, 0]);
+            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('10,12,14,16');
+            expect(result.WEATHER_TEMPERATURE_MIN).toBe(10);
+        });
+
+        test('uses the next temperature if the first ones are missing', () => {
+            const result = process([null, null, 16, 17], [0, 0, 0, 0]);
+            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('16,16,16,17');
+            expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(16);
+            expect(result.WEATHER_FORECAST_START_TS).toBe(START);
+        });
+
+        test('ends the forecast where the temperatures end', () => {
+            const result = process([15, 16, null, null], [0.1, 0.2, 0.3, 0.4]);
+            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('15,16');
+            expect(result.WEATHER_RAIN_FORECAST_MM_X10_ENCODED).toBe('1,2');
+        });
+
+        test('returns null if there is no temperature at all', () => {
+            expect(process([null, null], [0, 0])).toBeNull();
+        });
+
+        test('falls back to temperature_2m if all apparent temperatures are missing', () => {
+            const result = process([15, 16], [0, 0], {"apparent_temperature": [null, null]});
+            expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(15);
+        });
+
+        test('treats missing precipitation as dry', () => {
+            expect(process([15, 16], [null, 0.4]).WEATHER_RAIN_FORECAST_MM_X10_ENCODED).toBe('0,4');
+            expect(process([15, 16], undefined).WEATHER_RAIN_FORECAST_MM_X10_ENCODED).toBe('0,0');
+        });
+    });
+
+    test('processOpenMeteoPayload handles the bundled simulation data', () => {
+        const timeline = require('../../../src/js-modern/weather/mock/timeline.json');
+
+        const result = weather.processOpenMeteoPayload(timeline, 'simulation');
+
+        // 2026-06-21T22:30 in Berlin (UTC+2)
+        expect(result.WEATHER_FORECAST_START_TS).toBe(Date.UTC(2026, 5, 21, 20, 30) / 1000);
+        expect(result.WEATHER_TEMP_FORECAST_ENCODED.split(',')).toHaveLength(24);
+    });
+
     test('sendWeatherToWatch', () => {
         const exampleData = new WeatherData(
             7, 7, 9, 'Clouds', 0.5, 20, [7, 8, 9, 12], [5, 12, 1, 0], 1678886400

@@ -28,16 +28,16 @@ export function encodeNumberArray(values) {
 }
 
 /**
- * Encodes a decimal number into an integer by multiplying by a specified number of decimal places and rounding.
+ * Encodes a decimal number into an integer by shifting the decimal point by the given number of places and rounding.
  * This allows us to send decimal values in an integer format, which is necessary because Pebble's AppMessage system does not support floating-point numbers.
  * @param {number|null} value - The number to convert.
  * @param {number} decimalPlaces - The number of decimal places to encode.
- * @returns {number} The converted integer value.
+ * @returns {number} The converted integer value, 0 if there is no value.
  */
 export function encodeDecimalAsInt(value, decimalPlaces) {
     if (typeof value !== 'number') {
         return 0;
     }
 
-    return Math.round(value * (decimalPlaces * 10));
+    return Math.round(value * Math.pow(10, decimalPlaces));
 }
