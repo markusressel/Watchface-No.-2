@@ -44,7 +44,7 @@ Layer *create_heartrate_layer(LayerBuilder builder) {
         dotted_text_layer_set_scale_factor(heartrate_layer, clay_get_settings()->DotScaleFactor);
     }
 
-    s_heartrate_bpm = health_service_peek_current_value(HealthMetricHeartRateBPM);
+    // The health listener owns the value: it restores the persisted one and updates this layer once it is registered
     update_heartrate_for_layer(heartrate_layer);
 
     return heartrate_layer;

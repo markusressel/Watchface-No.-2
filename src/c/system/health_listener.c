@@ -99,8 +99,10 @@ void register_health_event_listener() {
 
     // Attempt to subscribe 
     if (!health_service_events_subscribe(health_handler, NULL)) {
-        APP_LOG(APP_LOG_LEVEL_ERROR, "Health not available!");
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to subscribe to health events!");
+        return;
     }
+    registered = true;
     APP_LOG(APP_LOG_LEVEL_DEBUG, "registering health listener");
 
     if (persist_exists(PERSIST_KEY_LAST_HEARTRATE)) {
@@ -114,12 +116,14 @@ void register_health_event_listener() {
         s_heartrate_bpm = current_hr;
     }
 
-    s_step_count = health_service_peek_current_value(HealthMetricStepCount);
+    s_step_count = health_service_sum_today(HealthMetricStepCount);
 
     APP_LOG(APP_LOG_LEVEL_DEBUG, "stepcount: %d", s_step_count);
     APP_LOG(APP_LOG_LEVEL_DEBUG, "heartrate: %d", s_heartrate_bpm);
 
-    registered = true;
+    // The layers were created before the values were loaded
+    update_stepcount();
+    update_heartrate();
 #else
     APP_LOG(APP_LOG_LEVEL_ERROR, "Health not available!");
 #endif

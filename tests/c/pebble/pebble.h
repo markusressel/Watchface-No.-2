@@ -611,7 +611,7 @@ static inline void health_service_events_unsubscribe() {
 
 static inline int health_service_peek_current_value(HealthMetric metric) {
     if (metric == HealthMetricHeartRateBPM) return s_mock_heart_rate;
-    if (metric == HealthMetricStepCount) return s_mock_step_count;
+    // Like in the SDK: metrics that accumulate over time (e.g. the step count) have no current value
     return 0;
 }
 

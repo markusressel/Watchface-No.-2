@@ -13,10 +13,15 @@ ClaySettings s_settings;
 ClaySettings *clay_get_settings() { return &s_settings; }
 
 // Mock dependencies
+static int s_displayed_step_count;
+static int s_displayed_heartrate;
+
 void update_stepcount() {
+    s_displayed_step_count = s_step_count;
 }
 
 void update_heartrate() {
+    s_displayed_heartrate = s_heartrate_bpm;
 }
 
 #include "../../src/c/system/health_listener.c"
@@ -29,6 +34,8 @@ void setUp(void) {
     s_mock_heart_rate = 0;
     s_heartrate_bpm = 0;
     s_step_count = 0;
+    s_displayed_step_count = -1;
+    s_displayed_heartrate = -1;
 
     // By default, enable a health widget so tests register correctly
     memset(&s_settings, 0, sizeof(ClaySettings));
@@ -49,6 +56,9 @@ void test_register_health_event_listener(void) {
     TEST_ASSERT_TRUE(registered);
     TEST_ASSERT_EQUAL_INT(70, s_heartrate_bpm);
     TEST_ASSERT_EQUAL_INT(1000, s_step_count);
+    // The layers already exist at this point, so they need an update
+    TEST_ASSERT_EQUAL_INT(70, s_displayed_heartrate);
+    TEST_ASSERT_EQUAL_INT(1000, s_displayed_step_count);
 }
 
 void test_unregister_health_event_listener(void) {
@@ -173,9 +183,14 @@ void test_health_unregister_not_registered(void) {
 void test_health_subscribe_failure(void) {
     s_mock_health_subscribe_success = false;
     register_health_event_listener();
-    TEST_ASSERT_NULL(s_health_handler);
-    // Clean up
+    const bool registered_after_failure = registered;
     s_mock_health_subscribe_success = true;
+    TEST_ASSERT_NULL(s_health_handler);
+    TEST_ASSERT_FALSE(registered_after_failure);
+
+    // The next attempt must not be skipped
+    register_health_event_listener();
+    TEST_ASSERT_NOT_NULL(s_health_handler);
 }
 
 void test_health_handler_unhandled_events(void) {
