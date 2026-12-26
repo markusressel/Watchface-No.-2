@@ -30,6 +30,7 @@ FAILURE_LOG = re.compile(r"App fault!|pkjs> \w*Error: ")
 TIMEOUT_SECONDS = 90
 # Keep watching for crashes for a moment
 SETTLE_SECONDS = 5
+SCREENSHOT_ATTEMPTS = 3
 
 
 def wait_for_app(process, lines):
@@ -62,6 +63,23 @@ def wait_for_app(process, lines):
     return f"not in the log after {TIMEOUT_SECONDS} s: {', '.join(sorted(missing))}" if missing else None
 
 
+def take_screenshot(platform, lines):
+    """Returns whether it worked. The pebble tool sometimes crashes when several emulators run, so it gets a few attempts."""
+    screenshot = os.path.join(SCREENSHOT_DIR, f"{platform}.png")
+    for attempt in range(SCREENSHOT_ATTEMPTS):
+        if attempt > 0:
+            time.sleep(2)
+        try:
+            subprocess.run(
+                ["pebble", "screenshot", "--no-open", "--emulator", platform, screenshot],
+                check=True, capture_output=True, text=True, timeout=60,
+            )
+            return True
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+            lines.append(f"Screenshot failed (attempt {attempt + 1}): {e} {e.stderr or ''}")
+    return False
+
+
 def run_platform(platform, bundle):
     """Returns the platform, the problem (None if everything is fine) and the log of the watch."""
     lines = []
@@ -76,14 +94,7 @@ def run_platform(platform, bundle):
         process.terminate()
         process.wait()
 
-    screenshot = os.path.join(SCREENSHOT_DIR, f"{platform}.png")
-    try:
-        subprocess.run(
-            ["pebble", "screenshot", "--no-open", "--emulator", platform, screenshot],
-            check=True, capture_output=True, text=True, timeout=60,
-        )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
-        lines.append(f"Screenshot failed: {e} {e.stderr or ''}")
+    if not take_screenshot(platform, lines):
         problem = problem or "taking a screenshot failed"
     return platform, problem, lines
 
