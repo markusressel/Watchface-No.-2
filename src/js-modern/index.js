@@ -45,6 +45,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
 
 // Whether settings have been sent since the launch, so the ones of an earlier launch don't have to be sent again
 let hasSentSettings = false;
+let isSendingSettings = false;
 
 /**
  * Sends settings to the watch, and remembers whether it received them. If not, they are sent again at the next launch.
@@ -54,12 +55,14 @@ let hasSentSettings = false;
  */
 function sendSettingsToWatch(settingsDictionary, onDone = () => {}) {
     hasSentSettings = true;
+    isSendingSettings = true;
     Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, true);
     sendDictToWatch(
         settingsDictionary,
         'Settings sent to Pebble successfully!',
         'Error sending settings to Pebble!',
         function (received) {
+            isSendingSettings = false;
             Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, !received);
             onDone();
         }
@@ -109,11 +112,16 @@ function sendPhoneReady(attemptsLeft = PHONE_READY_ATTEMPTS) {
 }
 
 /**
- * Sends all settings to the watch.
+ * Sends all settings to the watch, unless they are already on the way: the watch may repeat its request at launch.
  * @param {function(): void} [onDone] - Called after the message was received or failed.
  * @returns {void}
  */
 function sendAllSettings(onDone = () => {}) {
+    if (isSendingSettings) {
+        logger.info('The settings are already being sent.');
+        onDone();
+        return;
+    }
     const settingsJson = config.getClaySettings().toJSON();
     if (settingsJson) {
         sendSettingsToWatch(Clay.prepareSettingsForAppMessage(settingsJson), onDone);

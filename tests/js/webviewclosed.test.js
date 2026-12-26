@@ -173,6 +173,7 @@ describe('index.js webviewclosed', () => {
         store['settings-undelivered'] = 'true';
         trigger('ready', {});
         trigger('appmessage', {payload: {RequestSettings: 1}});
+        trigger('appmessage', {payload: {RequestSettings: 1}});
         expect(pendingMessages).toHaveLength(1);
         expect((await acknowledge()).PhoneReady).toBe(1);
         expect(pendingMessages).toHaveLength(1);
