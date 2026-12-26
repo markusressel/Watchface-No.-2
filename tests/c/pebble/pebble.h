@@ -104,18 +104,20 @@ typedef struct GColor {
 #define GColorMagenta   ((GColor){.argb = 0b11110011})
 #define GColorOrange    ((GColor){.argb = 0b11110100})
 #define GColorPurple    ((GColor){.argb = 0b11010010})
-#define GColorPictonBlue ((GColor){.argb = 0b11001011}) // Mock Picton Blue
+#define GColorPictonBlue ((GColor){.argb = 0b11011011}) // Mock Picton Blue
 #define GColorDarkGray   ((GColor){.argb = 0b11010101}) // Mock Dark Gray
-#define GColorBlueMoon   ((GColor){.argb = 0b11000110}) // Mock Blue Moon
+#define GColorBlueMoon   ((GColor){.argb = 0b11000111}) // Mock Blue Moon
+#define GColorCobaltBlue ((GColor){.argb = 0b11000110}) // Mock Cobalt Blue
 #define GColorChromeYellow ((GColor){.argb = 0b11111000}) // Mock Chrome Yellow
 #define GColorVividCerulean ((GColor){.argb = 0b11001011}) // Mock Vivid Cerulean
 #define GColorLightGray  ((GColor){.argb = 0b11101010}) // Mock Light Gray
 #define GColorDukeBlue   ((GColor){.argb = 0b11000010}) // Mock Duke Blue
+#define GColorOxfordBlue ((GColor){.argb = 0b11000001}) // Mock Oxford Blue
 #define GColorClear     ((GColor){.argb = 0b00000000}) // Mock GColorClear
 #define GColorPastelYellow ((GColor){.argb = 0b11111110})
 #define GColorMintGreen   ((GColor){.argb = 0b11101110})
-#define GColorBrilliantRose ((GColor){.argb = 0b11110010})
-#define GColorRajah       ((GColor){.argb = 0b11111010})
+#define GColorBrilliantRose ((GColor){.argb = 0b11110110})
+#define GColorRajah       ((GColor){.argb = 0b11111001})
 
 // Mock gcolor_equal function
 static inline bool gcolor_equal(GColor c1, GColor c2) {
@@ -611,7 +613,7 @@ static inline void health_service_events_unsubscribe() {
 
 static inline int health_service_peek_current_value(HealthMetric metric) {
     if (metric == HealthMetricHeartRateBPM) return s_mock_heart_rate;
-    if (metric == HealthMetricStepCount) return s_mock_step_count;
+    // Like in the SDK: metrics that accumulate over time (e.g. the step count) have no current value
     return 0;
 }
 
@@ -732,7 +734,8 @@ static inline int get_graphics_draw_line_call_count() { return s_graphics_draw_l
 typedef void Animation;
 typedef uint32_t AnimationProgress;
 #define ANIMATION_NORMALIZED_MAX 65535
-#define ANIMATION_DURATION_INFINITE 0xFFFFFFFF
+#define ANIMATION_DURATION_INFINITE UINT32_MAX
+#define ANIMATION_PLAY_COUNT_INFINITE UINT32_MAX
 
 typedef enum {
     AnimationCurveLinear,
@@ -747,15 +750,49 @@ typedef struct {
     AnimationUpdateImplementation update;
 } AnimationImplementation;
 
-static inline Animation *animation_create() { return (Animation *)malloc(1); }
-static inline void animation_destroy(Animation *animation) { if (animation) free(animation); }
+// Like in the SDK, animations are handles: unscheduling an animation destroys it automatically, and destroying one
+// also unschedules it. Only a single animation can exist at a time in this mock.
+static uintptr_t s_mock_animation_last_handle = 0;
+static bool s_mock_animation_exists = false;
+static uint32_t s_mock_animation_play_count = 1;
+static int s_mock_animation_invalid_destroy_count = 0;
+
+static inline bool mock_animation_is_valid(const Animation *animation) {
+    return s_mock_animation_exists && (uintptr_t) animation == s_mock_animation_last_handle;
+}
+
+static inline void mock_animation_reset() {
+    s_mock_animation_exists = false;
+    s_mock_animation_play_count = 1;
+    s_mock_animation_invalid_destroy_count = 0;
+}
+
+static inline Animation *animation_create() {
+    s_mock_animation_exists = true;
+    s_mock_animation_play_count = 1;
+    return (Animation *) ++s_mock_animation_last_handle;
+}
+
+static inline bool animation_destroy(Animation *animation) {
+    if (!mock_animation_is_valid(animation)) {
+        s_mock_animation_invalid_destroy_count++;
+        return false;
+    }
+    s_mock_animation_exists = false;
+    return true;
+}
+
 static inline void animation_set_duration(Animation *animation, uint32_t duration_ms) { (void)animation; (void)duration_ms; }
 static inline void animation_set_delay(Animation *animation, uint32_t delay_ms) { (void)animation; (void)delay_ms; }
 static inline void animation_set_curve(Animation *animation, AnimationCurve curve) { (void)animation; (void)curve; }
 static inline void animation_set_implementation(Animation *animation, AnimationImplementation *implementation) { (void)animation; (void)implementation; }
-static inline void animation_set_play_count(Animation *animation, uint32_t play_count) { (void)animation; (void)play_count; }
+static inline void animation_set_play_count(Animation *animation, uint32_t play_count) { (void)animation; s_mock_animation_play_count = play_count; }
 static inline void animation_schedule(Animation *animation) { (void)animation; }
-static inline void animation_unschedule(Animation *animation) { (void)animation; }
+static inline bool animation_unschedule(Animation *animation) {
+    if (!mock_animation_is_valid(animation)) return false;
+    s_mock_animation_exists = false;
+    return true;
+}
 
 // Clock mocks
 static bool s_clock_is_24h_style = true;

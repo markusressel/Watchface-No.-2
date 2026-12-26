@@ -1,6 +1,7 @@
 #include "battery_bar.h"
 
 #include "dotted_text_layer.h"
+#include "../graphics/dot_metrics.h"
 #include "../../system/battery.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
@@ -27,40 +28,7 @@ static Animation *charging_animation;
 static int s_battery_charging_animation_duration_ms = 2000;
 // delay between a full battery charging animation cycle
 static int s_battery_charging_animation_delay_ms = 600;
-static const int s_battery_charging_animation_repeat_count = ANIMATION_DURATION_INFINITE;
-
-static float auto_scale_for_height(
-    const ClaySettings *settings,
-    int available_height,
-    DottedTextRenderingMode mode
-) {
-    const int base_height = (5 * settings->DotHeight) + (4 * settings->DotVerticalGap);
-    if (base_height <= 0 || available_height <= 0) {
-        return 1.0f;
-    }
-
-    float scale = (float) available_height / (float) base_height;
-    if (scale <= 0.0f) {
-        return 1.0f;
-    }
-
-    if (mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-        // Calculate the total height with current scale using rounding.
-        int scaled_h = (int) ((float) settings->DotHeight * scale + 0.5f);
-        int scaled_g = (int) ((float) settings->DotVerticalGap * scale + 0.5f);
-        int total_h = 5 * scaled_h + 4 * scaled_g;
-
-        if (total_h > available_height) {
-            // Apply safe algebraic lower bound. Max error for 9 segments is 4.5 pixels.
-            scale = (float) (available_height - 4.5f) / (float) base_height;
-            if (scale <= 0.0f) {
-                scale = 0.1f;
-            }
-        }
-    }
-
-    return scale;
-}
+static const uint32_t s_battery_charging_animation_repeat_count = ANIMATION_PLAY_COUNT_INFINITE;
 
 static void draw_battery_fill(int percent) {
     s_current_battery_level = percent;
@@ -94,22 +62,17 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
     const DottedTextRenderingMode rendering_mode = data ? data->rendering_mode : DOTTED_TEXT_RENDERING_MODE_SUBPIXEL;
 
     ClaySettings *settings = clay_get_settings();
-    float scale_factor = settings->DotAutoScale
-                             ? auto_scale_for_height(settings, bounds.size.h, rendering_mode)
-                             : settings->DotScaleFactor;
-    if (scale_factor <= 0.0f) scale_factor = 1.0f;
-
-    float dw = (float) settings->DotWidth * scale_factor;
-    float dh = (float) settings->DotHeight * scale_factor;
-    float gh = (float) settings->DotHorizontalGap * scale_factor;
-    float gv = (float) settings->DotVerticalGap * scale_factor;
-
-    if (rendering_mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-        dw = (float) ((int) (dw + 0.5f));
-        dh = (float) ((int) (dh + 0.5f));
-        gh = (float) ((int) (gh + 0.5f));
-        gv = (float) ((int) (gv + 0.5f));
-    }
+    const DotMetrics dots = dot_metrics_scale(
+        dot_metrics_base_from_settings(settings),
+        settings->DotAutoScale,
+        settings->DotScaleFactor,
+        bounds.size.h,
+        rendering_mode
+    );
+    const float dw = dots.dot_width;
+    const float dh = dots.dot_height;
+    const float gh = dots.gap_horizontal;
+    const float gv = dots.gap_vertical;
 
     const float sx = dw + gh;
     const float sy = dh + gv;
@@ -178,11 +141,13 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
 }
 
 static void destroy_battery_charging_animation() {
-    animation_unschedule(charging_animation);
-
-    // destroy animation related data
+    // This also unschedules the animation. Don't call animation_unschedule() before: it already destroys the
+    // animation, which makes the handle invalid.
     animation_destroy(charging_animation);
     charging_animation = NULL;
+
+    // show the real level instead of the last animated one
+    s_current_battery_level = s_battery_level;
 }
 
 static void initialize_battery_charging_animation() {
@@ -199,7 +164,8 @@ static void initialize_battery_charging_animation() {
 }
 
 void ensure_battery_animation_state(void) {
-    if (s_battery_charging) {
+    // Without a visible battery bar the animation would only drain the battery
+    if (s_battery_charging && s_active_battery_layers > 0) {
         if (!charging_animation) {
             initialize_battery_charging_animation();
         }

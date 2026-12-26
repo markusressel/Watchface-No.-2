@@ -133,7 +133,12 @@ DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GC
     }
     return layer;
 }
-void layer_set_frame(Layer *layer, GRect frame) {}
+static int s_frame_x_day;
+static int s_frame_x_sep1;
+void layer_set_frame(Layer *layer, GRect frame) {
+    if (layer == s_mock_day_layer) s_frame_x_day = frame.origin.x;
+    if (layer == s_mock_sep1_layer) s_frame_x_sep1 = frame.origin.x;
+}
 
 #include <time.h>
 
@@ -149,6 +154,7 @@ static struct tm *mock_localtime(const time_t *t) {
     return &s_mock_tm_val;
 }
 
+#include "../../src/c/ui/graphics/dot_metrics.c"
 #define time mock_time
 #define localtime mock_localtime
 #include "../../src/c/ui/layer/date.c"
@@ -403,6 +409,24 @@ void test_date_layer_create_auto_scale(void) {
     destroy_date_layer(layer);
 }
 
+void test_date_spacing_matches_pixel_perfect_dots(void) {
+    // The mocked layer is 168px high. 5 * 5 + 4 * 5 = 45 allows a scale of 3.73, but the rounded dots would be too
+    // high then: (5 + 4) * 19 = 171. So the parts are drawn with a scale of (168 - 4.5) / 45 = 3.63.
+    s_settings.DotAutoScale = true;
+    s_settings.DotWidth = 5;
+    s_settings.DotHeight = 5;
+    s_settings.DotHorizontalGap = 5;
+    s_settings.DotVerticalGap = 5;
+    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 168) };
+    Layer *layer = create_date_layer(builder);
+
+    date_layer_update_proc(layer, NULL);
+
+    // 10px is the mocked content width, the characters are separated by 2 dots of 18px
+    TEST_ASSERT_EQUAL_INT(10 + 2 * 18, s_frame_x_sep1 - s_frame_x_day);
+    destroy_date_layer(layer);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_date_layer_create_destroy);
@@ -417,5 +441,6 @@ int main() {
     RUN_TEST(test_update_date_format_unpadded_with_weekday_lowercase);
     RUN_TEST(test_update_date_format_unpadded_no_leading_zeros);
     RUN_TEST(test_date_layer_create_auto_scale);
+    RUN_TEST(test_date_spacing_matches_pixel_perfect_dots);
     return UNITY_END();
 }

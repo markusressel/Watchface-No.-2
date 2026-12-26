@@ -5,6 +5,7 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/theme.h"
 #include "dotted_text_layer.h"
+#include "../graphics/dot_metrics.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
 
@@ -30,20 +31,14 @@ static void date_layer_update_proc(Layer *layer, GContext *ctx) {
     ClaySettings *settings = clay_get_settings();
 
     // 1. Calculate metrics and dynamic spacing
-    float scale_factor = 1.0f;
-    if (settings->DotAutoScale) {
-        int base_height = (5 * settings->DotHeight) + (4 * settings->DotVerticalGap);
-        if (base_height > 0) {
-            scale_factor = (float) bounds.size.h / (float) base_height;
-        }
-    } else {
-        scale_factor = settings->DotScaleFactor;
-    }
-    if (scale_factor <= 0.0f) {
-        scale_factor = 1.0f;
-    }
-
-    float dot_width = (float) settings->DotWidth * scale_factor;
+    // The spacing has to match the dots drawn by the parts, which use the pixel perfect mode
+    const float dot_width = dot_metrics_scale(
+        dot_metrics_base_from_settings(settings),
+        settings->DotAutoScale,
+        settings->DotScaleFactor,
+        bounds.size.h,
+        DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+    ).dot_width;
     int char_spacing = (int) (2.0f * dot_width + 0.5f);
     if (char_spacing < 1) {
         char_spacing = 1;

@@ -609,7 +609,9 @@ static Glyph glyph_for_char(const char character, const int digit_size) {
         const int size_idx = (digit_size == 5) ? 2 : ((digit_size == 4) ? 1 : 0);
         glyph = s_numbers[size_idx][character - '0'];
     } else {
-        glyph = s_chars[(int) character];
+        // char can be signed or unsigned, depending on the platform
+        const unsigned char index = (unsigned char) character;
+        glyph = index < sizeof(s_chars) / sizeof(s_chars[0]) ? s_chars[index] : s_default;
     }
 
     if (glyph.width == 0) {
@@ -640,6 +642,9 @@ int pixel_matrix_drawer_draw_char(
     if (mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
         dot_width = (float) ((int) (dot_width + 0.5f));
         dot_height = (float) ((int) (dot_height + 0.5f));
+        // Dots without a size would be invisible
+        if (dot_width < 1.0f) dot_width = 1.0f;
+        if (dot_height < 1.0f) dot_height = 1.0f;
         gap_size_horizontal = (float) ((int) (gap_size_horizontal + 0.5f));
         gap_size_vertical = (float) ((int) (gap_size_vertical + 0.5f));
     }
