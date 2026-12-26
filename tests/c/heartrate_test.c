@@ -17,9 +17,6 @@ static Theme s_theme = {
 };
 Theme *theme_get_theme() { return &s_theme; }
 
-// health_listener.h variables
-int s_heartrate_bpm = 0;
-int s_step_count = 0;
 #include "../../src/c/system/health_listener.h"
 
 // DottedTextLayer mocks
@@ -43,7 +40,6 @@ DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GC
 
 // Use the real listener to test the launch and layout reload sequence
 void update_stepcount() {}
-#undef EXTERN
 #include "../../src/c/system/health_listener.c"
 
 void setUp(void) {

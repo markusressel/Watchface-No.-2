@@ -19,7 +19,9 @@ static Theme s_theme = {
 Theme *theme_get_theme() { return &s_theme; }
 
 // health_listener.h mocks
-int s_step_count = 0;
+static int s_step_count = 0;
+int health_get_step_count() { return s_step_count; }
+void health_refresh_step_count() { s_step_count = s_mock_step_count; }
 
 // DottedTextLayer mocks
 static char s_last_dotted_text[32];

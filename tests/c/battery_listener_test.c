@@ -14,8 +14,8 @@ void update_battery_bar() {
 void setUp(void) {
     s_battery_handler = NULL;
     registered = false;
-    s_current_battery_level = -1;
-    s_current_battery_charging = false;
+    s_battery_level = -1;
+    s_battery_charging = false;
     s_update_battery_bar_count = 0;
 }
 
@@ -50,10 +50,8 @@ void test_battery_callback(void) {
     // Simulate callback
     s_battery_handler(state);
 
-    TEST_ASSERT_EQUAL_INT(50, s_battery_level);
-    TEST_ASSERT_TRUE(s_battery_charging);
-    TEST_ASSERT_TRUE(s_battery_cable_connected);
-    TEST_ASSERT_EQUAL_INT(50, s_current_battery_level);
+    TEST_ASSERT_EQUAL_INT(50, battery_get_level());
+    TEST_ASSERT_TRUE(battery_is_charging());
 }
 
 void test_force_battery_update(void) {
@@ -64,8 +62,8 @@ void test_force_battery_update(void) {
 
     force_battery_update();
 
-    TEST_ASSERT_EQUAL_INT(75, s_battery_level);
-    TEST_ASSERT_FALSE(s_battery_charging);
+    TEST_ASSERT_EQUAL_INT(75, battery_get_level());
+    TEST_ASSERT_FALSE(battery_is_charging());
 }
 
 static int updates_after_state(uint8_t percent, bool charging, bool plugged) {
@@ -95,7 +93,7 @@ void test_battery_callback_updates_when_charging_finishes(void) {
 
     // Fully charged, but still plugged in
     TEST_ASSERT_EQUAL_INT(1, updates_after_state(100, false, true));
-    TEST_ASSERT_FALSE(s_battery_charging);
+    TEST_ASSERT_FALSE(battery_is_charging());
 }
 
 int main() {

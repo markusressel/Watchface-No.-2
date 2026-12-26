@@ -1,10 +1,6 @@
 #include "unity/unity.h"
 #include <pebble.h>
 
-// Define variables that would otherwise be extern
-int s_heartrate_bpm;
-int s_step_count;
-
 #include "../../src/c/system/health_listener.h"
 
 #include "../../src/c/settings/clay_settings.h"
@@ -16,11 +12,11 @@ static int s_displayed_step_count;
 static int s_displayed_heartrate;
 
 void update_stepcount() {
-    s_displayed_step_count = s_step_count;
+    s_displayed_step_count = health_get_step_count();
 }
 
 void update_heartrate() {
-    s_displayed_heartrate = s_heartrate_bpm;
+    s_displayed_heartrate = health_get_heartrate();
 }
 
 #include "../../src/c/system/health_listener.c"

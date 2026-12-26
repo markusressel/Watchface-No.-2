@@ -20,6 +20,8 @@ Theme *theme_get_theme() { return &s_theme; }
 // battery.h mocks
 int s_battery_level = 100;
 bool s_battery_charging = false;
+int battery_get_level() { return s_battery_level; }
+bool battery_is_charging() { return s_battery_charging; }
 
 
 #include "ui_state_mock.h"

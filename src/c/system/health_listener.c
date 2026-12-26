@@ -1,5 +1,4 @@
 #include <pebble.h>
-#define EXTERN
 #include "health_listener.h"
 #include "../ui/layer/stepcount.h"
 #include "../ui/layer/heartrate.h"
@@ -7,6 +6,22 @@
 #include "../settings/clay_settings.h"
 
 static bool registered = false;
+
+static int s_heartrate_bpm = 0;
+static int s_step_count = 0;
+
+int health_get_heartrate() {
+    return s_heartrate_bpm;
+}
+
+int health_get_step_count() {
+    return s_step_count;
+}
+
+void health_refresh_step_count() {
+    s_step_count = health_service_sum_today(HealthMetricStepCount);
+    APP_LOG(APP_LOG_LEVEL_DEBUG, "stepcount: %d", s_step_count);
+}
 
 #if defined(PBL_HEALTH)
 static void health_handler(HealthEventType event, void *context) {
@@ -18,9 +33,7 @@ static void health_handler(HealthEventType event, void *context) {
             if (hr_sig > 0) {
                 s_heartrate_bpm = hr_sig;
             }
-            s_step_count = health_service_sum_today(HealthMetricStepCount);
-
-            APP_LOG(APP_LOG_LEVEL_DEBUG, "stepcount: %d", s_step_count);
+            health_refresh_step_count();
 
             update_stepcount();
             update_heartrate();
@@ -28,9 +41,7 @@ static void health_handler(HealthEventType event, void *context) {
         case HealthEventMovementUpdate:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventMovementUpdate event");
 
-            s_step_count = health_service_sum_today(HealthMetricStepCount);
-
-            APP_LOG(APP_LOG_LEVEL_DEBUG, "stepcount: %d", s_step_count);
+            health_refresh_step_count();
 
             update_stepcount();
             break;
@@ -50,9 +61,7 @@ static void health_handler(HealthEventType event, void *context) {
             break;
         case HealthEventMetricAlert:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventMetricAlert event");
-            s_step_count = health_service_sum_today(HealthMetricStepCount);
-
-            APP_LOG(APP_LOG_LEVEL_DEBUG, "stepcount: %d", s_step_count);
+            health_refresh_step_count();
 
             update_stepcount();
             break;
@@ -96,9 +105,7 @@ void register_health_event_listener() {
         s_heartrate_bpm = current_hr;
     }
 
-    s_step_count = health_service_sum_today(HealthMetricStepCount);
-
-    APP_LOG(APP_LOG_LEVEL_DEBUG, "stepcount: %d", s_step_count);
+    health_refresh_step_count();
     APP_LOG(APP_LOG_LEVEL_DEBUG, "heartrate: %d", s_heartrate_bpm);
 
     // The layers were created before the values were loaded

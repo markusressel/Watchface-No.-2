@@ -12,10 +12,11 @@
 static void update_heartrate_for_layer(DottedTextLayer *heartrate_layer) {
     static char s_buffer[16];
 
-    if (s_heartrate_bpm <= 0) {
+    const int heartrate = health_get_heartrate();
+    if (heartrate <= 0) {
         snprintf(s_buffer, sizeof(s_buffer), "--");
     } else {
-        snprintf(s_buffer, sizeof(s_buffer), "%d", s_heartrate_bpm);
+        snprintf(s_buffer, sizeof(s_buffer), "%d", heartrate);
     }
 
     dotted_text_layer_set_text(heartrate_layer, s_buffer);

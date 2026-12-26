@@ -2,7 +2,7 @@
 
 #include "dotted_text_layer.h"
 #include "../graphics/dot_metrics.h"
-#include "../../system/battery.h"
+#include "../../system/battery_listener.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
@@ -40,7 +40,8 @@ static void draw_battery_fill(int percent) {
 static void batteryChargingAnimUpdate(Animation *animation, const AnimationProgress progress) {
     const int progress_percent = (progress * 100 / ANIMATION_NORMALIZED_MAX);
     // calculate animation fill rate
-    const int fill_percent = s_battery_level + (progress_percent * (100 - s_battery_level) / 100);
+    const int level = battery_get_level();
+    const int fill_percent = level + (progress_percent * (100 - level) / 100);
 
     draw_battery_fill(fill_percent);
 }
@@ -140,7 +141,7 @@ static void destroy_battery_charging_animation() {
     charging_animation = NULL;
 
     // show the real level instead of the last animated one
-    s_current_battery_level = s_battery_level;
+    s_current_battery_level = battery_get_level();
 }
 
 static void initialize_battery_charging_animation() {
@@ -158,7 +159,7 @@ static void initialize_battery_charging_animation() {
 
 void ensure_battery_animation_state(void) {
     // Without a visible battery bar the animation would only drain the battery
-    if (s_battery_charging && s_active_battery_layers > 0) {
+    if (battery_is_charging() && s_active_battery_layers > 0) {
         if (!charging_animation) {
             initialize_battery_charging_animation();
         }
@@ -174,7 +175,7 @@ void update_battery_bar() {
     ensure_battery_animation_state();
 
     // update current battery level
-    s_current_battery_level = s_battery_level;
+    s_current_battery_level = battery_get_level();
 
     // Update all battery layers (and redraw)
     ui_state_for_each_layer(WIDGET_BATTERY_BAR, layer_mark_dirty);
