@@ -138,8 +138,8 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6.
 - **Dependencies**: NO external dependencies allowed in the final JS bundle, except for `@rebble/clay` for the config page. Babel transpiles modern features, but do not add new
   `npm` packages to the logic.
 - **Clay events**: `index.js` handles `showConfiguration` and `webviewclosed` itself (`autoHandleEvents: false`), because
-  the watch drops messages while it is busy: send several messages one after the other with the `onDone` callback of
-  `sendDictToWatch()`.
+  the settings have to reach the watch before the weather. The watch drops messages while it is busy: always send with
+  `sendDictToWatch()`, which queues them.
 - **Launch**: The phone acknowledges messages of the watch before its JavaScript runs, but they are lost. So `index.js`
   sends `PhoneReady`, and the watch then repeats all requests that were not answered.
 - **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.

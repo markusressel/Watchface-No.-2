@@ -12,6 +12,7 @@ const FETCH_RETRIES = 2;
 const FETCH_RETRY_DELAY_MS = 60 * 1000;
 
 let retryTimer = null;
+let runningFetches = 0;
 
 export class WeatherData {
 
@@ -326,7 +327,8 @@ function fetchAndSendWeather(latitude, longitude, isFallback, retriesLeft) {
         })
         .catch(e => {
             logger.error((isFallback ? 'Error in weather fetch process (fallback location): ' : 'Error in weather fetch process: ') + e);
-        });
+        })
+        .then(() => runningFetches--);
 }
 
 /**
@@ -364,6 +366,7 @@ export function getWeather(retriesLeft = FETCH_RETRIES) {
 
     if (!navigator.geolocation) {
         if (isRunningInEmulator()) {
+            runningFetches++;
             logger.warn('navigator.geolocation is not available. Using fallback coordinates (Berlin).');
             fetchAndSendWeather(52.5200, 13.4050, true, retriesLeft);
         } else {
@@ -372,6 +375,7 @@ export function getWeather(retriesLeft = FETCH_RETRIES) {
         return;
     }
 
+    runningFetches++;
     navigator.geolocation.getCurrentPosition(
         function (pos) {
             fetchAndSendWeather(pos.coords.latitude, pos.coords.longitude, false, retriesLeft);
@@ -382,6 +386,7 @@ export function getWeather(retriesLeft = FETCH_RETRIES) {
                 fetchAndSendWeather(52.5200, 13.4050, true, retriesLeft);
             } else {
                 logger.error('Error requesting location: ' + (err ? err.message : 'unknown'));
+                runningFetches--;
                 scheduleRetry(retriesLeft);
             }
         },
@@ -397,4 +402,16 @@ export function getWeather(retriesLeft = FETCH_RETRIES) {
  */
 export function oneDecimalToInt(value) {
     return appMessaging.encodeDecimalAsInt(value, 1)
+}
+
+/**
+ * Answers a request of the watch for the weather. The watch may repeat it while the weather is still being fetched.
+ * @returns {void}
+ */
+export function answerWeatherRequest() {
+    if (runningFetches > 0) {
+        logger.info('The weather is already being fetched.');
+        return;
+    }
+    getWeather();
 }

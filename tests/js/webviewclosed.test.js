@@ -60,6 +60,11 @@ describe('index.js webviewclosed', () => {
         require('../../src/js-modern/index');
     });
 
+    const relaunch = () => {
+        listeners = {};
+        jest.resetModules();
+        require('../../src/js-modern/index');
+    };
     const trigger = (event, e) => listeners[event].forEach(callback => callback(e));
     const save = (settings, encode = false) => {
         const response = JSON.stringify(settings);
@@ -151,14 +156,41 @@ describe('index.js webviewclosed', () => {
         await acknowledge(false);
         await acknowledge();
 
+        relaunch();
         trigger('ready', {});
         expect((await acknowledge()).PhoneReady).toBe(1);
         expect(pendingMessages).toHaveLength(1);
         expect((await acknowledge())['Theme:0']).toBe('DARK');
 
+        relaunch();
         trigger('ready', {});
         expect((await acknowledge()).PhoneReady).toBe(1);
         expect(pendingMessages).toHaveLength(0);
+    });
+
+    test('sends the settings once if the watch requests them during the launch', async () => {
+        store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        store['settings-undelivered'] = 'true';
+        trigger('ready', {});
+        trigger('appmessage', {payload: {RequestSettings: 1}});
+        expect(pendingMessages).toHaveLength(1);
+        expect((await acknowledge()).PhoneReady).toBe(1);
+        expect(pendingMessages).toHaveLength(1);
+        expect((await acknowledge())['Theme:0']).toBe('DARK');
+        expect(pendingMessages).toHaveLength(0);
+    });
+
+    test('fetches the weather once if the watch repeats the request', async () => {
+        store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        trigger('appmessage', {payload: {RequestWeatherData: 1}});
+        trigger('appmessage', {payload: {RequestWeatherData: 1}});
+        await flushPromises();
+        expect(requestedUrls).toHaveLength(1);
+        expect(isWeather(await acknowledge())).toBe(true);
+
+        trigger('appmessage', {payload: {RequestWeatherData: 1}});
+        await flushPromises();
+        expect(requestedUrls).toHaveLength(2);
     });
 
     test('answers a request for settings and weather one after the other', async () => {

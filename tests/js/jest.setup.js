@@ -41,6 +41,9 @@ function getFormattedTimestamp() {
 
 // Intercept before each test
 beforeEach(() => {
+    // Timers only fire when a test asks for it. Real ones, like the retries of the weather, would keep Jest running.
+    jest.useFakeTimers({doNotFake: ['Date', 'setImmediate', 'nextTick', 'queueMicrotask', 'performance', 'hrtime']});
+
     // 1. Define how each log level should look
     const logConfigs = [
         {method: 'log', emoji: '🟢', color: colors.green, label: 'info'},
