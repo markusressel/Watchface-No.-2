@@ -208,6 +208,35 @@ void test_apply_theme_from_settings_default(void) {
 }
 
 
+// The luminance decides how black and white watches draw a color. Red and dark gray would be black.
+void test_dark_colors_are_visible_on_black_and_white_watches(void) {
+    ClaySettings settings;
+    memset(&settings, 0, sizeof(ClaySettings));
+    strcpy(settings.ThemeValue, THEME_DARK_STR);
+    apply_theme_from_settings(&settings, NULL);
+    const Theme *theme = theme_get_theme();
+
+#if defined(PBL_COLOR)
+    const GColor red = GColorRed;
+    const GColor dark_gray = GColorDarkGray;
+#else
+    const GColor red = GColorWhite;
+    const GColor dark_gray = GColorWhite;
+#endif
+    TEST_ASSERT_EQUAL_HEX(red.argb, theme->BatteryLowColor.argb);
+    TEST_ASSERT_EQUAL_HEX(red.argb, theme->WeatherMaxTempColor.argb);
+    TEST_ASSERT_EQUAL_HEX(red.argb, theme_visible_color(GColorRed).argb);
+    TEST_ASSERT_EQUAL_HEX(dark_gray.argb, theme->WeatherAxisTickColor.argb);
+    TEST_ASSERT_EQUAL_HEX(GColorLightGray.argb, theme->WeatherSeparatorColor.argb);
+    // The color of the background hides something on purpose
+    TEST_ASSERT_EQUAL_HEX(GColorBlack.argb, theme_visible_color(GColorBlack).argb);
+
+    strcpy(settings.ThemeValue, THEME_LIGHT_STR);
+    apply_theme_from_settings(&settings, NULL);
+    TEST_ASSERT_EQUAL_HEX(GColorRed.argb, theme->BatteryLowColor.argb);
+    TEST_ASSERT_EQUAL_HEX(GColorRed.argb, theme_visible_color(GColorRed).argb);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_set_theme_dark);
@@ -217,5 +246,6 @@ int main() {
     RUN_TEST(test_apply_theme_from_settings_dark);
     RUN_TEST(test_apply_theme_from_settings_custom);
     RUN_TEST(test_apply_theme_from_settings_default);
+    RUN_TEST(test_dark_colors_are_visible_on_black_and_white_watches);
     return UNITY_END();
 }

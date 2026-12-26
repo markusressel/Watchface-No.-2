@@ -11,7 +11,9 @@
 #include "../ui/layer/weather_forecast.h"
 
 // Requests for the phone. The outbox can only hold a single message, so requests are collected here, sent together in one
-// message and kept until the phone has acknowledged them.
+// message and kept until the phone has acknowledged them. The phone also acknowledges messages that arrive before its
+// JavaScript runs, which are lost. So requests are remembered until they are answered, and repeated when the phone
+// reports that it is ready.
 typedef enum PhoneRequest {
     PHONE_REQUEST_APP_READY = 1 << 0,
     PHONE_REQUEST_SETTINGS = 1 << 1,
@@ -20,9 +22,13 @@ typedef enum PhoneRequest {
 
 #define RETRY_DELAY_MIN_MS 1000
 #define RETRY_DELAY_MAX_MS (60 * 1000)
+// A weather request that isn't answered within this time is considered lost
+#define WEATHER_ANSWER_TIMEOUT_S 60
 
 static uint8_t s_pending_requests = 0;
 static uint8_t s_in_flight_requests = 0;
+static uint8_t s_unanswered_requests = 0;
+static time_t s_weather_request_time = 0;
 static AppTimer *s_retry_timer = NULL;
 static uint32_t s_retry_delay_ms = RETRY_DELAY_MIN_MS;
 
@@ -47,7 +53,8 @@ static void on_retry_timer(void *data) {
 
 /**
  * Try again later, with a delay that doubles after every failure (PebbleKit JS may not be ready yet).
- * When the maximum delay is reached only the settings request is kept, since nothing else would request them again.
+ * Gives up when the maximum delay is reached, since every attempt costs battery. The requests are repeated when the phone
+ * reports that it is ready, and the settings are also requested at the next launch.
  * While the phone is disconnected all requests are kept without a timer, see app_messaging_connection_changed().
  */
 static void schedule_retry() {
@@ -56,12 +63,12 @@ static void schedule_retry() {
     }
 
     if (s_retry_delay_ms >= RETRY_DELAY_MAX_MS) {
-        s_pending_requests &= PHONE_REQUEST_SETTINGS;
-        if (!s_pending_requests) {
-            APP_LOG(APP_LOG_LEVEL_WARNING, "Phone doesn't answer, giving up");
-            s_retry_delay_ms = RETRY_DELAY_MIN_MS;
-            return;
-        }
+        APP_LOG(APP_LOG_LEVEL_WARNING, "Phone doesn't answer, giving up");
+        s_unanswered_requests |= s_pending_requests & ~PHONE_REQUEST_APP_READY;
+        s_pending_requests = 0;
+        s_weather_request_time = 0;
+        s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+        return;
     }
 
     s_retry_timer = app_timer_register(s_retry_delay_ms, on_retry_timer, NULL);
@@ -118,6 +125,9 @@ void app_messaging_connection_changed(const bool connected) {
         send_pending_requests();
     } else {
         cancel_retry_timer();
+        // The answers may have been lost with the connection
+        s_pending_requests |= s_unanswered_requests;
+        s_unanswered_requests = 0;
     }
 }
 
@@ -135,7 +145,20 @@ void app_messaging_send_app_ready_and_request_settings() {
 }
 
 void app_messaging_request_weather() {
+    // Every reload of the layout asks for missing weather data, but the phone needs some time to get it
+    const time_t age = time(NULL) - s_weather_request_time;
+    if ((s_unanswered_requests & PHONE_REQUEST_WEATHER) && age >= 0 && age < WEATHER_ANSWER_TIMEOUT_S) {
+        APP_LOG(APP_LOG_LEVEL_DEBUG, "Weather has already been requested");
+        return;
+    }
+    s_weather_request_time = time(NULL);
     request_from_phone(PHONE_REQUEST_WEATHER);
+}
+
+static void handle_phone_ready() {
+    s_retry_delay_ms = RETRY_DELAY_MIN_MS;
+    cancel_retry_timer();
+    request_from_phone(s_unanswered_requests);
 }
 
 static int hex_to_int(const char *hex_str) {
@@ -474,6 +497,7 @@ static void handle_settings_message(DictionaryIterator *iterator) {
     }
 
     if (has_settings_update) {
+        s_unanswered_requests &= ~PHONE_REQUEST_SETTINGS;
         clay_sanitize_settings(settings);
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
@@ -488,7 +512,10 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
         return;
     }
 
-    if (is_weather_key(first->key)) {
+    if (first->key == MESSAGE_KEY_PhoneReady) {
+        handle_phone_ready();
+    } else if (is_weather_key(first->key)) {
+        s_unanswered_requests &= ~PHONE_REQUEST_WEATHER;
         handle_weather_message(iterator);
     } else {
         handle_settings_message(iterator);
@@ -508,6 +535,7 @@ static void outbox_failed_callback(DictionaryIterator *iterator, AppMessageResul
 
 static void outbox_sent_callback(DictionaryIterator *iterator, void *context) {
     APP_LOG(APP_LOG_LEVEL_INFO, "Outbox send success!");
+    s_unanswered_requests |= s_in_flight_requests & ~PHONE_REQUEST_APP_READY;
     s_in_flight_requests = 0;
     s_retry_delay_ms = RETRY_DELAY_MIN_MS;
     send_pending_requests();

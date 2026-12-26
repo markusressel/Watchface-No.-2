@@ -145,6 +145,60 @@ describe('index.js webviewclosed', () => {
         expect(isWeather(await acknowledge())).toBe(true);
     });
 
+    test('sends rejected settings again at the next launch, but only once', async () => {
+        save(SETTINGS);
+        await flushPromises();
+        await acknowledge(false);
+        await acknowledge();
+
+        trigger('ready', {});
+        expect((await acknowledge()).PhoneReady).toBe(1);
+        expect(pendingMessages).toHaveLength(1);
+        expect((await acknowledge())['Theme:0']).toBe('DARK');
+
+        trigger('ready', {});
+        expect((await acknowledge()).PhoneReady).toBe(1);
+        expect(pendingMessages).toHaveLength(0);
+    });
+
+    test('answers a request for settings and weather one after the other', async () => {
+        store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        trigger('appmessage', {payload: {RequestSettings: 1, RequestWeatherData: 1}});
+        await flushPromises();
+        expect(pendingMessages).toHaveLength(1);
+        expect((await acknowledge())['Theme:0']).toBe('DARK');
+        expect(pendingMessages).toHaveLength(1);
+        expect(isWeather(await acknowledge())).toBe(true);
+    });
+
+    test('fetches the weather again if the watch rejects it, but not forever', async () => {
+        jest.useFakeTimers({doNotFake: ['setImmediate']});
+        store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        trigger('appmessage', {payload: {RequestWeatherData: 1}});
+        for (let i = 0; i < 3; i++) {
+            await flushPromises();
+            expect(pendingMessages).toHaveLength(1);
+            await acknowledge(false);
+            jest.runAllTimers();
+        }
+        await flushPromises();
+        expect(pendingMessages).toHaveLength(0);
+        jest.useRealTimers();
+    });
+
+    test('fetches the weather again if the location is not available', async () => {
+        jest.useFakeTimers({doNotFake: ['setImmediate']});
+        store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        const locate = navigator.geolocation.getCurrentPosition;
+        navigator.geolocation.getCurrentPosition = (success, failure) => failure({message: 'timeout'});
+        trigger('appmessage', {payload: {RequestWeatherData: 1}});
+        navigator.geolocation.getCurrentPosition = locate;
+        jest.runAllTimers();
+        await flushPromises();
+        expect(isWeather(await acknowledge())).toBe(true);
+        jest.useRealTimers();
+    });
+
     test.each([[undefined], [''], ['CANCELLED'], ['%7Bbroken']])('ignores the response %p', async response => {
         store[SETTINGS_KEY] = '{"Theme":"DARK"}';
 

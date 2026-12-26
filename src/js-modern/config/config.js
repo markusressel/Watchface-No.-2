@@ -1,5 +1,6 @@
 import Settings from '../generated/settings';
 import Persistence, {StorageKeys} from '../persistence';
+import {logger} from '../logger';
 
 /**
  *
@@ -41,6 +42,7 @@ function loadSettingsFromPersistence() {
     try {
         return Persistence.getJson(StorageKeys.CLAY_SETTINGS_KEY) || {};
     } catch (e) {
+        logger.error('Could not load the stored settings, using the defaults: ' + e);
         return {};
     }
 }

@@ -2,7 +2,7 @@
 
 #include <pebble.h>
 #include "layer_factory.h"
-#include "../ui/layer/widget.h"
+#include "../settings/widget_id.h"
 #include "../settings/clay_settings.h"
 
 // A single row in the layout.

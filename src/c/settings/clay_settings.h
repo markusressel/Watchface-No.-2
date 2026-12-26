@@ -3,7 +3,7 @@
 #include <pebble.h>
 #include <stdbool.h>
 #include "persist_keys.h"
-#include "../ui/layer/widget.h"
+#include "widget_id.h"
 
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS

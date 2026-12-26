@@ -4,20 +4,105 @@ on:
     branches: [ master ]
   pull_request:
 
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the running checks. On master every commit is checked.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+# Every step is a recipe of the Justfile, so 'just check' runs the same checks locally.
 jobs:
-  build:
+  lint:
     runs-on: ubuntu-latest
-    env:
-      # pebble-tool 5.3 builds with CMake when a CMakeLists.txt exists. Ours is only there for
-      # CLion, the SDK builds with waf (wscript).
-      PEBBLE_USE_WAF: "1"
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: extractions/setup-just@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
+      # Also fails if package-lock.json doesn't match package.json
+      - run: npm ci
+      - run: just lint-c
+      - run: just lint-js
+        if: ${{ !cancelled() }}
+      - run: just lint-architecture
+        if: ${{ !cancelled() }}
+      - run: just lint-workflows
+        if: ${{ !cancelled() }}
+
+  test-c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@v4
+      - run: just test-c
+
+  test-js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@v4
+      - run: npm ci
+      - run: just test-js
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@v4
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install cppcheck (used within just build)
-        run: sudo apt-get update && sudo apt-get install -y cppcheck
-      - uses: spr4bhu/pebble-actions@v1
-        id: pebble
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck
+      - run: just setup
       - run: just release
-      - run: echo "Built with SDK ${{ steps.pebble.outputs.sdk-version }}"
-      - run: just test
+      - run: just check-bundle
+      # Lets reviewers install the pull request on their watch
+      - uses: actions/upload-artifact@v7
+        with:
+          name: watchface
+          path: build/*.pbw
+          retention-days: 14
+
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@v4
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install cppcheck and the libraries of the emulator
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cppcheck libsdl1.2debian libfdt1 xvfb
+      - run: just setup
+      - run: xvfb-run -a just smoke-test
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: build/screenshots
+          retention-days: 14
+
+  # The only check that branch protection has to require
+  ci-ok:
+    if: always()
+    needs: [ lint, test-c, test-js, build, smoke-test ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1

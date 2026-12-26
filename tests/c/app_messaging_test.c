@@ -6,6 +6,7 @@
 
 // Mock MESSAGE_KEYs
 uint32_t MESSAGE_KEY_AppReady = 1;
+uint32_t MESSAGE_KEY_PhoneReady = 110;
 uint32_t MESSAGE_KEY_RequestSettings = 2;
 uint32_t MESSAGE_KEY_RequestWeatherData = 109;
 uint32_t MESSAGE_KEY_Theme = 3;
@@ -94,7 +95,9 @@ WeatherData *weather_get_data() { return &s_test_weather_data; }
 #define s_test_settings (*clay_get_settings())
 
 // Mock main functions
+static int s_layout_reload_count = 0;
 void window_reload_layout(ClaySettings *settings, Window *window) {
+    s_layout_reload_count++;
 }
 
 Window *main_get_window() { return (Window *) 1; }
@@ -103,10 +106,14 @@ Window *main_get_window() { return (Window *) 1; }
 void weather_init_data() {
 }
 
+static int s_update_weather_count = 0;
 void update_weather() {
+    s_update_weather_count++;
 }
 
+static int s_update_weather_forecast_count = 0;
 void update_weather_forecast() {
+    s_update_weather_forecast_count++;
 }
 
 void reset_mock_dict() {
@@ -161,6 +168,7 @@ static void reset_messaging(void) {
             mock_timer_fire();
         }
     }
+    s_unanswered_requests = 0;
     s_mock_outbox_key_count = 0;
     s_app_message_outbox_send_count = 0;
 }
@@ -205,13 +213,17 @@ void test_inbox_received_settings_update(void) {
 }
 
 void test_inbox_received_row_count_uses_platform_limits(void) {
-    // Only emery supports more than 5 rows
+#if defined(PBL_PLATFORM_EMERY)
+    const int max_rows = 7;
+#else
+    const int max_rows = 5;
+#endif
     add_mock_int_tuple(MESSAGE_KEY_LayoutRowCount, 7);
     inbox_received_callback(NULL, NULL);
-    TEST_ASSERT_EQUAL_INT(5, s_test_settings.LayoutRowCount);
+    TEST_ASSERT_EQUAL_INT(max_rows, s_test_settings.LayoutRowCount);
 
     // The same value has to be shown after a restart
-    TEST_ASSERT_EQUAL_INT(5, clay_load_settings()->LayoutRowCount);
+    TEST_ASSERT_EQUAL_INT(max_rows, clay_load_settings()->LayoutRowCount);
 
     reset_mock_dict();
     add_mock_int_tuple(MESSAGE_KEY_LayoutRowCount, 1);
@@ -255,75 +267,86 @@ void test_inbox_received_settings_do_not_wrap(void) {
 // The config page is the authority for the settings
 #define CONFIG_PAGE_PATH "src/js-config/configPage.js"
 
-#define SETTINGS_KEY(name) {#name, &MESSAGE_KEY_##name}
+#define CONFIG_KEY(name) {#name, &MESSAGE_KEY_##name}
 static const struct {
     const char *name;
     const uint32_t *key;
 } s_settings_keys[] = {
-    SETTINGS_KEY(LayoutRowCount),
-    SETTINGS_KEY(Row0Widget),
-    SETTINGS_KEY(Row1Widget),
-    SETTINGS_KEY(Row2Widget),
-    SETTINGS_KEY(Row3Widget),
-    SETTINGS_KEY(Row4Widget),
-    SETTINGS_KEY(Row5Widget),
-    SETTINGS_KEY(Row6Widget),
-    SETTINGS_KEY(ShowSeconds),
-    SETTINGS_KEY(ShowYear),
-    SETTINGS_KEY(ShowWeekdayAbbreviation),
-    SETTINGS_KEY(WeekdayAbbreviationUppercase),
-    SETTINGS_KEY(DateZeroPadding),
-    SETTINGS_KEY(WeatherUseApparentTemp),
-    SETTINGS_KEY(WeatherSlot1),
-    SETTINGS_KEY(WeatherSlot2),
-    SETTINGS_KEY(WeatherSlot3),
-    SETTINGS_KEY(SliderWeatherForecastPreviewHoursCount),
-    SETTINGS_KEY(WeatherUpdateIntervalMinutes),
-    SETTINGS_KEY(LowBatteryThreshold),
-    SETTINGS_KEY(BatteryWidth),
-    SETTINGS_KEY(SliderDigitWidth),
-    SETTINGS_KEY(SliderDotWidth),
-    SETTINGS_KEY(SliderDotHeight),
-    SETTINGS_KEY(SliderDotHorizontalGap),
-    SETTINGS_KEY(SliderDotVerticalGap),
-    SETTINGS_KEY(ToggleDotAutoScale),
-    SETTINGS_KEY(SliderTimeRowRatioPercent),
-    SETTINGS_KEY(SliderDotScaleFactorPercent),
-    SETTINGS_KEY(Theme),
-    SETTINGS_KEY(BackgroundColor),
-    SETTINGS_KEY(TimeTextColor),
-    SETTINGS_KEY(DateTextColor),
-    SETTINGS_KEY(WeekdayTextColor),
-    SETTINGS_KEY(DateSeparatorColor),
-    SETTINGS_KEY(BatteryFrameColor),
-    SETTINGS_KEY(BatteryFillColor),
-    SETTINGS_KEY(BatteryLowColor),
-    SETTINGS_KEY(WeatherMaxTempColor),
-    SETTINGS_KEY(WeatherCurrentTempColor),
-    SETTINGS_KEY(WeatherMinTempColor),
-    SETTINGS_KEY(WeatherSeparatorColor),
-    SETTINGS_KEY(WeatherTextColor),
-    SETTINGS_KEY(WeatherAxisTickColor),
-    SETTINGS_KEY(WeatherIndicatorColor),
-    SETTINGS_KEY(ForecastTempColorM10),
-    SETTINGS_KEY(ForecastTempColor0),
-    SETTINGS_KEY(ForecastTempColor10),
-    SETTINGS_KEY(ForecastTempColor20),
-    SETTINGS_KEY(ForecastTempColor30),
-    SETTINGS_KEY(ForecastTempColor40),
-    SETTINGS_KEY(ForecastRainColor0),
-    SETTINGS_KEY(ForecastRainColor3),
-    SETTINGS_KEY(ForecastRainColor10),
-    SETTINGS_KEY(ForecastRainColor50),
-    SETTINGS_KEY(ForecastRainColor100),
-    SETTINGS_KEY(StepcountTextColor),
-    SETTINGS_KEY(HeartrateTextColor),
-    SETTINGS_KEY(WeatherUseSimulation),
+    CONFIG_KEY(LayoutRowCount),
+    CONFIG_KEY(Row0Widget),
+    CONFIG_KEY(Row1Widget),
+    CONFIG_KEY(Row2Widget),
+    CONFIG_KEY(Row3Widget),
+    CONFIG_KEY(Row4Widget),
+    CONFIG_KEY(Row5Widget),
+    CONFIG_KEY(Row6Widget),
+    CONFIG_KEY(ShowSeconds),
+    CONFIG_KEY(ShowYear),
+    CONFIG_KEY(ShowWeekdayAbbreviation),
+    CONFIG_KEY(WeekdayAbbreviationUppercase),
+    CONFIG_KEY(DateZeroPadding),
+    CONFIG_KEY(WeatherUseApparentTemp),
+    CONFIG_KEY(WeatherSlot1),
+    CONFIG_KEY(WeatherSlot2),
+    CONFIG_KEY(WeatherSlot3),
+    CONFIG_KEY(SliderWeatherForecastPreviewHoursCount),
+    CONFIG_KEY(WeatherUpdateIntervalMinutes),
+    CONFIG_KEY(LowBatteryThreshold),
+    CONFIG_KEY(BatteryWidth),
+    CONFIG_KEY(SliderDigitWidth),
+    CONFIG_KEY(SliderDotWidth),
+    CONFIG_KEY(SliderDotHeight),
+    CONFIG_KEY(SliderDotHorizontalGap),
+    CONFIG_KEY(SliderDotVerticalGap),
+    CONFIG_KEY(ToggleDotAutoScale),
+    CONFIG_KEY(SliderTimeRowRatioPercent),
+    CONFIG_KEY(SliderDotScaleFactorPercent),
+    CONFIG_KEY(Theme),
+    CONFIG_KEY(BackgroundColor),
+    CONFIG_KEY(TimeTextColor),
+    CONFIG_KEY(DateTextColor),
+    CONFIG_KEY(WeekdayTextColor),
+    CONFIG_KEY(DateSeparatorColor),
+    CONFIG_KEY(BatteryFrameColor),
+    CONFIG_KEY(BatteryFillColor),
+    CONFIG_KEY(BatteryLowColor),
+    CONFIG_KEY(WeatherMaxTempColor),
+    CONFIG_KEY(WeatherCurrentTempColor),
+    CONFIG_KEY(WeatherMinTempColor),
+    CONFIG_KEY(WeatherSeparatorColor),
+    CONFIG_KEY(WeatherTextColor),
+    CONFIG_KEY(WeatherAxisTickColor),
+    CONFIG_KEY(WeatherIndicatorColor),
+#if defined(PBL_COLOR)
+    CONFIG_KEY(ForecastTempColorM10),
+    CONFIG_KEY(ForecastTempColor0),
+    CONFIG_KEY(ForecastTempColor10),
+    CONFIG_KEY(ForecastTempColor20),
+    CONFIG_KEY(ForecastTempColor30),
+    CONFIG_KEY(ForecastTempColor40),
+    CONFIG_KEY(ForecastRainColor0),
+    CONFIG_KEY(ForecastRainColor3),
+    CONFIG_KEY(ForecastRainColor10),
+    CONFIG_KEY(ForecastRainColor50),
+    CONFIG_KEY(ForecastRainColor100),
+#endif
+    CONFIG_KEY(StepcountTextColor),
+    CONFIG_KEY(HeartrateTextColor),
+    CONFIG_KEY(WeatherUseSimulation),
 };
 #define SETTINGS_KEY_COUNT ((int) (sizeof(s_settings_keys) / sizeof(s_settings_keys[0])))
 
 // Settings that never reach the watch
 static const char *s_phone_only_keys[] = {"ClearWeatherCache"};
+
+// Black and white watches ignore them
+static bool is_unsupported_forecast_color(const char *name) {
+#if defined(PBL_COLOR)
+    return false;
+#else
+    return strncmp(name, "ForecastTempColor", 17) == 0 || strncmp(name, "ForecastRainColor", 17) == 0;
+#endif
+}
 
 static bool is_known_settings_key(const char *name) {
     for (size_t i = 0; i < sizeof(s_phone_only_keys) / sizeof(s_phone_only_keys[0]); i++) {
@@ -347,7 +370,7 @@ void test_all_config_page_keys_are_known(void) {
         if (item && sscanf(item, "\"messageKey\": \"%63[^\"]\"", name) == 1) {
             key_count++;
             // Handle new keys in app_messaging.c and add them to s_settings_keys, or to s_phone_only_keys
-            TEST_ASSERT_TRUE_MESSAGE(is_known_settings_key(name), name);
+            TEST_ASSERT_TRUE_MESSAGE(is_known_settings_key(name) || is_unsupported_forecast_color(name), name);
         }
     }
     fclose(file);
@@ -435,6 +458,33 @@ static void receive_weather(const char *temp_forecast, const char *rain_forecast
     add_mock_string_tuple(MESSAGE_KEY_WEATHER_RAIN_FORECAST_MM_X10_ENCODED, rain_forecast);
     add_mock_int_tuple(MESSAGE_KEY_WEATHER_FORECAST_START_TS, start_timestamp);
     inbox_received_callback(NULL, NULL);
+}
+
+void test_received_weather_is_drawn_and_marked_for_saving(void) {
+    s_update_weather_count = 0;
+    s_update_weather_forecast_count = 0;
+    receive_weather("20,21,22", "1,2,3", 1000);
+    TEST_ASSERT_TRUE(s_test_weather_data.is_dirty);
+    TEST_ASSERT_EQUAL_INT(1, s_update_weather_count);
+    TEST_ASSERT_EQUAL_INT(1, s_update_weather_forecast_count);
+}
+
+void test_received_settings_are_saved_and_shown(void) {
+    clay_save_settings(clay_reset_to_default_settings(clay_get_settings()));
+    s_layout_reload_count = 0;
+    add_mock_int_tuple(MESSAGE_KEY_ShowSeconds, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(1, s_layout_reload_count);
+
+    clay_reset_to_default_settings(clay_get_settings());
+    TEST_ASSERT_FALSE(s_test_settings.ShowSeconds);
+    TEST_ASSERT_TRUE(clay_load_settings()->ShowSeconds);
+}
+
+void test_inbox_fits_the_largest_message(void) {
+    // All settings, or a forecast of 24 hours, need up to about 860 bytes
+    app_messaging_initialize();
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1024, s_mock_inbox_size);
 }
 
 void test_weather_data_does_not_use_the_heap(void) {
@@ -527,6 +577,12 @@ void test_weather_and_settings_requests_are_combined(void) {
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 }
 
+static void receive_phone_ready(void) {
+    reset_mock_dict();
+    add_mock_int_tuple(MESSAGE_KEY_PhoneReady, 1);
+    inbox_received_callback(NULL, NULL);
+}
+
 // Let all attempts fail. Returns the number of messages sent, up to max_attempts.
 static int fail_all_attempts(int max_attempts) {
     int attempts = 0;
@@ -554,21 +610,47 @@ void test_weather_request_gives_up_if_the_phone_does_not_answer(void) {
     TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
 }
 
-void test_settings_request_is_never_given_up(void) {
-    app_messaging_request_weather();
+void test_settings_request_gives_up_until_the_phone_is_ready(void) {
     app_messaging_send_app_ready_and_request_settings();
-    TEST_ASSERT_EQUAL_INT(100, fail_all_attempts(100));
+    TEST_ASSERT_LESS_THAN_INT(15, fail_all_attempts(100));
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
 
-    // The delay between two attempts is limited, but long enough to save battery
-    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
-    TEST_ASSERT_EQUAL_INT(1, s_mock_outbox_key_count);
+    s_app_message_outbox_send_count = 0;
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 
-    // After a success, the next failure is retried quickly again
-    mock_outbox_complete(APP_MSG_OK);
-    app_messaging_request_weather();
+    // The next failure is retried quickly again
     mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
     TEST_ASSERT_EQUAL_UINT32(1000, s_mock_timer_timeout_ms);
+}
+
+void test_settings_request_is_repeated_on_reconnect_after_giving_up(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    fail_all_attempts(100);
+
+    s_app_message_outbox_send_count = 0;
+    app_messaging_connection_changed(false);
+    app_messaging_connection_changed(true);
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
+void test_weather_is_not_requested_twice_while_waiting_for_the_answer(void) {
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_OK);
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
+
+    // No answer for a while
+    s_weather_request_time -= WEATHER_ANSWER_TIMEOUT_S;
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    mock_outbox_complete(APP_MSG_OK);
+
+    receive_weather("", "", 0);
+    app_messaging_request_weather();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
 }
 
 void test_nothing_is_sent_while_disconnected(void) {
@@ -611,10 +693,10 @@ void test_pending_settings_request_is_sent_on_reconnect_without_weather(void) {
 
 void test_disconnect_stops_retries_and_reconnect_resets_the_delay(void) {
     app_messaging_send_app_ready_and_request_settings();
-    fail_all_attempts(10);
+    fail_all_attempts(5);
     mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
     TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
-    TEST_ASSERT_EQUAL_UINT32(60 * 1000, s_mock_timer_timeout_ms);
+    TEST_ASSERT_EQUAL_UINT32(32 * 1000, s_mock_timer_timeout_ms);
 
     s_mock_connected = false;
     app_messaging_connection_changed(false);
@@ -642,6 +724,52 @@ void test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect(void
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 }
 
+// The phone acknowledges messages that arrive before its JavaScript runs, but nobody answers them
+void test_unanswered_requests_are_repeated_when_the_phone_is_ready(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_OK);
+    mock_outbox_complete(APP_MSG_OK);
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(2, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+    TEST_ASSERT_FALSE(s_test_settings.InitialSyncDone);
+}
+
+void test_answered_requests_are_not_repeated_when_the_phone_is_ready(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    app_messaging_request_weather();
+    mock_outbox_complete(APP_MSG_OK);
+    mock_outbox_complete(APP_MSG_OK);
+
+    add_mock_int_tuple(MESSAGE_KEY_ShowSeconds, 1);
+    inbox_received_callback(NULL, NULL);
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_outbox_key_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
+    mock_outbox_complete(APP_MSG_OK);
+
+    receive_weather("", "", 0);
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(3, s_app_message_outbox_send_count);
+}
+
+void test_phone_ready_sends_a_waiting_retry_immediately(void) {
+    app_messaging_send_app_ready_and_request_settings();
+    mock_outbox_complete(APP_MSG_SEND_TIMEOUT);
+    TEST_ASSERT_EQUAL_INT(1, s_mock_active_timer_count);
+
+    receive_phone_ready();
+    TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
+    TEST_ASSERT_EQUAL_INT(0, s_mock_active_timer_count);
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
+}
+
 void test_app_messaging_initialize(void) {
     // Should call app_message_open and return success if mock returns OK
     app_messaging_initialize();
@@ -659,6 +787,9 @@ int main() {
     RUN_TEST(test_unknown_keys_are_no_settings_update);
     RUN_TEST(test_inbox_received_weather_data);
     RUN_TEST(test_weather_data_does_not_use_the_heap);
+    RUN_TEST(test_received_weather_is_drawn_and_marked_for_saving);
+    RUN_TEST(test_received_settings_are_saved_and_shown);
+    RUN_TEST(test_inbox_fits_the_largest_message);
     RUN_TEST(test_clear_message_removes_the_forecast);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);
     RUN_TEST(test_app_messaging_initialize);
@@ -667,11 +798,16 @@ int main() {
     RUN_TEST(test_nothing_is_sent_after_a_failed_begin);
     RUN_TEST(test_weather_and_settings_requests_are_combined);
     RUN_TEST(test_weather_request_gives_up_if_the_phone_does_not_answer);
-    RUN_TEST(test_settings_request_is_never_given_up);
+    RUN_TEST(test_settings_request_gives_up_until_the_phone_is_ready);
+    RUN_TEST(test_settings_request_is_repeated_on_reconnect_after_giving_up);
+    RUN_TEST(test_weather_is_not_requested_twice_while_waiting_for_the_answer);
     RUN_TEST(test_nothing_is_sent_while_disconnected);
     RUN_TEST(test_pending_requests_are_sent_once_on_reconnect);
     RUN_TEST(test_pending_settings_request_is_sent_on_reconnect_without_weather);
     RUN_TEST(test_disconnect_stops_retries_and_reconnect_resets_the_delay);
+    RUN_TEST(test_unanswered_requests_are_repeated_when_the_phone_is_ready);
+    RUN_TEST(test_answered_requests_are_not_repeated_when_the_phone_is_ready);
+    RUN_TEST(test_phone_ready_sends_a_waiting_retry_immediately);
     RUN_TEST(test_message_failing_because_of_a_disconnect_is_kept_for_the_reconnect);
     return UNITY_END();
 }

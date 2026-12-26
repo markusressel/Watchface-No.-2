@@ -57,6 +57,36 @@ void test_time_layer_create_destroy(void) {
     destroy_time_layer(layer);
 }
 
+// Selects a timezone where it is afternoon now, so that both formats differ. Returns the hour (13 to 23).
+static int use_afternoon_timezone(void) {
+    const time_t now = time(NULL);
+    for (int offset = 0; offset < 24; offset++) {
+        char timezone[16];
+        snprintf(timezone, sizeof(timezone), "TST-%d", offset);
+        setenv("TZ", timezone, 1);
+        tzset();
+        const int hour = localtime(&now)->tm_hour;
+        if (hour >= 14 && hour <= 22) return hour;
+    }
+    TEST_FAIL_MESSAGE("No timezone found");
+    return 0;
+}
+
+void test_hours_follow_the_clock_style(void) {
+    const int hour = use_afternoon_timezone();
+    LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
+
+    s_clock_is_24h_style = true;
+    Layer *layer = create_time_layer(builder);
+    TEST_ASSERT_EQUAL_INT(hour, atoi(s_last_dotted_text));
+    destroy_time_layer(layer);
+
+    s_clock_is_24h_style = false;
+    layer = create_time_layer(builder);
+    TEST_ASSERT_EQUAL_INT(hour - 12, atoi(s_last_dotted_text));
+    destroy_time_layer(layer);
+}
+
 void test_update_time_24h(void) {
     s_clock_is_24h_style = true;
     s_settings.ShowSeconds = false;
@@ -104,6 +134,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_time_layer_create_destroy);
     RUN_TEST(test_update_time_24h);
+    RUN_TEST(test_hours_follow_the_clock_style);
     RUN_TEST(test_update_time_12h_with_seconds);
     RUN_TEST(test_update_time_triggers_from_ui_state);
     return UNITY_END();

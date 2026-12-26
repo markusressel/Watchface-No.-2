@@ -30,7 +30,7 @@ uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 1010;
 
 #include "../../src/c/settings/clay_settings.h"
 #include "../../src/c/ui/theme.h"
-#include "../../src/c/ui/layer/widget.h"
+#include "../../src/c/settings/widget_id.h"
 #include "../../src/c/ui/ui_state.h"
 #include "../../src/c/ui/layer_factory.h"
 #include "../../src/c/ui/layer/dotted_text_layer.h"
@@ -72,6 +72,7 @@ void dotted_text_layer_set_scale_factor(DottedTextLayer *layer, float scale) {
 }
 
 void dotted_text_layer_destroy(DottedTextLayer *layer) {
+    free(layer);
 }
 
 Layer *layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUpdateProc update_proc, size_t data_size) {

@@ -103,6 +103,15 @@ void test_tick_handler_callback_day(void) {
     TEST_ASSERT_EQUAL_INT(1, s_weather_forecast_tick_count);
 }
 
+// The system calls the handler right after subscribing, without telling what has changed
+void test_first_tick_updates_the_date(void) {
+    register_tick_listener();
+
+    struct tm dummy_time = {0};
+    s_tick_handler(&dummy_time, 0);
+    TEST_ASSERT_EQUAL_INT(1, s_update_date_count);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_register_tick_listener_minutes);
@@ -111,5 +120,6 @@ int main() {
     RUN_TEST(test_tick_handler_callback_minute);
     RUN_TEST(test_tick_handler_updates_weather_only_when_the_minute_changes);
     RUN_TEST(test_tick_handler_callback_day);
+    RUN_TEST(test_first_tick_updates_the_date);
     return UNITY_END();
 }

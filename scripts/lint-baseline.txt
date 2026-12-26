@@ -1,0 +1,5 @@
+# Known findings of scripts/lint.py. They are printed, but don't fail. The goal is an empty list: fix a finding and
+# remove its line, don't add new ones.
+architecture layer src/c/app_messaging/app_messaging.c src/c/main.h
+architecture unused-file src/js-modern/weather/mock/timeline2.json
+architecture layer src/c/ui/graphics/dot_metrics.h src/c/settings/clay_settings.h

@@ -4,7 +4,7 @@
 #include "../../src/c/system/health_listener.h"
 
 #include "../../src/c/settings/clay_settings.h"
-#include "../../src/c/ui/layer/widget.h"
+#include "../../src/c/settings/widget_id.h"
 #include "../../src/c/settings/clay_settings.c"
 
 // Mock dependencies
@@ -19,6 +19,7 @@ void update_heartrate() {
     s_displayed_heartrate = health_get_heartrate();
 }
 
+#undef EXTERN // health_listener.c defines it itself, before it includes the header
 #include "../../src/c/system/health_listener.c"
 
 void setUp(void) {

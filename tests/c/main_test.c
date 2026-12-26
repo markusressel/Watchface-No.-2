@@ -14,7 +14,8 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {}
 
 #include "../../src/c/weather/weather_data.h"
 void weather_init_data() {}
-void deinit_weather_data() {}
+static int s_weather_saved_count = 0;
+void deinit_weather_data() { s_weather_saved_count++; }
 
 #include "../../src/c/ui/ui_state.h"
 void ui_state_init(Window *window) {}
@@ -25,8 +26,10 @@ void build_layout_from_settings(const ClaySettings *settings) {}
 
 #include "../../src/c/app_messaging/app_messaging.h"
 void app_messaging_initialize() {}
-void app_messaging_send_app_ready() {}
-void app_messaging_send_app_ready_and_request_settings() {}
+static int s_app_ready_count = 0;
+void app_messaging_send_app_ready() { s_app_ready_count++; }
+static int s_settings_request_count = 0;
+void app_messaging_send_app_ready_and_request_settings() { s_settings_request_count++; }
 
 #include "../../src/c/ui/window.h"
 void window_load(Window *window) {}
@@ -34,12 +37,18 @@ void window_unload(Window *window) {}
 
 // Avoid collision with real main
 #define main main_under_test
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wreturn-type" // only main() may end without a return, and it is renamed here
 #include "../../src/c/main.c"
+#pragma GCC diagnostic pop
 #undef main
 
 void setUp(void) {
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.InitialSyncDone = true;
+    s_weather_saved_count = 0;
+    s_app_ready_count = 0;
+    s_settings_request_count = 0;
 }
 void tearDown(void) {}
 
@@ -50,11 +59,16 @@ void test_main_init_deinit(void) {
 
 void test_main_lifecycle(void) {
     main_under_test();
+    TEST_ASSERT_EQUAL_INT(1, s_app_ready_count);
+    TEST_ASSERT_EQUAL_INT(0, s_settings_request_count);
+    TEST_ASSERT_EQUAL_INT(1, s_weather_saved_count);
 }
 
 void test_main_lifecycle_request_settings(void) {
     s_settings.InitialSyncDone = false;
     main_under_test();
+    TEST_ASSERT_EQUAL_INT(0, s_app_ready_count);
+    TEST_ASSERT_EQUAL_INT(1, s_settings_request_count);
 }
 
 int main() {

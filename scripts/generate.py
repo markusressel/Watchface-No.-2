@@ -203,6 +203,44 @@ def generate_version_h():
         f.write(version_h_content)
 
 
+def generate_settings_test_header(path):
+    """
+    Generates the data for tests/c/settings_consistency_test.c: the message keys of package.json, and the default and
+    all other values that the config page can send for each setting.
+    """
+    with open('package.json', 'r') as f:
+        message_keys = json.load(f)['pebble']['messageKeys']
+
+    def tuple_literal(value):
+        if isinstance(value, str):
+            return f'{{.text = {json.dumps(value)}}}'
+        return f'{{.number = {int(value)}}}'
+
+    lines = [AUTO_GENERATED_HEADER, "#pragma once", ""]
+    lines.extend(f"uint32_t MESSAGE_KEY_{key} = {10000 + i};" for i, key in enumerate(message_keys))
+    lines.extend(["", "static const TestSetting TEST_SETTINGS[] = {"])
+    for item in extract_config_items(read_and_parse_config()):
+        key = item['messageKey']
+        if key not in message_keys:
+            raise SystemExit(f"{key} is on the config page, but not in pebble.messageKeys of package.json")
+        if item['type'] == 'toggle':
+            values = [False, True]
+        elif item['type'] == 'slider':
+            values = [item['min'], item['max']]
+        elif item['type'] == 'color':
+            values = ['0x000000', '0xFFFFFF', '0x5500AA']
+        else:
+            values = [option['value'] for option in item['options']]
+        default = item['defaultValue']
+        values = [default] + [value for value in values if value != default]
+        literals = ", ".join(tuple_literal(value) for value in values)
+        lines.append(f'    {{"{key}", &MESSAGE_KEY_{key}, {len(values)}, {{{literals}}}}},')
+    lines.append("};")
+
+    with open(path, 'w') as f:
+        f.write("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate code and settings")
     args = parser.parse_args()

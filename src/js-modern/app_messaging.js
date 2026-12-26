@@ -5,8 +5,8 @@ import {logger} from './logger.js';
  * @param {object} dictionary - The message.
  * @param {string} successMessage - Logged when the watch received the message.
  * @param {string} errorMessage - Logged when sending failed.
- * @param {function(): void} [onDone] - Called after the message was received or failed. The watch drops messages that
- * arrive while it is still busy with the previous one, so use this to send several in a row.
+ * @param {function(boolean): void} [onDone] - Called after the message was received (true) or failed (false). The watch
+ * drops messages that arrive while it is still busy with the previous one, so use this to send several in a row.
  * @returns {void}
  */
 export function sendDictToWatch(dictionary, successMessage, errorMessage, onDone = () => {}) {
@@ -14,11 +14,11 @@ export function sendDictToWatch(dictionary, successMessage, errorMessage, onDone
         dictionary,
         function (e) {
             logger.info(successMessage);
-            onDone();
+            onDone(true);
         },
         function (e) {
             logger.error(errorMessage);
-            onDone();
+            onDone(false);
         }
     );
 }

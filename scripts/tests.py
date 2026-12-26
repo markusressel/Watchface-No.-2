@@ -5,19 +5,48 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
+from generate import generate_settings_test_header
 from utils import print_color
 
+# Every test is compiled and run once per variant, because the watch code differs between platforms.
+VARIANTS = {
+    "color": [],  # basalt
+    "bw": ["-DMOCK_PBL_BW="],  # diorite, flint: PBL_COLOR is undefined
+    "emery": ["-DPBL_PLATFORM_EMERY"],  # emery: color, and more rows
+}
 
-def run_single_test(test_file, build_dir, coverage=False):
+WARNING_FLAGS = [
+    "-Wall", "-Wextra", "-Werror",
+    "-Wno-unused-parameter",  # SDK callbacks have a fixed signature
+    "-Wno-format",  # uint32_t is "unsigned long" on the watch only. The SDK build checks the formats.
+]
+
+# Memory errors, leaks and undefined behavior make a test fail
+SANITIZER_FLAGS = ["-g", "-fno-omit-frame-pointer", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+
+# Tests that run without the leak check because of a known leak in the watch code. Don't add new ones: fix the leak.
+KNOWN_LEAKS = {
+    "debug_layer": "debug_layer_add_border() never frees its layer, the SDK doesn't destroy child layers",
+}
+
+TEST_TIMEOUT_SECONDS = 60
+
+
+def run_single_test(test_file, build_dir, variant="color", coverage=False):
     filename = os.path.basename(test_file)
     test_name = filename.replace("_test.c", "")
-    output_executable = os.path.join(build_dir, f"{test_name}_test")
+    # gcov derives the names of its files from the name of the executable
+    suffix = "_test" if coverage else f"_test_{variant}"
+    output_executable = os.path.join(build_dir, f"{test_name}{suffix}")
 
     # Compile the test file, the Unity runner, and include paths for mocks and Unity headers
     compile_command = [
         "gcc",
         "-Itests/c/pebble",  # For mock pebble.h
         "-Itests/c/unity",  # For official unity.h and unity_internals.h
+        f"-I{build_dir}",  # For generated headers
+        *VARIANTS[variant],
+        *WARNING_FLAGS,
         "tests/c/unity/unity.c",  # The Unity framework implementation
         test_file,  # Your test file (which includes the production .c file)
         "-o", output_executable
@@ -25,9 +54,11 @@ def run_single_test(test_file, build_dir, coverage=False):
 
     if coverage:
         compile_command.append("--coverage")
+    else:
+        compile_command.extend(SANITIZER_FLAGS)
 
     result = {
-        "test_name": test_name,
+        "test_name": f"{test_name} ({variant})",
         "compile_success": False,
         "execution_success": False,
         "stdout": "",
@@ -44,14 +75,22 @@ def run_single_test(test_file, build_dir, coverage=False):
         result["stderr"] = e.stderr
         return result
 
+    env = os.environ.copy()
+    if test_name in KNOWN_LEAKS:
+        env["ASAN_OPTIONS"] = "detect_leaks=0"
+
     # Run test
     try:
-        proc_result = subprocess.run([output_executable], check=True, capture_output=True, text=True)
+        proc_result = subprocess.run(
+            [output_executable], check=True, capture_output=True, text=True, timeout=TEST_TIMEOUT_SECONDS, env=env
+        )
         result["stdout"] = proc_result.stdout
         result["execution_success"] = True
     except subprocess.CalledProcessError as e:
         result["stdout"] = e.stdout
         result["stderr"] = e.stderr
+    except subprocess.TimeoutExpired:
+        result["stderr"] = f"Timed out after {TEST_TIMEOUT_SECONDS} s"
 
     return result
 
@@ -60,6 +99,7 @@ def run_c_host_tests(coverage=False):
     print("Running C host tests (in parallel)...")
     build_dir = "tests/build"
     os.makedirs(build_dir, exist_ok=True)
+    generate_settings_test_header(os.path.join(build_dir, "settings_test_data.h"))
 
     test_files = []
     for root, _, files in os.walk("tests/c"):
@@ -80,7 +120,8 @@ def run_c_host_tests(coverage=False):
     # Run tests in parallel
     with ThreadPoolExecutor() as executor:
         # map ensures results are returned in the same order as test_files
-        results = list(executor.map(lambda f: run_single_test(f, build_dir, coverage), test_files))
+        runs = [(f, v) for f in test_files for v in (["color"] if coverage else VARIANTS)]
+        results = list(executor.map(lambda run: run_single_test(run[0], build_dir, run[1], coverage), runs))
 
     # Process results in order
     for result in results:
@@ -109,9 +150,15 @@ def run_c_host_tests(coverage=False):
             total_failed += num_fail
             total_ignored += num_ignored
             total_passed += (num_tests - num_fail - num_ignored)
+            if num_fail == 0 and not result["execution_success"]:
+                # The sanitizers report leaks after Unity printed its summary
+                total_errors += 1
         else:
             # If no Unity summary found but it failed/crashed
             total_errors += 1
+
+    for name, reason in KNOWN_LEAKS.items():
+        print_color(f"\nLeak check disabled for {name}: {reason}", "yellow")
 
     print_color("\n--- C Test Summary ---", "bold")
     total_tests = total_passed + total_failed + total_ignored

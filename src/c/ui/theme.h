@@ -62,5 +62,9 @@ typedef struct Theme {
 // Get current Theme struct
 Theme *theme_get_theme();
 
+// Returns the color to draw with on the background of the current theme. The same color, except on black and white
+// watches with a black background: they would draw dark colors in black, so these become white.
+GColor theme_visible_color(GColor color);
+
 // Set the theme selected in the settings and the background color of the window
 void apply_theme_from_settings(ClaySettings *settings, Window *window);

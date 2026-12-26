@@ -29,30 +29,13 @@ def configure(ctx):
 
 
 def run_cppcheck(ctx):
-    try:
-        from sh import cppcheck
-        print("Running cppcheck...")
-        try:
-            cppcheck(
-                # Everything except for "information", which reports how cppcheck works instead of problems in the
-                # code (e.g. missingIncludeSystem, normalCheckLevelMaxBranches or checkersReport). Neither
-                # --inconclusive: guesses must not fail the build, and they differ a lot between versions.
-                '--enable=warning,style,performance,portability,unusedFunction',
-                '--std=c99',
-                # The signatures of callbacks are given by the SDK. Unknown ids are ignored by older versions.
-                '--suppress=constParameterCallback',
-                '--inline-suppr',
-                '--quiet',
-                '--template=gcc',
-                '--error-exitcode=1',
-                'src/c',
-                _tty_out=False,
-                _err_to_out=True
-            )
-        except ErrorReturnCode as e:
-            ctx.fatal(f"\ncppcheck failed:\n" + e.stdout.decode('utf-8'))
-    except (ImportError, CommandNotFound):
-        ctx.fatal("\ncppcheck command not found. Please install cppcheck.")
+    print("Running cppcheck...")
+    env = os.environ.copy()
+    env.pop('PYTHONHOME', None)
+    env.pop('PYTHONPATH', None)
+    # Fails for findings that are not in scripts/lint-baseline.txt
+    if subprocess.run(['./scripts/lint.py', 'c'], env=env).returncode != 0:
+        ctx.fatal("\ncppcheck failed")
 
 def run_lint_js(ctx):
     try:

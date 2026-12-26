@@ -2,7 +2,7 @@
 
 #include <pebble.h>
 #include "layer_factory.h"
-#include "layer/widget.h"
+#include "../settings/widget_id.h"
 
 // Everything the layout needs to know about a widget
 typedef struct WidgetDescriptor {

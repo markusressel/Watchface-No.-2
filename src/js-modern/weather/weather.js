@@ -8,6 +8,11 @@ import * as openmeteo from './openmeteo/openmeteo';
 const GEOLOCATION_TIMEOUT_MS = 15 * 1000;
 const GEOLOCATION_MAXIMUM_AGE_MS = 60 * 1000;
 
+const FETCH_RETRIES = 2;
+const FETCH_RETRY_DELAY_MS = 60 * 1000;
+
+let retryTimer = null;
+
 export class WeatherData {
 
     /**
@@ -204,7 +209,7 @@ export function processOpenMeteoPayload(json, sourceLabel) {
  * @param {WeatherData} weatherData
  * @param {string} successMessage
  * @param {string} errorMessage
- * @param {function(): void} [onDone] - Called after the message was received or failed.
+ * @param {function(boolean): void} [onDone] - Called after the message was received (true) or failed (false).
  * @returns {void}
  */
 export function sendWeatherToWatch(weatherData, successMessage, errorMessage, onDone) {
@@ -279,22 +284,45 @@ export function isAnyWeatherWidgetActive() {
 }
 
 /**
+ * Fetches the weather again after a while. The watch doesn't know that something failed, and would only ask again when
+ * the next update is due.
+ * @param {number} retriesLeft - How often to try again.
+ * @returns {void}
+ */
+function scheduleRetry(retriesLeft) {
+    if (retriesLeft <= 0) {
+        return;
+    }
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => getWeather(retriesLeft - 1), FETCH_RETRY_DELAY_MS);
+}
+
+/**
  * Helper to fetch and send weather data for specified coordinates.
  * @param {number} latitude
  * @param {number} longitude
  * @param {boolean} isFallback
+ * @param {number} retriesLeft - How often to try again after a failure.
+ * @returns {void}
  */
-function fetchAndSendWeather(latitude, longitude, isFallback) {
+function fetchAndSendWeather(latitude, longitude, isFallback, retriesLeft) {
     fetchWeatherData(latitude, longitude)
         .then(weatherData => {
             logger.info('Weather fetch process completed.');
-            if (weatherData) {
-                sendWeatherToWatch(
-                    weatherData,
-                    isFallback ? 'Weather data sent to Pebble successfully (fallback location)!' : 'Weather data sent to Pebble successfully!',
-                    'Error sending weather data to Pebble!'
-                );
+            if (!weatherData) {
+                scheduleRetry(retriesLeft);
+                return;
             }
+            sendWeatherToWatch(
+                weatherData,
+                isFallback ? 'Weather data sent to Pebble successfully (fallback location)!' : 'Weather data sent to Pebble successfully!',
+                'Error sending weather data to Pebble!',
+                received => {
+                    if (!received) {
+                        scheduleRetry(retriesLeft);
+                    }
+                }
+            );
         })
         .catch(e => {
             logger.error((isFallback ? 'Error in weather fetch process (fallback location): ' : 'Error in weather fetch process: ') + e);
@@ -316,9 +344,12 @@ function isRunningInEmulator() {
  * There is no cache on the phone: the watch stores the weather itself and only asks for it when it considers its own
  * data outdated, so an answer from a cache would be just as old.
  *
+ * @param {number} [retriesLeft] - How often to try again after a failure.
  * @returns {void}
  */
-export function getWeather() {
+export function getWeather(retriesLeft = FETCH_RETRIES) {
+    clearTimeout(retryTimer);
+
     // check if any row is set to a widget that requires weather data
     if (!isAnyWeatherWidgetActive()) {
         logger.info('No weather widgets active, skipping weather data fetch.');
@@ -334,7 +365,7 @@ export function getWeather() {
     if (!navigator.geolocation) {
         if (isRunningInEmulator()) {
             logger.warn('navigator.geolocation is not available. Using fallback coordinates (Berlin).');
-            fetchAndSendWeather(52.5200, 13.4050, true);
+            fetchAndSendWeather(52.5200, 13.4050, true, retriesLeft);
         } else {
             logger.error('navigator.geolocation is not available.');
         }
@@ -343,14 +374,15 @@ export function getWeather() {
 
     navigator.geolocation.getCurrentPosition(
         function (pos) {
-            fetchAndSendWeather(pos.coords.latitude, pos.coords.longitude, false);
+            fetchAndSendWeather(pos.coords.latitude, pos.coords.longitude, false, retriesLeft);
         },
         function (err) {
             if (isRunningInEmulator()) {
                 logger.warn('Error requesting location: ' + (err ? err.message : 'unknown') + '. Using fallback coordinates (Berlin).');
-                fetchAndSendWeather(52.5200, 13.4050, true);
+                fetchAndSendWeather(52.5200, 13.4050, true, retriesLeft);
             } else {
                 logger.error('Error requesting location: ' + (err ? err.message : 'unknown'));
+                scheduleRetry(retriesLeft);
             }
         },
         {timeout: GEOLOCATION_TIMEOUT_MS, maximumAge: GEOLOCATION_MAXIMUM_AGE_MS}

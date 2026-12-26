@@ -96,9 +96,19 @@ static inline int mock_memory_alloc_count() {
 // that includes pebble.h and is being tested.
 
 // Mock GColor
-typedef struct GColor {
+typedef union GColor {
     uint8_t argb;
+    struct {
+        uint8_t b: 2;
+        uint8_t g: 2;
+        uint8_t r: 2;
+        uint8_t a: 2;
+    };
 } GColor;
+
+#ifndef ARRAY_LENGTH
+#define ARRAY_LENGTH(array) (sizeof(array) / sizeof((array)[0]))
+#endif
 
 // Mock GColor constants (using arbitrary hex values for testing equality)
 #define GColorBlack     ((GColor){.argb = 0b11000000}) // Example ARGB
@@ -531,6 +541,8 @@ static inline void dict_write_end(DictionaryIterator *iter) {
 static int s_app_message_outbox_send_count = 0;
 static AppMessageResult s_mock_app_message_outbox_send_result = APP_MSG_OK;
 
+// Sending can fail at any time, so the watch code has to check the result
+__attribute__((warn_unused_result))
 static inline AppMessageResult app_message_outbox_send() {
     s_app_message_outbox_send_count++;
     if (s_mock_outbox_tracks_in_flight && s_mock_app_message_outbox_send_result == APP_MSG_OK) {
@@ -678,8 +690,10 @@ static inline void mock_outbox_complete(AppMessageResult result) {
     }
 }
 
+static uint32_t s_mock_inbox_size = 0;
 static inline AppMessageResult app_message_open(uint32_t inbox_size, uint32_t outbox_size) {
-    (void) inbox_size; (void) outbox_size;
+    (void) outbox_size;
+    s_mock_inbox_size = inbox_size;
     return APP_MSG_OK;
 }
 

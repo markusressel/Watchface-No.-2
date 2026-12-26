@@ -28,21 +28,21 @@ void tearDown(void) {
 
 // --- Tests ---
 
-void test_clay_load_settings_migrates_old_version(void) {
-    // Arrange: Simulate old version data exists. These setters will be in pebble.h
+void test_clay_load_settings_discards_old_version(void) {
     mock_storage_set_version(9);
 
     ClaySettings old_settings;
     memset(&old_settings, 0, sizeof(ClaySettings));
-    old_settings.LayoutRowCount = 99; // Invalid value
+    old_settings.LowBatteryThreshold = 20;
+    old_settings.InitialSyncDone = true;
     mock_storage_set_data(&old_settings, sizeof(ClaySettings));
 
     // Act
     ClaySettings *loaded_settings = clay_load_settings();
 
-    // Assert: Check that settings were reset to defaults and version was updated
-    TEST_ASSERT_EQUAL_INT(layout_row_count_max_for_platform(), loaded_settings->LayoutRowCount);
-    TEST_ASSERT_EQUAL_INT(SETTINGS_VERSION, mock_storage_get_version());
+    // Assert: the defaults are used until the phone has sent the settings again
+    TEST_ASSERT_EQUAL_INT(30, loaded_settings->LowBatteryThreshold);
+    TEST_ASSERT_FALSE(loaded_settings->InitialSyncDone);
 }
 
 void test_clay_load_settings_with_valid_version(void) {
@@ -241,6 +241,7 @@ void test_clay_default_colors_match_config_page(void) {
     ASSERT_DEFAULT_COLOR(WeatherSeparatorColor);
     ASSERT_DEFAULT_COLOR(StepcountTextColor);
     ASSERT_DEFAULT_COLOR(HeartrateTextColor);
+#if defined(PBL_COLOR)
     ASSERT_DEFAULT_COLOR(ForecastTempColorM10);
     ASSERT_DEFAULT_COLOR(ForecastTempColor0);
     ASSERT_DEFAULT_COLOR(ForecastTempColor10);
@@ -252,6 +253,7 @@ void test_clay_default_colors_match_config_page(void) {
     ASSERT_DEFAULT_COLOR(ForecastRainColor10);
     ASSERT_DEFAULT_COLOR(ForecastRainColor50);
     ASSERT_DEFAULT_COLOR(ForecastRainColor100);
+#endif
 }
 
 void test_clay_sanitize_falls_back_to_default_update_interval(void) {
@@ -264,25 +266,30 @@ void test_clay_sanitize_falls_back_to_default_update_interval(void) {
 }
 
 void test_stored_settings_layout_is_unchanged(void) {
-    // The struct is persisted as it is. If this fails, bump SETTINGS_VERSION and adjust the numbers (color platform).
+    // The struct is persisted as it is. If this fails, bump SETTINGS_VERSION and adjust the numbers.
+#if defined(PBL_COLOR)
+    const int forecast_colors = 11;
+#else
+    const int forecast_colors = 0;
+#endif
     TEST_ASSERT_EQUAL_INT(29, SETTINGS_VERSION);
-    TEST_ASSERT_EQUAL_INT(68, sizeof(ClaySettings));
-    TEST_ASSERT_EQUAL_INT(28, offsetof(ClaySettings, DotScaleFactor));
-    TEST_ASSERT_EQUAL_INT(46, offsetof(ClaySettings, LayoutRowCount));
-    TEST_ASSERT_EQUAL_INT(47, offsetof(ClaySettings, RowWidgets[0]));
-    TEST_ASSERT_EQUAL_INT(53, offsetof(ClaySettings, RowWidgets[6]));
-    TEST_ASSERT_EQUAL_INT(54, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
-    TEST_ASSERT_EQUAL_INT(56, offsetof(ClaySettings, ThemeValue));
+    TEST_ASSERT_EQUAL_INT(57 + forecast_colors, sizeof(ClaySettings));
+    TEST_ASSERT_EQUAL_INT(17 + forecast_colors, offsetof(ClaySettings, DotScaleFactor));
+    TEST_ASSERT_EQUAL_INT(35 + forecast_colors, offsetof(ClaySettings, LayoutRowCount));
+    TEST_ASSERT_EQUAL_INT(36 + forecast_colors, offsetof(ClaySettings, RowWidgets[0]));
+    TEST_ASSERT_EQUAL_INT(42 + forecast_colors, offsetof(ClaySettings, RowWidgets[6]));
+    TEST_ASSERT_EQUAL_INT(43 + forecast_colors, offsetof(ClaySettings, SliderWeatherForecastPreviewHoursCount));
+    TEST_ASSERT_EQUAL_INT(45 + forecast_colors, offsetof(ClaySettings, ThemeValue));
 
     ClaySettings settings = {.ShowYear = true, .InitialSyncDone = true};
-    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[66]);
-    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[67]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[55 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[56 + forecast_colors]);
 }
 
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_stored_settings_layout_is_unchanged);
-    // RUN_TEST(test_clay_load_settings_migrates_old_version);
+    RUN_TEST(test_clay_load_settings_discards_old_version);
     RUN_TEST(test_clay_load_settings_with_valid_version);
     RUN_TEST(test_clay_default_values_match_config_page);
     RUN_TEST(test_clay_default_colors_match_config_page);
