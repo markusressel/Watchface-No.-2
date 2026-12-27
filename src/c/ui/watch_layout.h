@@ -12,8 +12,9 @@ typedef struct WatchRow {
 
 // Full screen layout: an ordered list of rows from top to bottom.
 // All rows are stacked from the top edge, and the remaining height is distributed
-// evenly across the gaps between them. With auto scale the time row is higher than
-// the others by ClaySettings.TimeRowRatio. On round screens every row is centered and
+// across the gaps between them. The gaps next to the time are larger than the others,
+// and all of them are larger than the gaps between the dots. With auto scale the time row
+// is higher than the others by up to ClaySettings.TimeRowRatio. On round screens every row is centered and
 // as wide as the circle allows. To reorder, change the .rows array.
 typedef struct WatchLayout {
     WatchRow rows[WATCH_LAYOUT_MAX_ROWS];
