@@ -320,6 +320,12 @@ describe('index.js webviewclosed', () => {
             expect(row5(requestSettings(null))).toBe(4);
         });
 
+        test.each([['emery', 130], ['basalt', 120], [null, 120]])('ratio of the time row on %s', (platform, ratio) => {
+            const message = requestSettings(platform);
+            const key = Object.keys(message).find(name => name.startsWith('SliderTimeRowRatioPercent'));
+            expect(message[key]).toBe(ratio);
+        });
+
         test('stored settings are kept on round watches', () => {
             store[SETTINGS_KEY] = JSON.stringify({Row4Widget: '5'});
             expect(row5(requestSettings('gabbro'))).toBe(5);

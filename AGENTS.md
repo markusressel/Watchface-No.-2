@@ -96,8 +96,9 @@ Modifying settings is a multi-step process:
    stored settings and requests them from the phone again.
 6. **C Receipt**: Add the key to `SETTING_FIELDS` in `src/c/app_messaging/app_messaging.c`, or to
    `apply_bool_setting()` for a bit field.
-7. **Round watches**: `roundDefaultValue` next to `defaultValue` sets a different default for them. The C default needs
-   `#if defined(PBL_ROUND)` then. `"capabilities": ["ROUND"]` hides an item on all other watches.
+7. **Differences between watches**: `"platformDefaultValues": {"emery": 130}` next to `defaultValue` sets a different
+   default for some platforms. The C default needs `#if defined(PBL_PLATFORM_EMERY)` then. `"capabilities": ["ROUND"]`
+   hides an item on all watches that aren't round.
    Other capabilities like `COLOR` work the same way. The phone keeps the stored values of items that the page of the
    connected watch doesn't have (`storeKeepingOthers()`).
 8. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in

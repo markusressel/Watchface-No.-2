@@ -16,7 +16,7 @@ const clay = new Clay(clayConfig, customClay, {autoHandleEvents: false});
 Pebble.addEventListener('showConfiguration', function () {
     // Clay only reads it at launch, when the watch may not be connected yet. The page needs it for the capabilities.
     clay.meta.activeWatchInfo = config.getWatchInfo();
-    config.applyRoundDefaults(clay.config);
+    config.applyPlatformDefaults(clay.config);
     addReadingOptions(clay.config, config.getClaySettings());
     Pebble.openURL(clay.generateUrl());
 });
