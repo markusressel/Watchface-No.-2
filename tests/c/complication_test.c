@@ -92,7 +92,7 @@ void test_short_text_uses_the_configured_scale(void) {
     Layer *layer = add_row();
     complication_set_texts("87%");
     TEST_ASSERT_TRUE(get_layer_data(layer)->auto_scale);
-    TEST_ASSERT_EQUAL_INT(VERTICAL_ALIGN_TOP, get_layer_data(layer)->vertical_alignment);
+    TEST_ASSERT_EQUAL_FLOAT(0, get_layer_data(layer)->fit_scale);
 
     clay_get_settings()->DotAutoScale = false;
     clay_get_settings()->DotScaleFactor = 0.5f;
@@ -107,9 +107,11 @@ void test_long_text_is_drawn_smaller(void) {
     TEST_ASSERT_EQUAL_STRING("DESIGN REVIEW", text_of(layer));
     TEST_ASSERT_LESS_OR_EQUAL_INT(141, dotted_text_layer_get_content_width(layer));
 
+    TEST_ASSERT_GREATER_THAN_FLOAT(0, get_layer_data(layer)->fit_scale);
+
     // Back to the full size
     complication_set_texts("87%");
-    TEST_ASSERT_TRUE(get_layer_data(layer)->auto_scale);
+    TEST_ASSERT_EQUAL_FLOAT(0, get_layer_data(layer)->fit_scale);
 }
 
 void test_text_that_never_fits_is_cut_off(void) {

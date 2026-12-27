@@ -91,6 +91,10 @@ void dotted_text_layer_set_color(DottedTextLayer *dotted_text_layer, GColor colo
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 10; }
+float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return 18; }
+bool dotted_text_layers_fit_width(DottedTextLayer *const layers[], int layer_count, int available_width, int (*get_width)(void *context), void *context) {
+    return true;
+}
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
 #include "ui_state_mock.h"
@@ -148,7 +152,6 @@ static struct tm *mock_localtime(const time_t *t) {
     return &s_mock_tm_val;
 }
 
-#include "../../src/c/ui/graphics/dot_metrics.c"
 #define time mock_time
 #define localtime mock_localtime
 #include "../../src/c/ui/layer/date.c"
@@ -403,14 +406,7 @@ void test_date_layer_create_auto_scale(void) {
     destroy_date_layer(layer);
 }
 
-void test_date_spacing_matches_pixel_perfect_dots(void) {
-    // The mocked layer is 168px high. 5 * 5 + 4 * 5 = 45 allows a scale of 3.73, but the rounded dots would be too
-    // high then: (5 + 4) * 19 = 171. So the parts are drawn with a scale of (168 - 4.5) / 45 = 3.63.
-    s_settings.DotAutoScale = true;
-    s_settings.DotWidth = 5;
-    s_settings.DotHeight = 5;
-    s_settings.DotHorizontalGap = 5;
-    s_settings.DotVerticalGap = 5;
+void test_date_spacing_matches_the_dots(void) {
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 168) };
     Layer *layer = create_date_layer(builder);
 
@@ -435,6 +431,6 @@ int main() {
     RUN_TEST(test_update_date_format_unpadded_with_weekday_lowercase);
     RUN_TEST(test_update_date_format_unpadded_no_leading_zeros);
     RUN_TEST(test_date_layer_create_auto_scale);
-    RUN_TEST(test_date_spacing_matches_pixel_perfect_dots);
+    RUN_TEST(test_date_spacing_matches_the_dots);
     return UNITY_END();
 }

@@ -16,6 +16,7 @@ static void update_stepcount_for_layer(DottedTextLayer *stepcount_layer) {
 
     // Display this value on the DottedTextLayer
     dotted_text_layer_set_text(stepcount_layer, s_buffer);
+    dotted_text_layer_fit_width(stepcount_layer);
 }
 
 void update_stepcount() {

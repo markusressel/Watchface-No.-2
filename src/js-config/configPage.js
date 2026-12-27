@@ -199,7 +199,7 @@ export default [
             {
                 "type": "select",
                 "messageKey": "Row4Widget",
-                "defaultValue": 3,
+                "defaultValue": 4,
                 "label": "Row 5",
                 "options": [
                     {"label": "Weather", "value": 0},
@@ -240,7 +240,7 @@ export default [
             {
                 "type": "select",
                 "messageKey": "Row5Widget",
-                "defaultValue": 4,
+                "defaultValue": 3,
                 "label": "Row 6",
                 "options": [
                     {"label": "Weather", "value": 0},

@@ -12,6 +12,8 @@
 
 #define FORECAST_POINTS_PER_HOUR 4
 #define NUM_GRAPH_SERIES 2
+// Smallest range of the temperature axis in degrees, so that tiny changes don't look like large ones
+#define TEMPERATURE_MIN_SPAN 6
 
 static const int s_rain_scale_steps[] = {25, 50, 100, 250, 500, 1000};
 
@@ -143,6 +145,7 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
     // Temperature Y-axis scaling (auto)
     data->y_axis_scaling_configs[1] = (GraphYAxisScalingConfig){
         .has_y_axis_range = false,
+        .y_min_span = TEMPERATURE_MIN_SPAN,
     };
 
 #if defined(PBL_COLOR)

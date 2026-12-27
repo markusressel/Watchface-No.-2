@@ -30,6 +30,7 @@ void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
+bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
 #include "ui_state_mock.h"

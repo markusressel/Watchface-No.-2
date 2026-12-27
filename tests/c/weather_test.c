@@ -71,6 +71,10 @@ void dotted_text_layer_set_auto_scale(DottedTextLayer *layer, bool auto_scale) {
 void dotted_text_layer_set_scale_factor(DottedTextLayer *layer, float scale) {
 }
 
+bool dotted_text_layers_fit_width(DottedTextLayer *const layers[], int layer_count, int available_width, int (*get_width)(void *context), void *context) {
+    return true;
+}
+
 void dotted_text_layer_destroy(DottedTextLayer *layer) {
     free(layer);
 }

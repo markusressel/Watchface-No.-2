@@ -20,6 +20,7 @@ static void update_heartrate_for_layer(DottedTextLayer *heartrate_layer) {
     }
 
     dotted_text_layer_set_text(heartrate_layer, s_buffer);
+    dotted_text_layer_fit_width(heartrate_layer);
 }
 
 void update_heartrate() {

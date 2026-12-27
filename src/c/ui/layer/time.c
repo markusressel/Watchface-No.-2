@@ -55,6 +55,10 @@ Layer *create_time_layer(LayerBuilder builder) {
         dotted_text_layer_set_scale_factor(time_layer, clay_get_settings()->DotScaleFactor);
     }
 
+    // Fit the widest time, so that the size doesn't change with the digits
+    dotted_text_layer_set_text(time_layer, clay_get_settings()->ShowSeconds ? "00:00:00" : "00:00");
+    dotted_text_layer_fit_width(time_layer);
+
     update_time_for_layer(time_layer);
 
     return time_layer;
