@@ -9,7 +9,7 @@ setup:
 screenshot platform:
     #!/usr/bin/env bash
     if [[ "{{ platform }}" == "phone" ]]; then \
-      pebble screenshot --phone 192.168.2.159; \
+      pebble screenshot --phone 192.168.2.205; \
     else \
       pebble screenshot --emulator "{{ platform }}"; \
     fi
@@ -49,7 +49,7 @@ deploy mode platform:
 logs platform:
     #!/usr/bin/env bash
     if [[ "{{ platform }}" == "phone" ]]; then \
-      pebble logs --phone 192.168.2.159; \
+      pebble logs --phone 192.168.2.205; \
     else \
       pebble logs --emulator "{{ platform }}"; \
     fi

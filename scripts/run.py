@@ -6,7 +6,7 @@ import sys
 from multiprocessing import Pool
 from typing import List
 
-PHONE_IP = "192.168.2.159"
+PHONE_IP = "192.168.2.205"
 VALID_PLATFORMS = ["phone", "basalt", "chalk", "diorite", "emery", "flint"]
 
 
