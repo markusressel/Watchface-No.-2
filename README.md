@@ -99,7 +99,7 @@ Every widget is highly configurable to suit your information needs:
 ## Design, Themes & Fonts
 
 ### Auto-Scaling & Pixel-Perfect Modes
-* **Auto-Scale (Enabled)**: Widgets automatically expand to fill available height and distribute spacing. Adjust the **Time Row Size Ratio (%)** to make the time display up to 3x larger than other widgets.
+* **Auto-Scale (Enabled)**: Widgets automatically expand to fill available height and distribute spacing. Adjust the **Time Row Size Ratio (%)** to make the time display up to 3x larger than other widgets (120% by default, 130% on the Pebble Time 2).
 * **Auto-Scale (Disabled)**: Widgets maintain uniform dot sizes globally for a pixel-perfect, consistent grid aesthetic. Adjust the size with a **Manual Scale (%)** slider.
 
 ### Base Font Metrics Configuration

@@ -8,12 +8,18 @@ const char *THEME_DEFAULT = THEME_DARK_STR;
 const char *THEME_DEFAULT = THEME_LIGHT_STR;
 #endif
 
+#if defined(PBL_PLATFORM_EMERY)
+#define DEFAULT_TIME_ROW_RATIO 1.3f
+#else
+#define DEFAULT_TIME_ROW_RATIO 1.2f
+#endif
+
 static const uint8_t DEFAULT_ROW_WIDGETS[WATCH_LAYOUT_MAX_ROWS] = {
     WIDGET_WEATHER_FORECAST,
     WIDGET_WEATHER,
     WIDGET_TIME,
     WIDGET_DATE,
-#if defined(PBL_ROUND)
+#if defined(PBL_PLATFORM_GABBRO)
     WIDGET_STEPCOUNT, // the ring shows the battery
 #else
     WIDGET_BATTERY_BAR,
@@ -210,7 +216,7 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
     if (settings->TemperatureUnit > TEMPERATURE_UNIT_FAHRENHEIT) settings->TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
 
     if (settings->TimeRowRatio < 0.5f || settings->TimeRowRatio > 3.0f) {
-        settings->TimeRowRatio = 1.2f;
+        settings->TimeRowRatio = DEFAULT_TIME_ROW_RATIO;
     }
 
     return settings;
@@ -310,7 +316,7 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
     settings->TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
 
     settings->InitialSyncDone = false;
-    settings->TimeRowRatio = 1.2f;
+    settings->TimeRowRatio = DEFAULT_TIME_ROW_RATIO;
 
     return settings;
 }

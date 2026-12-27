@@ -88,7 +88,7 @@ def read_and_parse_config():
 
 def generate_js_content(items):
     defaults_lines = []
-    round_defaults_lines = []
+    platform_defaults = {}
     getters_setters_lines = []
     coerce_lines = []
 
@@ -119,8 +119,8 @@ def generate_js_content(items):
                 default_str = "''"
 
         defaults_lines.append(f"        {key}: {default_str},")
-        if 'roundDefaultValue' in item:
-            round_defaults_lines.append(f"        {key}: {json.dumps(item['roundDefaultValue'])},")
+        for platform, value in item.get('platformDefaultValues', {}).items():
+            platform_defaults.setdefault(platform, {})[key] = value
         getters_setters_lines.append(f"    get {key}() {{ return this._settings.{key}; }}")
         getters_setters_lines.append(f"    set {key}(val) {{ this._settings.{key} = {js_type}(val); }}")
         getters_setters_lines.append("")
@@ -140,20 +140,20 @@ def generate_js_content(items):
     js_lines.extend([
         "    };",
         "",
-        "    // Differences on round watches",
-        "    _ROUND_DEFAULTS = {",
-        *round_defaults_lines,
+        "    // Differences on some watches",
+        "    _PLATFORM_DEFAULTS = {",
+        *(f"        {platform}: {json.dumps(values)}," for platform, values in platform_defaults.items()),
         "    };",
         "",
         "    _settings;",
         "",
         "    /**",
         "     * @param {object} persistedSettings - The stored settings, all others get their default value.",
-        "     * @param {boolean} [isRound] - Whether to use the default values for round watches.",
+        "     * @param {string} [platform] - The platform of the watch, some have different default values.",
         "     */",
-        "    constructor(persistedSettings, isRound = false) {",
+        "    constructor(persistedSettings, platform = 'unknown') {",
         "        this._settings = Object.assign(",
-        "            {}, this._DEFAULTS, isRound ? this._ROUND_DEFAULTS : {}, persistedSettings || {}",
+        "            {}, this._DEFAULTS, this._PLATFORM_DEFAULTS[platform], persistedSettings || {}",
         "        );",
     ])
     js_lines.extend(coerce_lines)
@@ -251,11 +251,15 @@ def generate_settings_test_header(path):
             literals = ", ".join(tuple_literal(value) for value in sorted_values)
             return f'    {{"{key}", &MESSAGE_KEY_{key}, {len(sorted_values)}, {{{literals}}}}},'
 
-        if 'roundDefaultValue' in item:
-            lines.extend(["#if defined(PBL_ROUND)", test_setting(item['roundDefaultValue']), "#else"])
-            lines.extend([test_setting(item['defaultValue']), "#endif"])
-        else:
-            lines.append(test_setting(item['defaultValue']))
+        platform_defaults = item.get('platformDefaultValues', {})
+        for i, (platform, value) in enumerate(platform_defaults.items()):
+            lines.append(f"#{'elif' if i else 'if'} defined(PBL_PLATFORM_{platform.upper()})")
+            lines.append(test_setting(value))
+        if platform_defaults:
+            lines.append("#else")
+        lines.append(test_setting(item['defaultValue']))
+        if platform_defaults:
+            lines.append("#endif")
     lines.append("};")
 
     with open(path, 'w') as f:

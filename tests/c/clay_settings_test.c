@@ -137,17 +137,25 @@ static const char *config_page_default(const char *message_key) {
 
     const char *next_item = strstr(item + 1, "\"messageKey\"");
     const char *name = "\"defaultValue\":";
-#if defined(PBL_ROUND)
-    const char *round_default = strstr(item, "\"roundDefaultValue\":");
-    if (round_default && (next_item == NULL || round_default < next_item)) name = "\"roundDefaultValue\":";
+#if defined(PBL_PLATFORM_EMERY)
+    const char *platform = "\"emery\":";
+#elif defined(PBL_PLATFORM_GABBRO)
+    const char *platform = "\"gabbro\":";
+#else
+    const char *platform = NULL;
 #endif
+    const char *platform_defaults = strstr(item, "\"platformDefaultValues\":");
+    if (platform && platform_defaults && (next_item == NULL || platform_defaults < next_item)) {
+        const char *platform_default = strstr(platform_defaults, platform);
+        if (platform_default && platform_default < strchr(platform_defaults, '}')) name = platform;
+    }
     const char *start = strstr(item, name);
     TEST_ASSERT_NOT_NULL_MESSAGE(start, message_key);
     TEST_ASSERT_TRUE_MESSAGE(next_item == NULL || start < next_item, message_key);
 
     start += strlen(name);
     start += strspn(start, " \"");
-    const size_t length = strcspn(start, "\",\n");
+    const size_t length = strcspn(start, "\",}\n");
     TEST_ASSERT_LESS_THAN_MESSAGE(sizeof(value), length, message_key);
     memcpy(value, start, length);
     value[length] = '\0';

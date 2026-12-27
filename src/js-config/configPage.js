@@ -201,7 +201,7 @@ export default [
                 "type": "select",
                 "messageKey": "Row4Widget",
                 "defaultValue": 4,
-                "roundDefaultValue": 3,
+                "platformDefaultValues": {"gabbro": 3},
                 "label": "Row 5",
                 "options": [
                     {"label": "Weather", "value": 0},
@@ -624,6 +624,7 @@ export default [
                 "type": "slider",
                 "messageKey": "SliderTimeRowRatioPercent",
                 "defaultValue": 120,
+                "platformDefaultValues": {"emery": 130},
                 "label": "Time Row Size Ratio (%)",
                 "description": "Relative size of the Time row (e.g., 120% means the clock is 20% larger than other rows).",
                 "min": 100,

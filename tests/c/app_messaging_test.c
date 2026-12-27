@@ -253,7 +253,7 @@ void test_inbox_received_settings_are_sanitized(void) {
 
     TEST_ASSERT_EQUAL_INT(3, s_test_settings.DotWidth);
     TEST_ASSERT_EQUAL_FLOAT(1.0f, s_test_settings.DotScaleFactor);
-    TEST_ASSERT_EQUAL_FLOAT(1.2f, s_test_settings.TimeRowRatio);
+    TEST_ASSERT_EQUAL_FLOAT(DEFAULT_TIME_ROW_RATIO, s_test_settings.TimeRowRatio);
     TEST_ASSERT_EQUAL_INT(WIDGET_WEATHER_FORECAST, s_test_settings.RowWidgets[0]);
 }
 
