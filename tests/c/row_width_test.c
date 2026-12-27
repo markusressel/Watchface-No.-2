@@ -7,7 +7,7 @@
 #include "pebble/pebble.h"
 
 // --- Layers that know their frame ---
-#define MAX_LAYERS 32
+#define MAX_LAYERS 512
 
 static struct {
     Layer *layer;
@@ -82,6 +82,8 @@ Layer *layer_factory_create_custom_layer_with_data(const LayerBuilder builder, c
 
 DottedTextLayer *layer_factory_create_dotted_text_layer(const LayerBuilder builder, const GColor color, const HorizontalAlignment h_align, const VerticalAlignment v_align, const char *text) {
     DottedTextLayer *layer = dotted_text_layer_create(builder.bounds);
+    dotted_text_layer_set_horizontal_alignment(layer, h_align);
+    dotted_text_layer_set_vertical_alignment(layer, v_align);
     dotted_text_layer_set_text(layer, text);
     return layer;
 }
@@ -160,6 +162,18 @@ void test_date_fits(void) {
     FOR_EACH_ROW(row) check_date(row);
 }
 
+// Without a weekday, the first part has no text
+void test_date_without_weekday_fits(void) {
+    clay_get_settings()->ShowYear = true;
+    for (int format = DATE_FORMAT_DAY_MONTH_DOTS; format <= DATE_FORMAT_DAY_MONTH; format++) {
+        clay_get_settings()->DateFormat = format;
+        for (int width = 100; width <= 230; width += 10) {
+            const Row row = {.width = width, .height = SMALL.height};
+            check_date(&row);
+        }
+    }
+}
+
 void test_date_with_weekday_and_year_fits(void) {
     clay_get_settings()->ShowWeekdayAbbreviation = true;
     clay_get_settings()->WeekdayAbbreviationUppercase = true;
@@ -220,7 +234,8 @@ void test_time_with_am_pm_marker_fits(void) {
             time_layer_update_proc(layer, NULL);
             const GRect text = *frame_of(time_text(layer));
             const int marker_right = text.origin.x + text.size.w + MARKER_SPACING
-                                     + marker_width(marker_dot_size(row->time_height));
+                                     + marker_width(((const TimeLayerData *) layer_get_data(layer))->marker_dot_size);
+            TEST_ASSERT_GREATER_THAN_INT(0, ((const TimeLayerData *) layer_get_data(layer))->marker_dot_size);
             TEST_ASSERT_GREATER_OR_EQUAL_INT(0, text.origin.x);
 #if defined(PBL_ROUND)
             TEST_ASSERT_INT_WITHIN(1, text.origin.x, row->width - marker_right);
@@ -294,14 +309,79 @@ void test_only_wide_text_is_changed(void) {
     dotted_text_layer_destroy(layer);
 }
 
+// Draws the time and checks that all of its dots have the same size, without a gap or an overlap between them.
+// Returns the area they cover.
+static GRect draw_time(Layer *layer) {
+    reset_graphics_fill_rect_calls();
+    update_proc(time_text(layer), NULL);
+    const GraphicsFillRectCall *dots = get_graphics_fill_rect_calls();
+    const int size = dots[0].rect.size.w;
+    int bottom = 0;
+    for (int i = 0; i < get_graphics_fill_rect_call_count(); i++) {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(size, dots[i].rect.size.w, "different width");
+        TEST_ASSERT_EQUAL_INT_MESSAGE(size, dots[i].rect.size.h, "different height");
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, (dots[i].rect.origin.y - dots[0].rect.origin.y) % size, "uneven rows");
+        if (dots[i].rect.origin.y + size > bottom) bottom = dots[i].rect.origin.y + size;
+    }
+    return GRect(0, dots[0].rect.origin.y, 0, bottom - dots[0].rect.origin.y);
+}
+
+// The marker has equal dots too, and the same top and bottom as the digits
+static void check_marker(Layer *layer, const GRect digits) {
+    reset_graphics_fill_rect_calls();
+    time_layer_update_proc(layer, NULL);
+    const GraphicsFillRectCall *dots = get_graphics_fill_rect_calls();
+    const int count = get_graphics_fill_rect_call_count();
+    TEST_ASSERT_GREATER_THAN_INT(0, count);
+    const int size = dots[0].rect.size.w;
+    for (int i = 0; i < count; i++) {
+        TEST_ASSERT_EQUAL_INT(size, dots[i].rect.size.w);
+        TEST_ASSERT_EQUAL_INT(size, dots[i].rect.size.h);
+    }
+    const GRect last = dots[count - 1].rect;
+    TEST_ASSERT_EQUAL_INT_MESSAGE(digits.origin.y, dots[0].rect.origin.y, "top of the marker");
+    TEST_ASSERT_EQUAL_INT_MESSAGE(digits.origin.y + digits.size.h, last.origin.y + size, "bottom of the marker");
+}
+
+// The default sizes: narrower gaps between the digits instead of smaller digits
+void test_time_uses_the_height_of_the_row(void) {
+    Layer *small = create_time_layer(builder_for(SMALL.width, SMALL.time_height));
+    TEST_ASSERT_EQUAL_FLOAT(7, dotted_text_layer_get_dot_width(time_text(small)));
+    destroy_time_layer(small);
+    Layer *large = create_time_layer(builder_for(LARGE.width, LARGE.time_height));
+    TEST_ASSERT_EQUAL_FLOAT(8, dotted_text_layer_get_dot_width(time_text(large)));
+    destroy_time_layer(large);
+}
+
+void test_all_dots_of_the_time_have_the_same_size(void) {
+    for (int width = 130; width <= 230; width += 3) {
+        for (int height = 25; height <= 60; height++) {
+            for (int options = 0; options < 4; options++) {
+                clay_get_settings()->ShowSeconds = options & 1;
+                clay_get_settings()->ShowAmPm = options & 2;
+                s_clock_is_24h_style = false;
+                Layer *layer = create_time_layer(builder_for(width, height));
+                const GRect digits = draw_time(layer);
+                if (((const TimeLayerData *) layer_get_data(layer))->marker_dot_size > 0) check_marker(layer, digits);
+                destroy_time_layer(layer);
+                s_frame_count = 0;
+            }
+        }
+    }
+    s_clock_is_24h_style = true;
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_date_fits);
+    RUN_TEST(test_date_without_weekday_fits);
     RUN_TEST(test_date_with_weekday_and_year_fits);
     RUN_TEST(test_weather_fits);
     RUN_TEST(test_weather_with_frost_fits);
     RUN_TEST(test_weather_in_fahrenheit_fits);
     RUN_TEST(test_time_fits);
+    RUN_TEST(test_time_uses_the_height_of_the_row);
+    RUN_TEST(test_all_dots_of_the_time_have_the_same_size);
     RUN_TEST(test_time_with_am_pm_marker_fits);
     RUN_TEST(test_time_size_does_not_depend_on_the_digits);
     RUN_TEST(test_steps_and_heart_rate_fit_with_large_dots);

@@ -52,10 +52,9 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
         dot_metrics_base_from_settings(settings),
         settings->DotAutoScale,
         settings->DotScaleFactor,
-        bounds.size.h,
-        DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        bounds.size.h
     );
-    // Whole numbers in the pixel perfect mode
+    // They are whole numbers
     const int dot_width = (int) dots.dot_width;
     const int dot_height = (int) dots.dot_height;
     const int step_x = dot_width + (int) dots.gap_horizontal;

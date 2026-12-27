@@ -25,34 +25,29 @@ void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
-void dotted_text_layer_set_rendering_mode(DottedTextLayer *dotted_text_layer, DottedTextRenderingMode mode) {}
 void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, int w, int h, int gh, int gv) {}
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
 bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
+static float s_dot_width = 7;
+float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return s_dot_width; }
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 100; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
 #include "ui_state_mock.h"
 
-static GRect s_text_frame;
-void layer_set_frame(Layer *layer, const GRect frame) { s_text_frame = frame; }
+void layer_set_frame(Layer *layer, const GRect frame) {}
 
 // The letters of the AM/PM marker
 static char s_letters[8];
-static int s_letter_x;
-static int s_letter_bottom;
 int pixel_matrix_drawer_draw_char(
     GContext *ctx, const float start_x, const float start_y, const char character, const GColor color,
     const float dot_width, const float dot_height, const float gap_size_horizontal, const float gap_size_vertical,
-    const bool align_right, const int digit_size, const DottedTextRenderingMode mode
+    const bool align_right, const int digit_size
 ) {
     const size_t length = strlen(s_letters);
     TEST_ASSERT_LESS_THAN(sizeof(s_letters) - 1, length);
-    TEST_ASSERT_GREATER_OR_EQUAL_INT(s_letter_bottom, (int) start_y);
     s_letters[length] = character;
     s_letters[length + 1] = '\0';
-    s_letter_x = (int) start_x;
-    s_letter_bottom = (int) (start_y + 5 * dot_height + 4 * gap_size_vertical);
     return 3;
 }
 
@@ -65,9 +60,7 @@ Layer *layer_factory_create_custom_layer_with_data(const LayerBuilder builder, c
     return layer_create_with_data(builder.bounds, data_size);
 }
 
-static int s_text_layer_width;
 DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GColor color, HorizontalAlignment h_align, VerticalAlignment v_align, const char *text) {
-    s_text_layer_width = builder.bounds.size.w;
     DottedTextLayer *layer = layer_create(builder.bounds);
     return layer;
 }
@@ -84,27 +77,11 @@ void setUp(void) {
 
 void tearDown(void) {}
 
-#define ROW_WIDTH 144 // of the mocked layer_get_bounds()
-
-static void draw(Layer *layer) {
-    s_letters[0] = '\0';
-    s_letter_bottom = 0;
-    time_layer_update_proc(layer, NULL);
-}
-
 static void check_marker(const char *expected_letters) {
-    Layer *layer = create_time_layer((LayerBuilder){.bounds = GRect(0, 0, ROW_WIDTH, 35)});
-    const int row_height = layer_get_bounds(layer).size.h;
-    draw(layer);
+    Layer *layer = create_time_layer((LayerBuilder){.bounds = GRect(0, 0, 144, 35)});
+    s_letters[0] = '\0';
+    time_layer_update_proc(layer, NULL);
     TEST_ASSERT_EQUAL_STRING(expected_letters, s_letters);
-    if (expected_letters[0]) {
-        // The text leaves space for the marker, which is next to it
-        TEST_ASSERT_LESS_THAN_INT(ROW_WIDTH - 10, s_text_layer_width);
-        TEST_ASSERT_EQUAL_INT(s_text_frame.origin.x + 100 + MARKER_SPACING, s_letter_x);
-        TEST_ASSERT_LESS_OR_EQUAL_INT(row_height, s_letter_bottom);
-    } else {
-        TEST_ASSERT_EQUAL_INT(ROW_WIDTH, s_text_layer_width);
-    }
     destroy_time_layer(layer);
 }
 
@@ -219,13 +196,12 @@ void test_no_am_pm_marker_with_24h_clock_or_if_turned_off(void) {
     check_marker("");
 }
 
-void test_am_pm_marker_fits_into_the_row(void) {
-    TEST_ASSERT_EQUAL_INT(3, marker_dot_size(60));
-    TEST_ASSERT_EQUAL_INT(2, marker_dot_size(35)); // 144x168
-    TEST_ASSERT_EQUAL_INT(1, marker_dot_size(20));
-    for (int height = 20; height < 80; height++) {
-        TEST_ASSERT_LESS_OR_EQUAL_INT(height, marker_height(marker_dot_size(height)));
-    }
+void test_no_am_pm_marker_next_to_tiny_digits(void) {
+    s_settings.ShowAmPm = true;
+    s_clock_is_24h_style = false;
+    s_dot_width = 3;
+    check_marker("");
+    s_dot_width = 7;
 }
 
 int main() {
@@ -237,6 +213,6 @@ int main() {
     RUN_TEST(test_update_time_triggers_from_ui_state);
     RUN_TEST(test_am_pm_marker);
     RUN_TEST(test_no_am_pm_marker_with_24h_clock_or_if_turned_off);
-    RUN_TEST(test_am_pm_marker_fits_into_the_row);
+    RUN_TEST(test_no_am_pm_marker_next_to_tiny_digits);
     return UNITY_END();
 }

@@ -6,12 +6,6 @@
 // Number of dot rows in the 5x5 matrix used by the dotted font and the battery bar
 #define DOT_MATRIX_ROWS 5
 
-// How dots are placed on the pixel grid
-typedef enum DottedTextRenderingMode {
-    DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT = 0,
-    DOTTED_TEXT_RENDERING_MODE_SUBPIXEL = 1,
-} DottedTextRenderingMode;
-
 // Unscaled dot size and gaps between dots
 typedef struct DotBaseMetrics {
     int dot_width;
@@ -20,7 +14,7 @@ typedef struct DotBaseMetrics {
     int gap_vertical;
 } DotBaseMetrics;
 
-// Dot size and gaps as they are drawn, whole numbers in PIXEL_PERFECT mode
+// Dot size and gaps as they are drawn. All of them are whole numbers.
 typedef struct DotMetrics {
     float scale;
     float dot_width;
@@ -38,11 +32,9 @@ DotBaseMetrics dot_metrics_base_from_settings(const ClaySettings *settings);
 // @param auto_scale        Fit the matrix rows into available_height instead of using manual_scale
 // @param manual_scale      Scale factor used without auto_scale
 // @param available_height  Height available for the matrix rows in pixels
-// @param mode              Rendering mode (PIXEL_PERFECT or SUBPIXEL)
 DotMetrics dot_metrics_scale(
     DotBaseMetrics base,
     bool auto_scale,
     float manual_scale,
-    int available_height,
-    DottedTextRenderingMode mode
+    int available_height
 );

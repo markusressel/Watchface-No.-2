@@ -154,6 +154,9 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
 - **Memory**: Be mindful of heap fragmentation.
 - **Persistence**: Data per key must be limited to 256 bytes. Split larger data across several keys, like the weather
   forecast in `src/c/weather/weather_data.c`.
+- **Whole pixels**: All dots of a text must have the same size, and all gaps too. Choose whole dot
+  and gap sizes that fit (`dot_metrics_scale()`), instead of scaling to the exact size and rounding every position. Check
+  it for all screen sizes, like `row_width_test.c`.
 - **Color**: `diorite` and `flint` are black and white. Guard color-only code with `#if defined(PBL_COLOR)`.
 - **Rows**: Only `emery` shows up to 7 rows, all other platforms are limited to 5.
 - **Round**: `gabbro` is round (`PBL_ROUND`). `watch_layout.c` fits the rows into the circle. Use `ROW_ALIGNMENT` and

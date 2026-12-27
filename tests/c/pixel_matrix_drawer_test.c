@@ -48,7 +48,7 @@ void test_draw_char_X(void) {
     int drawn_width = pixel_matrix_drawer_draw_char(
         ctx, (float) point_zero.x, (float) point_zero.y, character, GColorBlack,
         (float) dot_width, (float) dot_height, (float) gap_h, (float) gap_v,
-        align_right, digit_size, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        align_right, digit_size
     );
 
     TEST_ASSERT_EQUAL(5, drawn_width); // s_default width is 5
@@ -82,7 +82,7 @@ void test_draw_char_0_size_4(void) {
     int drawn_width = pixel_matrix_drawer_draw_char(
         ctx, (float) point_zero.x, (float) point_zero.y, character, GColorBlack,
         (float) dot_width, (float) dot_height, (float) gap_h, (float) gap_v,
-        align_right, digit_size, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        align_right, digit_size
     );
 
     TEST_ASSERT_EQUAL(4, drawn_width); // Width for '0' with digit_size 4
@@ -128,7 +128,7 @@ void test_draw_char_align_right(void) {
     int drawn_width = pixel_matrix_drawer_draw_char(
         ctx, (float) point_zero.x, (float) point_zero.y, character, GColorBlack,
         (float) dot_width, (float) dot_height, (float) gap_h, (float) gap_v,
-        align_right, digit_size, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        align_right, digit_size
     );
 
     TEST_ASSERT_EQUAL(2, drawn_width); // Width for '1' with digit_size 4
@@ -164,7 +164,7 @@ void test_char_outside_of_ascii_uses_default_glyph(void) {
 
         reset_graphics_fill_rect_calls();
         pixel_matrix_drawer_draw_char(
-            ctx, 0, 0, (char) code, GColorBlack, 1, 1, 0, 0, false, 4, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+            ctx, 0, 0, (char) code, GColorBlack, 1, 1, 0, 0, false, 4
         );
         TEST_ASSERT_EQUAL_INT(25, get_graphics_fill_rect_call_count());
     }
@@ -172,7 +172,7 @@ void test_char_outside_of_ascii_uses_default_glyph(void) {
 
 void test_draw_char_dots_are_at_least_one_pixel(void) {
     pixel_matrix_drawer_draw_char(
-        (GContext *) 1, 0, 0, '~', GColorBlack, 0.3f, 0.4f, 1, 1, false, 4, DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
+        (GContext *) 1, 0, 0, '~', GColorBlack, 0.3f, 0.4f, 1, 1, false, 4
     );
 
     TEST_ASSERT_TRUE(GRect_equal(get_graphics_fill_rect_calls()[0].rect, GRect(0, 0, 1, 1)));

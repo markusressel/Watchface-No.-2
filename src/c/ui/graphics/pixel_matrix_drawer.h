@@ -3,7 +3,7 @@
 
 #include "dot_metrics.h"
 
-// Draws a character onto the canvas at the specified position
+// Draws a character onto the canvas at the specified position. The dots and gaps are rounded to whole pixels.
 //
 // @param ctx                  Pebble graphics context
 // @param point_zero           start coordinate, where matrix[0][0] will be drawn
@@ -15,7 +15,6 @@
 // @param gap_size_vertical    The size of vertically empty space between two dots
 // @param align_right          Draws the characters from right to left instead of left to right
 // @param digit_size           Size variant for digits
-// @param mode                 Rendering mode (PIXEL_PERFECT or SUBPIXEL)
 // @return  width of the drawn matrix (for width in pixel this has to be multiplied by scale_factor)
 int pixel_matrix_drawer_draw_char(
     GContext *ctx,
@@ -25,8 +24,7 @@ int pixel_matrix_drawer_draw_char(
     float dot_width, float dot_height,
     float gap_size_horizontal, float gap_size_vertical,
     bool align_right,
-    int digit_size,
-    DottedTextRenderingMode mode);
+    int digit_size);
 
 // Returns glyph width in matrix columns for the given character.
 int pixel_matrix_drawer_char_width(char character, int digit_size);

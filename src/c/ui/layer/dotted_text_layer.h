@@ -49,7 +49,6 @@ typedef struct DottedTextLayerData {
     int8_t custom_gap_vertical;
     uint8_t horizontal_alignment: 2;
     uint8_t vertical_alignment: 2;
-    uint8_t rendering_mode: 1;
     uint8_t character_offset_unit: 1;
     bool character_offset_overridden: 1;
     bool auto_scale: 1;
@@ -86,11 +85,6 @@ void dotted_text_layer_set_horizontal_alignment(
 void dotted_text_layer_set_vertical_alignment(
     DottedTextLayer *dotted_text_layer,
     VerticalAlignment alignment
-);
-
-void dotted_text_layer_set_rendering_mode(
-    DottedTextLayer *dotted_text_layer,
-    DottedTextRenderingMode mode
 );
 
 // Use this method to set the scale factor for the layer.
