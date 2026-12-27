@@ -47,6 +47,8 @@ You have complete control over how many rows are shown and what each row contain
 | **6** | Stepcount | Daily steps indicator |
 | **7** | Heartrate | Real-time heart rate bpm indicator |
 
+On the Pebble Time 2, rows 5 and 6 are swapped: the steps are above the battery bar.
+
 ## Feature-Rich Widgets
 
 Every widget is highly configurable to suit your information needs:

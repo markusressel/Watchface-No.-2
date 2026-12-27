@@ -19,12 +19,16 @@ static const uint8_t DEFAULT_ROW_WIDGETS[WATCH_LAYOUT_MAX_ROWS] = {
     WIDGET_WEATHER,
     WIDGET_TIME,
     WIDGET_DATE,
-#if defined(PBL_PLATFORM_GABBRO)
-    WIDGET_STEPCOUNT, // the ring shows the battery
+#if defined(PBL_PLATFORM_GABBRO) || defined(PBL_PLATFORM_EMERY)
+    WIDGET_STEPCOUNT, // the ring shows the battery on gabbro, and row 6 on emery
 #else
     WIDGET_BATTERY_BAR,
 #endif
+#if defined(PBL_PLATFORM_EMERY)
+    WIDGET_BATTERY_BAR,
+#else
     WIDGET_STEPCOUNT,
+#endif
     WIDGET_HEARTRATE,
 };
 
