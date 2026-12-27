@@ -4,6 +4,7 @@
 
 #define WEATHER_FORECAST_MAX_POINTS 100
 
+// All temperatures are in tenths of a degree Celsius
 typedef struct WeatherData {
     int CurrentTemperature;
     int MaxTemperature;
@@ -33,7 +34,7 @@ void weather_stop_updates();
 
 void weather_tick_update();
 
-// temperature for the current time, from the forecast if it is newer than the received current temperature
+// temperature in tenths of a degree Celsius for the current time, from the forecast if it is newer than the received current temperature
 int weather_get_current_temp(const WeatherData *data);
 
 void deinit_weather_data();

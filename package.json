@@ -104,7 +104,10 @@
             "ForecastRainColor100",
             "WeatherUseApparentTemp",
             "DotRing",
-            "StepGoal"
+            "StepGoal",
+            "ShowAmPm",
+            "DateFormat",
+            "TemperatureUnit"
         ],
         "projectType": "native",
         "resources": {

@@ -38,12 +38,20 @@ export function getClaySettings() {
 }
 
 /**
+ * Returns the platform and the firmware of the connected watch.
+ * @returns {{platform: string, firmware: {major: number, minor: number}}} The platform is "unknown" without a watch.
+ */
+export function getWatchInfo() {
+    const watch = typeof Pebble.getActiveWatchInfo === 'function' ? Pebble.getActiveWatchInfo() : null;
+    return watch || {platform: 'unknown', firmware: {major: 0, minor: 0}};
+}
+
+/**
  * Checks if the connected watch has a round screen.
  * @returns {boolean} False if no watch is connected.
  */
 function isRoundWatch() {
-    const watch = typeof Pebble.getActiveWatchInfo === 'function' ? Pebble.getActiveWatchInfo() : null;
-    return !!watch && ROUND_PLATFORMS.includes(watch.platform);
+    return ROUND_PLATFORMS.includes(getWatchInfo().platform);
 }
 
 /**
@@ -113,6 +121,26 @@ function loadSettingsFromPersistence() {
         logger.error('Could not load the stored settings, using the defaults: ' + e);
         return {};
     }
+}
+
+/**
+ * Stores the settings of the config page. It only contains the settings that the connected watch has, so all others keep
+ * their stored value, for example the forecast colors while a black and white watch is connected.
+ * @param {function(): object} storeSettings - Stores the settings of the page, without all others.
+ * @returns {object} The result of storeSettings.
+ */
+export function storeKeepingOthers(storeSettings) {
+    const previousSettings = loadSettingsFromPersistence();
+    const result = storeSettings();
+    const settings = loadSettingsFromPersistence();
+    // Without settings of older versions, which don't exist anymore
+    Object.keys(new Settings({}).toJSON())
+        .filter(key => key in previousSettings && !(key in settings))
+        .forEach(key => {
+            settings[key] = previousSettings[key];
+        });
+    Persistence.putJson(StorageKeys.CLAY_SETTINGS_KEY, settings);
+    return result;
 }
 
 /**

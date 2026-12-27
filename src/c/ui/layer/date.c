@@ -10,9 +10,9 @@
 
 typedef enum {
     DATE_PART_WEEKDAY = 0,
-    DATE_PART_DAY = 1,
+    DATE_PART_FIRST = 1, // day or month, see DateFormat
     DATE_PART_SEP1 = 2,
-    DATE_PART_MONTH = 3,
+    DATE_PART_SECOND = 3, // the other one
     DATE_PART_SEP2 = 4,
     DATE_PART_YEAR = 5,
     DATE_PART_COUNT = 6
@@ -26,7 +26,7 @@ typedef struct DateLayerData {
 
 // Pixels between a part and the next one, at least 1
 static int spacing_after(const DateLayerData *data, const DatePart part) {
-    const float dot_width = dotted_text_layer_get_dot_width(data->parts[DATE_PART_DAY]);
+    const float dot_width = dotted_text_layer_get_dot_width(data->parts[DATE_PART_FIRST]);
     const int spacing = (int) ((part == DATE_PART_WEEKDAY ? 3.0f : 2.0f) * dot_width + 0.5f);
     return spacing < 1 ? 1 : spacing;
 }
@@ -66,6 +66,16 @@ static void date_layer_update_proc(Layer *layer, GContext *ctx) {
     }
 }
 
+// Shows a day or a month
+static void set_number(DottedTextLayer *layer, const int number) {
+    if (!layer) {
+        return;
+    }
+    char buffer[8];
+    snprintf(buffer, sizeof(buffer), clay_get_settings()->DateZeroPadding ? "%02d" : "%d", number);
+    dotted_text_layer_set_text(layer, buffer);
+}
+
 static void update_date_for_layer(Layer *container_layer) {
     DateLayerData *data = layer_get_data(container_layer);
     if (data == NULL) {
@@ -95,28 +105,16 @@ static void update_date_for_layer(Layer *container_layer) {
         }
     }
 
-    if (data->parts[DATE_PART_DAY]) {
-        char day_buffer[8];
-        strftime(day_buffer, sizeof(day_buffer), "%d", tick_time);
-        if (!settings->DateZeroPadding && day_buffer[0] == '0') {
-            day_buffer[0] = day_buffer[1];
-            day_buffer[1] = '\0';
-        }
-        dotted_text_layer_set_text(data->parts[DATE_PART_DAY], day_buffer);
-    }
+    const bool is_month_first = settings->DateFormat == DATE_FORMAT_MONTH_DAY;
+    set_number(data->parts[DATE_PART_FIRST], is_month_first ? tick_time->tm_mon + 1 : tick_time->tm_mday);
+    set_number(data->parts[DATE_PART_SECOND], is_month_first ? tick_time->tm_mday : tick_time->tm_mon + 1);
 
-    if (data->parts[DATE_PART_MONTH]) {
-        char month_buffer[8];
-        strftime(month_buffer, sizeof(month_buffer), "%m", tick_time);
-        if (!settings->DateZeroPadding && month_buffer[0] == '0') {
-            month_buffer[0] = month_buffer[1];
-            month_buffer[1] = '\0';
-        }
-        dotted_text_layer_set_text(data->parts[DATE_PART_MONTH], month_buffer);
+    const char *separator = settings->DateFormat == DATE_FORMAT_DAY_MONTH_DOTS ? "." : "/";
+    if (data->parts[DATE_PART_SEP1]) {
+        dotted_text_layer_set_text(data->parts[DATE_PART_SEP1], separator);
     }
-
     if (data->parts[DATE_PART_SEP2]) {
-        dotted_text_layer_set_text(data->parts[DATE_PART_SEP2], settings->ShowYear ? "." : NULL);
+        dotted_text_layer_set_text(data->parts[DATE_PART_SEP2], settings->ShowYear ? separator : NULL);
     }
 
     if (data->parts[DATE_PART_YEAR]) {
@@ -169,7 +167,7 @@ Layer *create_date_layer(LayerBuilder builder) {
             GColorClear, // will be set by update_date_for_layer
             HORIZONTAL_ALIGN_LEFT,
             VERTICAL_ALIGN_TOP,
-            (i == DATE_PART_SEP1) ? "." : NULL
+            NULL
         );
         if (settings->DotAutoScale) {
             dotted_text_layer_set_auto_scale(data->parts[i], true);

@@ -73,6 +73,16 @@ static void weather_layer_update_proc(Layer *layer, GContext *ctx) {
     }
 }
 
+// Converts tenths of a degree Celsius to whole degrees of the selected unit
+static int display_temperature(const int tenths_celsius) {
+    const bool is_fahrenheit = clay_get_settings()->TemperatureUnit == TEMPERATURE_UNIT_FAHRENHEIT;
+    const int divisor = is_fahrenheit ? 50 : 10;
+    // Fahrenheit: (tenths / 10) * 9 / 5 + 32
+    const int dividend = (is_fahrenheit ? 9 * tenths_celsius + 32 * 50 : tenths_celsius) + divisor / 2;
+    // Round down, an integer division rounds negative numbers up
+    return dividend >= 0 ? dividend / divisor : -((divisor - 1 - dividend) / divisor);
+}
+
 static void update_weather_for_layer(Layer *weather_container_layer) {
     WeatherLayerData *layer_data = layer_get_data(weather_container_layer);
     const WeatherData *weather_data = weather_get_data();
@@ -112,7 +122,7 @@ static void update_weather_for_layer(Layer *weather_container_layer) {
 
         if (has_value) {
             if (weather_data->ForecastStartTimestamp > 0) {
-                snprintf(s_buffer, sizeof(s_buffer), "%d", value);
+                snprintf(s_buffer, sizeof(s_buffer), "%d", display_temperature(value));
             } else {
                 // No data yet, expired, or cleared by the phone
                 snprintf(s_buffer, sizeof(s_buffer), "--");

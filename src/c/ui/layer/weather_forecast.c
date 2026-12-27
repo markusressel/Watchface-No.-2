@@ -12,8 +12,8 @@
 
 #define FORECAST_POINTS_PER_HOUR 4
 #define NUM_GRAPH_SERIES 2
-// Smallest range of the temperature axis in degrees, so that tiny changes don't look like large ones
-#define TEMPERATURE_MIN_SPAN 6
+// Smallest range of the temperature axis in tenths of a degree, so that tiny changes don't look like large ones
+#define TEMPERATURE_MIN_SPAN 60
 
 static const int s_rain_scale_steps[] = {25, 50, 100, 250, 500, 1000};
 
@@ -149,12 +149,13 @@ Layer *create_weather_forecast_layer(LayerBuilder builder) {
     };
 
 #if defined(PBL_COLOR)
-    data->temperature_color_stops[0] = (GraphColorStop){.value = -10, .color = theme->ForecastTempColorM10};
+    // In tenths of a degree, like the data
+    data->temperature_color_stops[0] = (GraphColorStop){.value = -100, .color = theme->ForecastTempColorM10};
     data->temperature_color_stops[1] = (GraphColorStop){.value = 0, .color = theme->ForecastTempColor0};
-    data->temperature_color_stops[2] = (GraphColorStop){.value = 10, .color = theme->ForecastTempColor10};
-    data->temperature_color_stops[3] = (GraphColorStop){.value = 20, .color = theme->ForecastTempColor20};
-    data->temperature_color_stops[4] = (GraphColorStop){.value = 30, .color = theme->ForecastTempColor30};
-    data->temperature_color_stops[5] = (GraphColorStop){.value = 40, .color = theme->ForecastTempColor40};
+    data->temperature_color_stops[2] = (GraphColorStop){.value = 100, .color = theme->ForecastTempColor10};
+    data->temperature_color_stops[3] = (GraphColorStop){.value = 200, .color = theme->ForecastTempColor20};
+    data->temperature_color_stops[4] = (GraphColorStop){.value = 300, .color = theme->ForecastTempColor30};
+    data->temperature_color_stops[5] = (GraphColorStop){.value = 400, .color = theme->ForecastTempColor40};
 
     data->rain_color_stops[0] = (GraphColorStop){.value = 0, .color = theme->ForecastRainColor0};
     data->rain_color_stops[1] = (GraphColorStop){.value = 3, .color = theme->ForecastRainColor3};

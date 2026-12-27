@@ -51,18 +51,20 @@ You have complete control over how many rows are shown and what each row contain
 Every widget is highly configurable to suit your information needs:
 
 ### 🕒 Time Widget
-* Supports standard `12h` or `24h` time formatting.
+* Supports standard `12h` or `24h` time formatting, with an optional **AM/PM** marker.
 * Toggling **Show Seconds** is available (though discouraged to preserve battery).
 
 ### 📅 Date Widget
 * Shows the day and month, and optionally the year and weekday.
 * **Separated Colors**: Configure the text color for the date, weekday name, and separator independently.
+* **Date Format**: `27.12`, `12/27` or `27/12`.
 * **Zero Padding**: Toggle between `01.01` and `1.1` format.
 * **Weekday**: Toggle the two-letter weekday (e.g. `Mo`, `Tu`) and enforce UPPERCASE formatting.
 
 ### 🌤️ Weather Widget (Powered by Open-Meteo)
 * Features **3 customizable slots** (Left, Middle, Right).
 * Assign **Current Temperature**, **Max Temp**, or **Min Temp** to any slot, or leave it empty.
+* Shows the temperature in **Celsius or Fahrenheit**.
 * Separators between slots can be customized with their own color.
 
 ### 🧩 Complication Widget (Pebble Plugins)

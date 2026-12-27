@@ -165,6 +165,8 @@ void test_date_with_weekday_and_year_fits(void) {
     clay_get_settings()->WeekdayAbbreviationUppercase = true;
     clay_get_settings()->ShowYear = true;
     FOR_EACH_ROW(row) check_date(row);
+    clay_get_settings()->DateFormat = DATE_FORMAT_MONTH_DAY; // the separators are wider
+    FOR_EACH_ROW(row) check_date(row);
 }
 
 static void check_weather(const Row *row) {
@@ -179,21 +181,56 @@ static void check_weather(const Row *row) {
 }
 
 void test_weather_fits(void) {
-    s_weather.MaxTemperature = 26;
-    s_weather.CurrentTemperature = 20;
-    s_weather.MinTemperature = 26;
+    s_weather.MaxTemperature = 260;
+    s_weather.CurrentTemperature = 200;
+    s_weather.MinTemperature = 260;
     FOR_EACH_ROW(row) check_weather(row);
 }
 
 void test_weather_with_frost_fits(void) {
-    s_weather.MaxTemperature = -20;
-    s_weather.CurrentTemperature = -22;
-    s_weather.MinTemperature = -26;
+    s_weather.MaxTemperature = -200;
+    s_weather.CurrentTemperature = -220;
+    s_weather.MinTemperature = -260;
+    FOR_EACH_ROW(row) check_weather(row);
+}
+
+void test_weather_in_fahrenheit_fits(void) {
+    clay_get_settings()->TemperatureUnit = TEMPERATURE_UNIT_FAHRENHEIT;
+    s_weather.MaxTemperature = 422; // 108 degrees Fahrenheit
+    s_weather.CurrentTemperature = 422;
+    s_weather.MinTemperature = 422;
     FOR_EACH_ROW(row) check_weather(row);
 }
 
 static void assert_text_fits(DottedTextLayer *layer, const int row_width) {
     TEST_ASSERT_LESS_OR_EQUAL_INT(row_width, dotted_text_layer_get_content_width(layer));
+}
+
+static DottedTextLayer *time_text(Layer *layer) {
+    return ((const TimeLayerData *) layer_get_data(layer))->text;
+}
+
+void test_time_with_am_pm_marker_fits(void) {
+    clay_get_settings()->ShowAmPm = true;
+    s_clock_is_24h_style = false;
+    for (int seconds = 0; seconds <= 1; seconds++) {
+        clay_get_settings()->ShowSeconds = seconds;
+        FOR_EACH_ROW(row) {
+            Layer *layer = create_time_layer(builder_for(row->width, row->time_height));
+            time_layer_update_proc(layer, NULL);
+            const GRect text = *frame_of(time_text(layer));
+            const int marker_right = text.origin.x + text.size.w + MARKER_SPACING
+                                     + marker_width(marker_dot_size(row->time_height));
+            TEST_ASSERT_GREATER_OR_EQUAL_INT(0, text.origin.x);
+#if defined(PBL_ROUND)
+            TEST_ASSERT_INT_WITHIN(1, text.origin.x, row->width - marker_right);
+#else
+            TEST_ASSERT_EQUAL_INT(row->width, marker_right);
+#endif
+            destroy_time_layer(layer);
+        }
+    }
+    s_clock_is_24h_style = true;
 }
 
 void test_time_fits(void) {
@@ -203,7 +240,7 @@ void test_time_fits(void) {
             clay_get_settings()->DigitWidth = digit_width;
             FOR_EACH_ROW(row) {
                 Layer *layer = create_time_layer(builder_for(row->width, row->time_height));
-                assert_text_fits(layer, row->width);
+                assert_text_fits(time_text(layer), row->width);
                 destroy_time_layer(layer);
             }
         }
@@ -213,11 +250,12 @@ void test_time_fits(void) {
 // The "1" is narrow. The time must not change its size when it appears.
 void test_time_size_does_not_depend_on_the_digits(void) {
     clay_get_settings()->ShowSeconds = true;
-    DottedTextLayer *layer = create_time_layer(builder_for(SMALL.width, SMALL.time_height));
+    Layer *container = create_time_layer(builder_for(SMALL.width, SMALL.time_height));
+    DottedTextLayer *layer = time_text(container);
     const float dot_width = dotted_text_layer_get_dot_width(layer);
     dotted_text_layer_set_text(layer, "11:11:11");
     TEST_ASSERT_EQUAL_FLOAT(dot_width, dotted_text_layer_get_dot_width(layer));
-    destroy_time_layer(layer);
+    destroy_time_layer(container);
 }
 
 void test_steps_and_heart_rate_fit_with_large_dots(void) {
@@ -262,7 +300,9 @@ int main() {
     RUN_TEST(test_date_with_weekday_and_year_fits);
     RUN_TEST(test_weather_fits);
     RUN_TEST(test_weather_with_frost_fits);
+    RUN_TEST(test_weather_in_fahrenheit_fits);
     RUN_TEST(test_time_fits);
+    RUN_TEST(test_time_with_am_pm_marker_fits);
     RUN_TEST(test_time_size_does_not_depend_on_the_digits);
     RUN_TEST(test_steps_and_heart_rate_fit_with_large_dots);
     RUN_TEST(test_only_wide_text_is_changed);

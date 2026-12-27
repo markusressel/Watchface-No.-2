@@ -14,7 +14,7 @@
 
 static WeatherData s_weather_data;
 
-static const uint16_t WEATHER_DATA_PERSIST_VERSION = 3;
+static const uint16_t WEATHER_DATA_PERSIST_VERSION = 4;
 
 typedef struct PersistedWeatherData {
     uint16_t Version;

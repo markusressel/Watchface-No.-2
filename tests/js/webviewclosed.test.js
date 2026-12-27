@@ -113,7 +113,7 @@ describe('index.js webviewclosed', () => {
 
             expect(pendingMessages).toHaveLength(1);
             const weatherMessage = await acknowledge();
-            expect(weatherMessage.WEATHER_TEMPERATURE_CURRENT).toBe(7);
+            expect(weatherMessage.WEATHER_TEMPERATURE_CURRENT).toBe(70);
             expect(weatherMessage.WEATHER_FORECAST_START_TS).toBe(1678881600);
             expect(requestedUrls).toHaveLength(1);
             expect(requestedUrls[0]).toContain('forecast_minutely_15=48');
@@ -272,6 +272,32 @@ describe('index.js webviewclosed', () => {
 
         expect(Pebble.openURL).toHaveBeenCalledTimes(1);
         expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('platform:"emery"');
+    });
+
+    test('opens the config page if the watch connected after the launch', () => {
+        const watch = Pebble.getActiveWatchInfo();
+        Pebble.getActiveWatchInfo = () => null;
+        trigger('ready', {});
+        Pebble.getActiveWatchInfo = () => watch;
+        trigger('showConfiguration', {});
+
+        expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('platform:"emery"');
+    });
+
+    test('opens the config page without a watch', () => {
+        Pebble.getActiveWatchInfo = () => null;
+        trigger('ready', {});
+        trigger('showConfiguration', {});
+
+        // Clay can't evaluate the capabilities of an item without a platform, and stops building the page
+        expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('platform:"unknown"');
+    });
+
+    test('keeps the stored settings that the page of this watch does not have', () => {
+        store[SETTINGS_KEY] = JSON.stringify({ForecastTempColor0: 255, ShowYear: true, SettingOfAnOldVersion: 1});
+        save({ShowYear: {value: false}});
+
+        expect(JSON.parse(store[SETTINGS_KEY])).toEqual({ForecastTempColor0: 255, ShowYear: false});
     });
 
     describe('default values', () => {

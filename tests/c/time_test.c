@@ -29,12 +29,45 @@ void dotted_text_layer_set_rendering_mode(DottedTextLayer *dotted_text_layer, Do
 void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, int w, int h, int gh, int gv) {}
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
 bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
+int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 100; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
 #include "ui_state_mock.h"
 
+static GRect s_text_frame;
+void layer_set_frame(Layer *layer, const GRect frame) { s_text_frame = frame; }
+
+// The letters of the AM/PM marker
+static char s_letters[8];
+static int s_letter_x;
+static int s_letter_bottom;
+int pixel_matrix_drawer_draw_char(
+    GContext *ctx, const float start_x, const float start_y, const char character, const GColor color,
+    const float dot_width, const float dot_height, const float gap_size_horizontal, const float gap_size_vertical,
+    const bool align_right, const int digit_size, const DottedTextRenderingMode mode
+) {
+    const size_t length = strlen(s_letters);
+    TEST_ASSERT_LESS_THAN(sizeof(s_letters) - 1, length);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(s_letter_bottom, (int) start_y);
+    s_letters[length] = character;
+    s_letters[length + 1] = '\0';
+    s_letter_x = (int) start_x;
+    s_letter_bottom = (int) (start_y + 5 * dot_height + 4 * gap_size_vertical);
+    return 3;
+}
+
 // layer_factory.h mocks
+LayerBuilder layer_builder_from_rect(Layer *parent, const GRect bounds) {
+    return (LayerBuilder){.parent = parent, .bounds = bounds};
+}
+
+Layer *layer_factory_create_custom_layer_with_data(const LayerBuilder builder, const LayerUpdateProc update_proc, const size_t data_size) {
+    return layer_create_with_data(builder.bounds, data_size);
+}
+
+static int s_text_layer_width;
 DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GColor color, HorizontalAlignment h_align, VerticalAlignment v_align, const char *text) {
+    s_text_layer_width = builder.bounds.size.w;
     DottedTextLayer *layer = layer_create(builder.bounds);
     return layer;
 }
@@ -50,6 +83,30 @@ void setUp(void) {
 }
 
 void tearDown(void) {}
+
+#define ROW_WIDTH 144 // of the mocked layer_get_bounds()
+
+static void draw(Layer *layer) {
+    s_letters[0] = '\0';
+    s_letter_bottom = 0;
+    time_layer_update_proc(layer, NULL);
+}
+
+static void check_marker(const char *expected_letters) {
+    Layer *layer = create_time_layer((LayerBuilder){.bounds = GRect(0, 0, ROW_WIDTH, 35)});
+    const int row_height = layer_get_bounds(layer).size.h;
+    draw(layer);
+    TEST_ASSERT_EQUAL_STRING(expected_letters, s_letters);
+    if (expected_letters[0]) {
+        // The text leaves space for the marker, which is next to it
+        TEST_ASSERT_LESS_THAN_INT(ROW_WIDTH - 10, s_text_layer_width);
+        TEST_ASSERT_EQUAL_INT(s_text_frame.origin.x + 100 + MARKER_SPACING, s_letter_x);
+        TEST_ASSERT_LESS_OR_EQUAL_INT(row_height, s_letter_bottom);
+    } else {
+        TEST_ASSERT_EQUAL_INT(ROW_WIDTH, s_text_layer_width);
+    }
+    destroy_time_layer(layer);
+}
 
 void test_time_layer_create_destroy(void) {
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
@@ -131,6 +188,46 @@ void test_update_time_triggers_from_ui_state(void) {
     destroy_time_layer(layer);
 }
 
+// Selects a timezone where it is morning now
+static void use_morning_timezone(void) {
+    char timezone[16];
+    const int hour = use_afternoon_timezone();
+    const time_t now = time(NULL);
+    // Between 2 and 10 o'clock
+    const int utc_hour = gmtime(&now)->tm_hour;
+    snprintf(timezone, sizeof(timezone), "TST%d", (utc_hour - (hour - 12) + 24) % 24);
+    setenv("TZ", timezone, 1);
+    tzset();
+    TEST_ASSERT_LESS_THAN_INT(12, localtime(&now)->tm_hour);
+}
+
+void test_am_pm_marker(void) {
+    s_settings.ShowAmPm = true;
+    s_clock_is_24h_style = false;
+    use_afternoon_timezone();
+    check_marker("PM");
+    use_morning_timezone();
+    check_marker("AM");
+}
+
+void test_no_am_pm_marker_with_24h_clock_or_if_turned_off(void) {
+    s_settings.ShowAmPm = true;
+    s_clock_is_24h_style = true;
+    check_marker("");
+    s_settings.ShowAmPm = false;
+    s_clock_is_24h_style = false;
+    check_marker("");
+}
+
+void test_am_pm_marker_fits_into_the_row(void) {
+    TEST_ASSERT_EQUAL_INT(3, marker_dot_size(60));
+    TEST_ASSERT_EQUAL_INT(2, marker_dot_size(35)); // 144x168
+    TEST_ASSERT_EQUAL_INT(1, marker_dot_size(20));
+    for (int height = 20; height < 80; height++) {
+        TEST_ASSERT_LESS_OR_EQUAL_INT(height, marker_height(marker_dot_size(height)));
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_time_layer_create_destroy);
@@ -138,5 +235,8 @@ int main() {
     RUN_TEST(test_hours_follow_the_clock_style);
     RUN_TEST(test_update_time_12h_with_seconds);
     RUN_TEST(test_update_time_triggers_from_ui_state);
+    RUN_TEST(test_am_pm_marker);
+    RUN_TEST(test_no_am_pm_marker_with_24h_clock_or_if_turned_off);
+    RUN_TEST(test_am_pm_marker_fits_into_the_row);
     return UNITY_END();
 }

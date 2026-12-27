@@ -98,6 +98,8 @@ Modifying settings is a multi-step process:
    `apply_bool_setting()` for a bit field.
 7. **Round watches**: `roundDefaultValue` next to `defaultValue` sets a different default for them. The C default needs
    `#if defined(PBL_ROUND)` then. `"capabilities": ["ROUND"]` hides an item on all other watches.
+   Other capabilities like `COLOR` work the same way. The phone keeps the stored values of items that the page of the
+   connected watch doesn't have (`storeKeepingOthers()`).
 8. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in
    `app_messaging_test.c` with a mock `MESSAGE_KEY_*` definition; a test fails if a key of `configPage.js` is missing.
 
@@ -171,10 +173,12 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
   sends one text per complication row, in `ComplicationTexts`. `plugins/reading_options.js` adds the readings of the
   installed plugins to the config page when it is opened. `toDotText()` only lets characters through that the dot font of
   the watch has. The emulator has sample data for the built-in plugins.
-- **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
+- **Weather**: All temperatures are sent and stored in tenths of a degree Celsius. The watch converts and rounds them.
+  The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
-  in the config page's webview. It must be self-contained: imports and module variables don't exist there.
-  `tests/js/config/custom-clay.test.js` checks that, also for the minified code.
+  in the config page's webview. It also hides the items that have no effect because of another setting. It must be
+  self-contained: imports and module variables don't exist there. `tests/js/config/custom-clay.test.js` checks that,
+  also for the minified code.
 
 # Codestyle
 
