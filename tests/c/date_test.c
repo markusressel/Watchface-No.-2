@@ -91,7 +91,7 @@ void dotted_text_layer_set_color(DottedTextLayer *dotted_text_layer, GColor colo
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 10; }
-float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return 18; }
+int dotted_text_layer_get_character_offset(const DottedTextLayer *dotted_text_layer) { return 36; }
 bool dotted_text_layers_fit_width(DottedTextLayer *const layers[], int layer_count, int available_width, int (*get_width)(void *context), void *context) {
     return true;
 }
@@ -417,7 +417,7 @@ void test_date_spacing_matches_the_dots(void) {
     date_layer_update_proc(layer, NULL);
 
     // 10px is the mocked content width, the characters are separated by 2 dots of 18px
-    TEST_ASSERT_EQUAL_INT(10 + 2 * 18, s_frame_x_sep1 - s_frame_x_day);
+    TEST_ASSERT_EQUAL_INT(10 + 36, s_frame_x_sep1 - s_frame_x_day);
     destroy_date_layer(layer);
 }
 

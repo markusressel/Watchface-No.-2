@@ -5,85 +5,76 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../watch_layout.h"
+#include "../graphics/dot_metrics.h"
 #include "../graphics/pixel_matrix_drawer.h"
 
 typedef struct TimeLayerData {
     DottedTextLayer *text;
     bool is_afternoon;
-    int marker_dot_size; // 0 without a marker
 } TimeLayerData;
 
-// The marker for the 12-hour clock: the letters AM or PM on top of each other, to the right of the time. The first one
-// is aligned to the top of the digits, the second one to the bottom.
-#define MARKER_SPACING 4 // pixels between the time and the marker
-#define MARKER_GAP 1 // pixels between the dots
-#define MARKER_LETTER_GAP 2 // smallest number of pixels between the letters
-#define MARKER_MAX_DOT_SIZE 3
-#define MARKER_COLUMNS 3 // width of the letters in dots
+// The marker for the 12-hour clock is an "A" or a "P" to the right of the time. Its dots look like those of all the other
+// rows, only the time has larger ones.
 
 static bool has_marker() {
     return clay_get_settings()->ShowAmPm && !clock_is_24h_style();
 }
 
-static int marker_letter_height(const int dot_size) {
-    return DOT_MATRIX_ROWS * dot_size + (DOT_MATRIX_ROWS - 1) * MARKER_GAP;
+// Returns the dots of the other rows
+static DotMetrics marker_dots() {
+    const ClaySettings *settings = clay_get_settings();
+    return dot_metrics_scale(
+        dot_metrics_base_from_settings(settings),
+        settings->DotAutoScale,
+        settings->DotScaleFactor,
+        watch_layout_get_standard_row_height()
+    );
 }
 
-static int marker_width(const int dot_size) {
-    return MARKER_COLUMNS * dot_size + (MARKER_COLUMNS - 1) * MARKER_GAP;
+static int marker_spacing(const DotMetrics *dots) {
+    return 2 * (int) dots->dot_width; // the same as between characters
 }
 
-static void draw_marker_letter(GContext *ctx, const char letter, const int x, const int y, const int dot_size) {
+static int marker_width(const DotMetrics *dots) {
+    // Both letters have the same width
+    return pixel_matrix_drawer_char_pixel_width(
+        'A', clay_get_settings()->DigitWidth, (int) dots->dot_width, (int) dots->gap_horizontal
+    );
+}
+
+static void time_layer_update_proc(Layer *layer, GContext *ctx) {
+    if (!has_marker()) {
+        return; // the text fills the whole row
+    }
+    const TimeLayerData *data = layer_get_data(layer);
+    const GRect bounds = layer_get_bounds(layer);
+    const DotMetrics dots = marker_dots();
+
+    const int text_width = dotted_text_layer_get_content_width(data->text);
+    const int text_x = row_content_x(bounds.size.w, text_width + marker_spacing(&dots) + marker_width(&dots));
+    layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
+
+    // Aligned to the bottom of the digits, or centered next to digits that are smaller than the letter
+    const int digit_height = DOT_MATRIX_ROWS * (int) dotted_text_layer_get_dot_width(data->text); // square dots
+    const int height = DOT_MATRIX_ROWS * (int) dots.dot_height + (DOT_MATRIX_ROWS - 1) * (int) dots.gap_vertical;
+    const int digits_top = (bounds.size.h - digit_height + 1) / 2; // rounded like the position of the centered text
+    const int y = height <= digit_height ? digits_top + digit_height - height : (bounds.size.h - height + 1) / 2;
     pixel_matrix_drawer_draw_char(
-        ctx, (float) x, (float) y, letter, theme_get_theme()->TimeTextColor,
-        (float) dot_size, (float) dot_size, MARKER_GAP, MARKER_GAP,
+        ctx, (float) (text_x + text_width + marker_spacing(&dots)), (float) y,
+        data->is_afternoon ? 'P' : 'A', theme_get_theme()->TimeTextColor,
+        dots.dot_width, dots.dot_height, dots.gap_horizontal, dots.gap_vertical,
         false, clay_get_settings()->DigitWidth
     );
 }
 
-static int digit_height(const TimeLayerData *data) {
-    return DOT_MATRIX_ROWS * (int) dotted_text_layer_get_dot_width(data->text); // the dots are square
-}
-
-static void time_layer_update_proc(Layer *layer, GContext *ctx) {
-    const TimeLayerData *data = layer_get_data(layer);
-    const int dot_size = data->marker_dot_size;
-    if (dot_size == 0) {
-        return; // the text fills the whole row
-    }
-    const GRect bounds = layer_get_bounds(layer);
-
-    const int text_width = dotted_text_layer_get_content_width(data->text);
-    const int text_x = row_content_x(bounds.size.w, text_width + MARKER_SPACING + marker_width(dot_size));
-    layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
-
-    const int marker_x = text_x + text_width + MARKER_SPACING;
-    // Rounded like the position of the vertically centered text
-    const int top = (bounds.size.h - digit_height(data) + 1) / 2;
-    const int second_letter_offset = digit_height(data) - marker_letter_height(dot_size);
-    draw_marker_letter(ctx, data->is_afternoon ? 'P' : 'A', marker_x, top, dot_size);
-    draw_marker_letter(ctx, 'M', marker_x, top + second_letter_offset, dot_size);
-}
-
-// Fits the text into the row. With a marker, it uses the largest dots for it that fit the height of the digits, which
-// in turn depends on the width that is left for them.
-static void fit_time(TimeLayerData *data, const GSize row_size) {
-    data->marker_dot_size = 0;
-    if (!has_marker()) {
-        dotted_text_layer_fit_width(data->text);
-        return;
-    }
-    for (int dot_size = MARKER_MAX_DOT_SIZE; dot_size > 0; dot_size--) {
-        const int text_width = row_size.w - MARKER_SPACING - marker_width(dot_size);
+// Fits the text into the row, next to the marker
+static void fit_time(const TimeLayerData *data, const GSize row_size) {
+    if (has_marker()) {
+        const DotMetrics dots = marker_dots();
+        const int text_width = row_size.w - marker_spacing(&dots) - marker_width(&dots);
         layer_set_frame(data->text, GRect(0, 0, text_width, row_size.h));
-        dotted_text_layer_fit_width(data->text);
-        if (2 * marker_letter_height(dot_size) + MARKER_LETTER_GAP <= digit_height(data)) {
-            data->marker_dot_size = dot_size;
-            return;
-        }
     }
-    // The digits are too small for a marker
-    layer_set_frame(data->text, GRect(0, 0, row_size.w, row_size.h));
     dotted_text_layer_fit_width(data->text);
 }
 

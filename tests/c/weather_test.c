@@ -52,6 +52,7 @@ void layer_set_frame(Layer *layer, GRect frame) {
 }
 
 int dotted_text_layer_get_content_width(DottedTextLayer *layer) { return 10; }
+int dotted_text_layer_get_character_offset(const DottedTextLayer *layer) { return 6; }
 
 // Texts of the layers in the order they were set
 static char s_shown_texts[8][16];

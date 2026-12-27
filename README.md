@@ -51,7 +51,7 @@ You have complete control over how many rows are shown and what each row contain
 Every widget is highly configurable to suit your information needs:
 
 ### 🕒 Time Widget
-* Supports standard `12h` or `24h` time formatting, with an optional **AM/PM** marker.
+* Supports standard `12h` or `24h` time formatting, with an optional **AM/PM** marker (an `A` or a `P`).
 * Toggling **Show Seconds** is available (though discouraged to preserve battery).
 
 ### 📅 Date Widget

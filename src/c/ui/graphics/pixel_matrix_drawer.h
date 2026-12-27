@@ -15,7 +15,7 @@
 // @param gap_size_vertical    The size of vertically empty space between two dots
 // @param align_right          Draws the characters from right to left instead of left to right
 // @param digit_size           Size variant for digits
-// @return  width of the drawn matrix (for width in pixel this has to be multiplied by scale_factor)
+// @return  width of the drawn character in pixels
 int pixel_matrix_drawer_draw_char(
     GContext *ctx,
     float start_x, float start_y,
@@ -26,5 +26,6 @@ int pixel_matrix_drawer_draw_char(
     bool align_right,
     int digit_size);
 
-// Returns glyph width in matrix columns for the given character.
-int pixel_matrix_drawer_char_width(char character, int digit_size);
+// Returns the width of a character in pixels, as pixel_matrix_drawer_draw_char() draws it. Not all characters use the
+// grid of the dots: the "/" is a straight line of dots.
+int pixel_matrix_drawer_char_pixel_width(char character, int digit_size, int dot_width, int gap_horizontal);

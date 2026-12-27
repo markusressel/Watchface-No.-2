@@ -120,6 +120,18 @@ void test_watch_layout_make_builder_auto_scale(void) {
     TEST_ASSERT_TRUE(builder1.bounds.size.h > 0);
 }
 
+// The AM/PM marker in the time row has the dots of the other rows, so it needs their height
+void test_standard_row_height(void) {
+    for (int auto_scale = 0; auto_scale <= 1; auto_scale++) {
+        s_settings.DotAutoScale = auto_scale;
+        s_settings.TimeRowRatio = 1.5f;
+        build_layout_from_settings(&s_settings);
+        const GRect row = watch_layout_make_builder(watch_layout_get_layout(), (Layer *) 0x1234, 0).bounds;
+        TEST_ASSERT_GREATER_THAN_INT(0, row.size.h);
+        TEST_ASSERT_EQUAL_INT(row.size.h, watch_layout_get_standard_row_height());
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_build_layout_from_settings);
@@ -129,5 +141,6 @@ int main() {
     RUN_TEST(test_watch_layout_make_builder_manual_scale);
 #endif
     RUN_TEST(test_watch_layout_make_builder_auto_scale);
+    RUN_TEST(test_standard_row_height);
     return UNITY_END();
 }

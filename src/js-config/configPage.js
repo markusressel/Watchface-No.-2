@@ -384,7 +384,7 @@ export default [
                 "type": "toggle",
                 "messageKey": "ShowAmPm",
                 "label": "Show AM/PM",
-                "description": "Only with the 12-hour clock, which is selected in the settings of the watch",
+                "description": "An A or a P next to the time. Only with the 12-hour clock, which is selected in the settings of the watch",
                 "defaultValue": false
             },
             {

@@ -28,6 +28,9 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 );
 
+// Height of all rows but the time in pixels, as of the last watch_layout_make_builder()
+int watch_layout_get_standard_row_height();
+
 void build_layout_from_settings(const ClaySettings *settings);
 
 WatchLayout *watch_layout_get_layout();

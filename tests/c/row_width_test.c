@@ -94,6 +94,8 @@ static time_t mock_time(time_t *t) {
     return mktime(&date);
 }
 
+int watch_layout_get_standard_row_height() { return 27; }
+
 #define time mock_time
 #include "../../src/c/ui/layer/date.c"
 #include "../../src/c/ui/layer/time.c"
@@ -216,6 +218,35 @@ void test_weather_in_fahrenheit_fits(void) {
     FOR_EACH_ROW(row) check_weather(row);
 }
 
+// The rows should look alike: the dots keep their size, and at least 2 pixels between them
+void test_american_rows_keep_the_size_of_the_dots(void) {
+    ClaySettings *settings = clay_get_settings();
+    settings->DateFormat = DATE_FORMAT_MONTH_DAY;
+    settings->ShowYear = true;
+    settings->ShowWeekdayAbbreviation = false;
+    settings->TemperatureUnit = TEMPERATURE_UNIT_FAHRENHEIT;
+    s_weather.MaxTemperature = 50; // 41, 39 and 36 degrees Fahrenheit
+    s_weather.CurrentTemperature = 40;
+    s_weather.MinTemperature = 20;
+
+    Layer *date = create_date_layer(builder_for(SMALL.width, SMALL.height));
+    date_layer_update_proc(date, NULL);
+    Layer *weather = create_weather_layer(builder_for(SMALL.width, SMALL.height));
+    weather_layer_update_proc(weather, NULL);
+
+    const DottedTextLayer *texts[] = {
+        ((const DateLayerData *) layer_get_data(date))->parts[DATE_PART_FIRST],
+        ((const WeatherLayerData *) layer_get_data(weather))->slots[0],
+    };
+    for (size_t i = 0; i < ARRAY_LENGTH(texts); i++) {
+        const DotMetrics dots = scale_dots(get_layer_data(texts[i]), SMALL.height);
+        TEST_ASSERT_EQUAL_FLOAT(3, dots.dot_width);
+        TEST_ASSERT_GREATER_OR_EQUAL_FLOAT(2, dots.gap_horizontal);
+    }
+    destroy_date_layer(date);
+    destroy_weather_layer(weather);
+}
+
 static void assert_text_fits(DottedTextLayer *layer, const int row_width) {
     TEST_ASSERT_LESS_OR_EQUAL_INT(row_width, dotted_text_layer_get_content_width(layer));
 }
@@ -233,9 +264,8 @@ void test_time_with_am_pm_marker_fits(void) {
             Layer *layer = create_time_layer(builder_for(row->width, row->time_height));
             time_layer_update_proc(layer, NULL);
             const GRect text = *frame_of(time_text(layer));
-            const int marker_right = text.origin.x + text.size.w + MARKER_SPACING
-                                     + marker_width(((const TimeLayerData *) layer_get_data(layer))->marker_dot_size);
-            TEST_ASSERT_GREATER_THAN_INT(0, ((const TimeLayerData *) layer_get_data(layer))->marker_dot_size);
+            const DotMetrics dots = marker_dots();
+            const int marker_right = text.origin.x + text.size.w + marker_spacing(&dots) + marker_width(&dots);
             TEST_ASSERT_GREATER_OR_EQUAL_INT(0, text.origin.x);
 #if defined(PBL_ROUND)
             TEST_ASSERT_INT_WITHIN(1, text.origin.x, row->width - marker_right);
@@ -326,21 +356,30 @@ static GRect draw_time(Layer *layer) {
     return GRect(0, dots[0].rect.origin.y, 0, bottom - dots[0].rect.origin.y);
 }
 
-// The marker has equal dots too, and the same top and bottom as the digits
-static void check_marker(Layer *layer, const GRect digits) {
+// The marker has the dots and gaps of the other rows, and the same bottom as the digits if they are higher
+static void check_marker(Layer *layer, const GRect digits, const int row_height) {
     reset_graphics_fill_rect_calls();
     time_layer_update_proc(layer, NULL);
     const GraphicsFillRectCall *dots = get_graphics_fill_rect_calls();
     const int count = get_graphics_fill_rect_call_count();
     TEST_ASSERT_GREATER_THAN_INT(0, count);
-    const int size = dots[0].rect.size.w;
+    const DotMetrics expected = marker_dots();
+    const int size = (int) expected.dot_width;
     for (int i = 0; i < count; i++) {
         TEST_ASSERT_EQUAL_INT(size, dots[i].rect.size.w);
         TEST_ASSERT_EQUAL_INT(size, dots[i].rect.size.h);
+        TEST_ASSERT_EQUAL_INT(0, (dots[i].rect.origin.x - dots[0].rect.origin.x) % (size + (int) expected.gap_horizontal));
+        TEST_ASSERT_EQUAL_INT(0, (dots[i].rect.origin.y - dots[0].rect.origin.y) % (size + (int) expected.gap_vertical));
     }
-    const GRect last = dots[count - 1].rect;
-    TEST_ASSERT_EQUAL_INT_MESSAGE(digits.origin.y, dots[0].rect.origin.y, "top of the marker");
-    TEST_ASSERT_EQUAL_INT_MESSAGE(digits.origin.y + digits.size.h, last.origin.y + size, "bottom of the marker");
+    const int top = dots[0].rect.origin.y;
+    const int bottom = dots[count - 1].rect.origin.y + size;
+    if (row_height >= watch_layout_get_standard_row_height()) {
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(0, top);
+        TEST_ASSERT_LESS_OR_EQUAL_INT(row_height, bottom);
+    }
+    if (bottom - top <= digits.size.h) {
+        TEST_ASSERT_EQUAL_INT_MESSAGE(digits.origin.y + digits.size.h, bottom, "bottom of the marker");
+    }
 }
 
 // The default sizes: narrower gaps between the digits instead of smaller digits
@@ -362,7 +401,7 @@ void test_all_dots_of_the_time_have_the_same_size(void) {
                 s_clock_is_24h_style = false;
                 Layer *layer = create_time_layer(builder_for(width, height));
                 const GRect digits = draw_time(layer);
-                if (((const TimeLayerData *) layer_get_data(layer))->marker_dot_size > 0) check_marker(layer, digits);
+                if (has_marker()) check_marker(layer, digits, height);
                 destroy_time_layer(layer);
                 s_frame_count = 0;
             }
@@ -383,6 +422,7 @@ int main() {
     RUN_TEST(test_time_uses_the_height_of_the_row);
     RUN_TEST(test_all_dots_of_the_time_have_the_same_size);
     RUN_TEST(test_time_with_am_pm_marker_fits);
+    RUN_TEST(test_american_rows_keep_the_size_of_the_dots);
     RUN_TEST(test_time_size_does_not_depend_on_the_digits);
     RUN_TEST(test_steps_and_heart_rate_fit_with_large_dots);
     RUN_TEST(test_only_wide_text_is_changed);

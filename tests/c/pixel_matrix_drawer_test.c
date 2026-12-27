@@ -24,13 +24,13 @@ void tearDown(void) {
 
 // Test pixel_matrix_drawer_char_width
 void test_char_width(void) {
-    TEST_ASSERT_EQUAL(1, pixel_matrix_drawer_char_width('.', 4));
-    TEST_ASSERT_EQUAL(3, pixel_matrix_drawer_char_width('M', 4));
-    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_width('C', 4));
-    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_width('0', 5)); // Digit size 5
-    TEST_ASSERT_EQUAL(4, pixel_matrix_drawer_char_width('0', 4)); // Digit size 4
-    TEST_ASSERT_EQUAL(3, pixel_matrix_drawer_char_width('0', 3)); // Digit size 3
-    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_width('~', 4)); // Undefined char should return default width
+    TEST_ASSERT_EQUAL(1, pixel_matrix_drawer_char_pixel_width('.', 4, 1, 0));
+    TEST_ASSERT_EQUAL(3, pixel_matrix_drawer_char_pixel_width('M', 4, 1, 0));
+    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_pixel_width('C', 4, 1, 0));
+    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_pixel_width('0', 5, 1, 0)); // Digit size 5
+    TEST_ASSERT_EQUAL(4, pixel_matrix_drawer_char_pixel_width('0', 4, 1, 0)); // Digit size 4
+    TEST_ASSERT_EQUAL(3, pixel_matrix_drawer_char_pixel_width('0', 3, 1, 0)); // Digit size 3
+    TEST_ASSERT_EQUAL(5, pixel_matrix_drawer_char_pixel_width('~', 4, 1, 0)); // Undefined char should return default width
 }
 
 // Test pixel_matrix_drawer_draw_char for a undefined character (from s_default)
@@ -51,7 +51,7 @@ void test_draw_char_X(void) {
         align_right, digit_size
     );
 
-    TEST_ASSERT_EQUAL(5, drawn_width); // s_default width is 5
+    TEST_ASSERT_EQUAL(5 * 2 + 4 * 1, drawn_width); // s_default width is 5 dots
     TEST_ASSERT_EQUAL(25, get_graphics_fill_rect_call_count()); // 5x5 matrix
 
     GraphicsFillRectCall *calls = get_graphics_fill_rect_calls();
@@ -131,7 +131,7 @@ void test_draw_char_align_right(void) {
         align_right, digit_size
     );
 
-    TEST_ASSERT_EQUAL(2, drawn_width); // Width for '1' with digit_size 4
+    TEST_ASSERT_EQUAL(2 * 2 + 1, drawn_width); // 2 dots for '1' with digit_size 4
     // Expected pixels for '1' (size 4):
     // X X
     // _ X
@@ -160,13 +160,36 @@ void test_char_outside_of_ascii_uses_default_glyph(void) {
     GContext *ctx = (GContext *) 1;
 
     for (int code = 128; code < 256; code++) {
-        TEST_ASSERT_EQUAL_INT(5, pixel_matrix_drawer_char_width((char) code, 4));
+        TEST_ASSERT_EQUAL_INT(5, pixel_matrix_drawer_char_pixel_width((char) code, 4, 1, 0));
 
         reset_graphics_fill_rect_calls();
         pixel_matrix_drawer_draw_char(
             ctx, 0, 0, (char) code, GColorBlack, 1, 1, 0, 0, false, 4
         );
         TEST_ASSERT_EQUAL_INT(25, get_graphics_fill_rect_call_count());
+    }
+}
+
+// The dots of the "/" are on a straight line, for all sizes of dots and gaps
+void test_slash_is_a_straight_line(void) {
+    for (int dot = 1; dot <= 6; dot++) {
+        for (int gap = 0; gap <= 6; gap++) {
+            reset_graphics_fill_rect_calls();
+            const int width = pixel_matrix_drawer_draw_char(
+                (GContext *) 1, 10, 0, '/', GColorBlack, (float) dot, (float) dot, (float) gap, (float) gap, false, 4
+            );
+            TEST_ASSERT_EQUAL_INT(width, pixel_matrix_drawer_char_pixel_width('/', 4, dot, gap));
+            TEST_ASSERT_EQUAL_INT(5, get_graphics_fill_rect_call_count());
+            const GraphicsFillRectCall *dots = get_graphics_fill_rect_calls();
+            TEST_ASSERT_EQUAL_INT_MESSAGE(10 + width, dots[0].rect.origin.x + dot, "right edge");
+            TEST_ASSERT_EQUAL_INT_MESSAGE(10, dots[4].rect.origin.x, "left edge");
+            const int step = dots[0].rect.origin.x - dots[1].rect.origin.x;
+            TEST_ASSERT_GREATER_THAN_INT(0, step);
+            for (int i = 1; i < 5; i++) {
+                TEST_ASSERT_EQUAL_INT(step, dots[i - 1].rect.origin.x - dots[i].rect.origin.x);
+                TEST_ASSERT_EQUAL_INT(dot + gap, dots[i].rect.origin.y - dots[i - 1].rect.origin.y);
+            }
+        }
     }
 }
 
@@ -187,7 +210,9 @@ void test_all_characters_of_dot_text_are_defined(void) {
         TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, glyph->width, c);
         TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(5, glyph->width, c);
         for (const char *other = characters; other < c; other++) {
-            TEST_ASSERT_FALSE_MESSAGE(s_chars[(unsigned char) *other].pixels == glyph->pixels, c);
+            const Glyph *other_glyph = &s_chars[(unsigned char) *other];
+            const bool is_equal = other_glyph->pixels == glyph->pixels && other_glyph->is_slanted == glyph->is_slanted;
+            TEST_ASSERT_FALSE_MESSAGE(is_equal, c);
         }
     }
 }
@@ -200,6 +225,7 @@ int main() {
     RUN_TEST(test_draw_char_align_right);
     RUN_TEST(test_all_characters_of_dot_text_are_defined);
     RUN_TEST(test_char_outside_of_ascii_uses_default_glyph);
+    RUN_TEST(test_slash_is_a_straight_line);
     RUN_TEST(test_draw_char_dots_are_at_least_one_pixel);
     return UNITY_END();
 }

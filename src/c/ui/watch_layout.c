@@ -5,6 +5,8 @@
 // Layout is built at runtime from settings (see build_layout_from_settings).
 static WatchLayout s_layout;
 
+static int s_standard_row_height = 0;
+
 #if defined(PBL_ROUND)
 // The circle is too narrow for a row at the very top and bottom
 #define EDGE_MARGIN 26
@@ -134,6 +136,7 @@ static void compute_auto_row_heights(
 
     *gap_padding = available - total_assigned;
 
+    s_standard_row_height = h_std;
     for (int i = 0; i < layout->row_count; i++) {
         row_heights[i] = (i == time_row_idx) ? h_time : h_std;
     }
@@ -157,6 +160,7 @@ LayerBuilder watch_layout_make_builder(
         for (int i = 0; i < layout->row_count; i++) {
             row_heights[i] = widget_height(layout->rows[i].widget, pixel_scale);
         }
+        s_standard_row_height = pixel_row_height_for_scale(WIDGET_DATE, pixel_scale);
         int total_content_h = 0;
         for (int i = 0; i < layout->row_count; i++) total_content_h += row_heights[i];
         const int gap_count = layout_row_gap_count(layout);
@@ -185,6 +189,10 @@ LayerBuilder watch_layout_make_builder(
 #endif
     // APP_LOG(APP_LOG_LEVEL_DEBUG, "watch_layout: building row %d, widget %d, bounds=(%d,%d,%d,%d)", row_index, layout->rows[row_index].widget, bounds.origin.x, bounds.origin.y, bounds.size.w, bounds.size.h);
     return layer_builder_from_rect(window_layer, bounds);
+}
+
+int watch_layout_get_standard_row_height() {
+    return s_standard_row_height;
 }
 
 void build_layout_from_settings(const ClaySettings *settings) {

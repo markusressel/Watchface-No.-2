@@ -24,11 +24,10 @@ typedef struct DateLayerData {
 
 #define UPPER(c) (((c) >= 'a' && (c) <= 'z') ? ((c) - 32) : (c))
 
-// Pixels between a part and the next one, at least 1
+// Pixels between a part and the next one: the same as between characters, and more after the weekday
 static int spacing_after(const DateLayerData *data, const DatePart part) {
-    const float dot_width = dotted_text_layer_get_dot_width(data->parts[DATE_PART_FIRST]);
-    const int spacing = (int) ((part == DATE_PART_WEEKDAY ? 3.0f : 2.0f) * dot_width + 0.5f);
-    return spacing < 1 ? 1 : spacing;
+    const int spacing = dotted_text_layer_get_character_offset(data->parts[DATE_PART_FIRST]);
+    return part == DATE_PART_WEEKDAY ? spacing * 3 / 2 : spacing;
 }
 
 // Width of all parts with a text, including the space between them

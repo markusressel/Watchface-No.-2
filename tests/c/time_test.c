@@ -28,8 +28,7 @@ void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, floa
 void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, int w, int h, int gh, int gv) {}
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
 bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
-static float s_dot_width = 7;
-float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return s_dot_width; }
+float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return 7; }
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 100; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
@@ -37,7 +36,15 @@ void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted
 
 void layer_set_frame(Layer *layer, const GRect frame) {}
 
-// The letters of the AM/PM marker
+#include "../../src/c/ui/graphics/dot_metrics.c"
+
+int pixel_matrix_drawer_char_pixel_width(
+    const char character, const int digit_size, const int dot_width, const int gap_horizontal
+) {
+    return 3 * dot_width + 2 * gap_horizontal;
+}
+
+// The letter of the AM/PM marker
 static char s_letters[8];
 int pixel_matrix_drawer_draw_char(
     GContext *ctx, const float start_x, const float start_y, const char character, const GColor color,
@@ -64,6 +71,8 @@ DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GC
     DottedTextLayer *layer = layer_create(builder.bounds);
     return layer;
 }
+
+int watch_layout_get_standard_row_height() { return 27; }
 
 #include "../../src/c/ui/layer/time.c"
 
@@ -182,9 +191,9 @@ void test_am_pm_marker(void) {
     s_settings.ShowAmPm = true;
     s_clock_is_24h_style = false;
     use_afternoon_timezone();
-    check_marker("PM");
+    check_marker("P");
     use_morning_timezone();
-    check_marker("AM");
+    check_marker("A");
 }
 
 void test_no_am_pm_marker_with_24h_clock_or_if_turned_off(void) {
@@ -196,14 +205,6 @@ void test_no_am_pm_marker_with_24h_clock_or_if_turned_off(void) {
     check_marker("");
 }
 
-void test_no_am_pm_marker_next_to_tiny_digits(void) {
-    s_settings.ShowAmPm = true;
-    s_clock_is_24h_style = false;
-    s_dot_width = 3;
-    check_marker("");
-    s_dot_width = 7;
-}
-
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_time_layer_create_destroy);
@@ -213,6 +214,5 @@ int main() {
     RUN_TEST(test_update_time_triggers_from_ui_state);
     RUN_TEST(test_am_pm_marker);
     RUN_TEST(test_no_am_pm_marker_with_24h_clock_or_if_turned_off);
-    RUN_TEST(test_no_am_pm_marker_next_to_tiny_digits);
     return UNITY_END();
 }
