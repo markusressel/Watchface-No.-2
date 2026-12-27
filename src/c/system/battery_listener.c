@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "battery_listener.h"
 #include "../ui/layer/battery_bar.h"
+#include "../ui/layer/dot_ring.h"
 
 static bool registered = false;
 
@@ -20,6 +21,7 @@ static void battery_callback(BatteryChargeState state) {
 
     // informing listeners about change
     update_battery_bar();
+    dot_ring_update();
 }
 
 void register_battery_listener() {

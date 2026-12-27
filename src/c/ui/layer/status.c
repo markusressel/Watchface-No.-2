@@ -3,6 +3,7 @@
 #include "debug_layer.h"
 #include "../layer_factory.h"
 #include "../theme.h"
+#include "../graphics/rim.h"
 #include "../../settings/clay_settings.h"
 #include "../../system/phone_connection.h"
 
@@ -13,13 +14,13 @@
 
 #if defined(PBL_ROUND)
 // The marker is a dotted arc around the left end of the horizontal axis
-#define RIM_DOT_COUNT 60
 #define MARKER_DOT_COUNT 11
-#define RIM_PADDING 1
+#define MARKER_FIRST_DOT (RIM_DOT_COUNT * 3 / 4 - MARKER_DOT_COUNT / 2)
 #endif
 
 static Layer *s_status_layer = NULL;
 
+#if !defined(PBL_ROUND)
 static int status_layer_dot_width() {
     const ClaySettings *settings = clay_get_settings();
     // There is no row height to fit into, so auto scale means unscaled here
@@ -27,6 +28,7 @@ static int status_layer_dot_width() {
     const int dot_width = (int) (settings->DotWidth * scale + 0.5f);
     return dot_width < 1 ? 1 : dot_width;
 }
+#endif
 
 static GColor status_layer_determine_segment_color(int i) {
     // Center segment (index 1) is used for "disconnected from phone" status.
@@ -40,20 +42,7 @@ static GColor status_layer_determine_segment_color(int i) {
     return GColorClear;
 }
 
-#if defined(PBL_ROUND)
-static void status_layer_draw_rim_segment(GContext *ctx, const GRect bounds, const int dot_width, const GColor color) {
-    graphics_context_set_fill_color(ctx, color);
-    // Distance between the centers of the screen and a dot, whose corners must not reach the rim
-    const int radius = bounds.size.w / 2 - RIM_PADDING - (dot_width * 3 + 3) / 4;
-    for (int i = 0; i < MARKER_DOT_COUNT; i++) {
-        const int position = RIM_DOT_COUNT * 3 / 4 - MARKER_DOT_COUNT / 2 + i; // like minutes, 45 is on the left
-        const int32_t angle = TRIG_MAX_ANGLE * position / RIM_DOT_COUNT;
-        const int x = bounds.size.w / 2 + sin_lookup(angle) * radius / TRIG_MAX_RATIO;
-        const int y = bounds.size.h / 2 - cos_lookup(angle) * radius / TRIG_MAX_RATIO;
-        graphics_fill_rect(ctx, GRect(x - dot_width / 2, y - dot_width / 2, dot_width, dot_width), 0, GCornerNone);
-    }
-}
-#else
+#if !defined(PBL_ROUND)
 static void status_layer_draw_segment(GContext *ctx, int i, int dot_width, int segment_height, GColor color) {
     graphics_context_set_fill_color(ctx, color);
     const int y = i * (segment_height + STATUS_PADDING);
@@ -64,16 +53,18 @@ static void status_layer_draw_segment(GContext *ctx, int i, int dot_width, int s
 #endif
 
 static void status_layer_update_proc(Layer *layer, GContext *ctx) {
-    const int dot_width = status_layer_dot_width();
-
     GRect bounds = layer_get_bounds(layer);
 
 #if defined(PBL_ROUND)
     const GColor color = status_layer_determine_segment_color(STATUS_SEGMENT_PHONE_CONNECTION);
     if (!gcolor_equal(color, GColorClear)) {
-        status_layer_draw_rim_segment(ctx, bounds, dot_width, color);
+        const ClaySettings *settings = clay_get_settings();
+        const int dot_size = rim_dot_size(settings->DotWidth, settings->DotAutoScale, settings->DotScaleFactor);
+        rim_draw_dots(ctx, bounds, MARKER_FIRST_DOT, MARKER_DOT_COUNT, dot_size, dot_size, color);
     }
 #else
+    const int dot_width = status_layer_dot_width();
+
     // Total height available for segments after accounting for padding
     const int available_height = bounds.size.h - (STATUS_PADDING * (STATUS_SEGMENTS - 1));
     const int segment_height = available_height / STATUS_SEGMENTS;

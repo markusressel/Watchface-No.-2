@@ -9,6 +9,9 @@ void update_battery_bar() {
     s_update_battery_bar_count++;
 }
 
+static int s_update_dot_ring_count = 0;
+void dot_ring_update() { s_update_dot_ring_count++; }
+
 #include "../../src/c/system/battery_listener.c"
 
 void setUp(void) {
@@ -17,6 +20,7 @@ void setUp(void) {
     s_battery_level = -1;
     s_battery_charging = false;
     s_update_battery_bar_count = 0;
+    s_update_dot_ring_count = 0;
 }
 
 void tearDown(void) {
@@ -51,6 +55,7 @@ void test_battery_callback(void) {
     s_battery_handler(state);
 
     TEST_ASSERT_EQUAL_INT(50, battery_get_level());
+    TEST_ASSERT_EQUAL_INT(1, s_update_dot_ring_count);
     TEST_ASSERT_TRUE(battery_is_charging());
 }
 

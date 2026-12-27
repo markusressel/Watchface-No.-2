@@ -11,7 +11,7 @@ released, ideas without a decision go to the end.
   default.
 - [x] **Disconnect marker** as an arc at the rim, the line at the left edge isn't visible on a round screen.
 - [x] **Build, tests and CI** for `gabbro`.
-- [ ] **Dot ring:** 60 dots along the rim that show the battery or the progress to the step goal. Separate pull request.
+- [x] **Dot ring:** 60 dots along the rim that show the battery or the progress to the step goal. Separate pull request.
 
 ## 2. Settings
 
@@ -31,7 +31,7 @@ released, ideas without a decision go to the end.
 ## 4. New data
 
 - [ ] Weather condition. The message key and the storage exist, but are always empty.
-- [ ] Step goal, sunrise and sunset, battery percentage.
+- [ ] Sunrise and sunset, battery percentage.
 - [ ] Vibrate when the phone disconnects.
 - [ ] Move rows out of the way of the Timeline Quick View.
 

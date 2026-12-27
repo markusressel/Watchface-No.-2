@@ -13,7 +13,11 @@ static const uint8_t DEFAULT_ROW_WIDGETS[WATCH_LAYOUT_MAX_ROWS] = {
     WIDGET_WEATHER,
     WIDGET_TIME,
     WIDGET_DATE,
+#if defined(PBL_ROUND)
+    WIDGET_STEPCOUNT, // the ring shows the battery
+#else
     WIDGET_BATTERY_BAR,
+#endif
     WIDGET_STEPCOUNT,
     WIDGET_HEARTRATE,
 };
@@ -123,12 +127,14 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,
-        "%s weather_simulation=%d apparent_temp=%d forecast_preview_hours=%d update_interval_mins=%d time_ratio=%.2f",
+        "%s weather_simulation=%d apparent_temp=%d forecast_preview_hours=%d update_interval_mins=%d dot_ring=%d step_goal=%d time_ratio=%.2f",
         label,
         settings->WeatherUseSimulation,
         settings->WeatherUseApparentTemp,
         settings->SliderWeatherForecastPreviewHoursCount,
         settings->WeatherUpdateIntervalMinutes,
+        settings->DotRing,
+        settings->StepGoal,
         (double) settings->TimeRowRatio
     );
 }
@@ -194,6 +200,9 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
     if (settings->WeatherSlot1 > 3) settings->WeatherSlot1 = 2;
     if (settings->WeatherSlot2 > 3) settings->WeatherSlot2 = 1;
     if (settings->WeatherSlot3 > 3) settings->WeatherSlot3 = 3;
+
+    if (settings->DotRing > DOT_RING_STEPS) settings->DotRing = DOT_RING_BATTERY;
+    if (settings->StepGoal < 1000 || settings->StepGoal > 30000) settings->StepGoal = 10000;
 
     if (settings->TimeRowRatio < 0.5f || settings->TimeRowRatio > 3.0f) {
         settings->TimeRowRatio = 1.2f;
@@ -287,6 +296,9 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
     settings->WeatherUseApparentTemp = true;
     settings->SliderWeatherForecastPreviewHoursCount = 6;
     settings->WeatherUpdateIntervalMinutes = 60;
+
+    settings->DotRing = DOT_RING_BATTERY;
+    settings->StepGoal = 10000;
 
     settings->InitialSyncDone = false;
     settings->TimeRowRatio = 1.2f;

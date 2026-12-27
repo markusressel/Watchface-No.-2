@@ -102,7 +102,9 @@
             "ForecastRainColor10",
             "ForecastRainColor50",
             "ForecastRainColor100",
-            "WeatherUseApparentTemp"
+            "WeatherUseApparentTemp",
+            "DotRing",
+            "StepGoal"
         ],
         "projectType": "native",
         "resources": {

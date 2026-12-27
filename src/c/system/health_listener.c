@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include "health_listener.h"
+#include "../ui/layer/dot_ring.h"
 #include "../ui/layer/stepcount.h"
 #include "../ui/layer/heartrate.h"
 #include "../settings/persist_keys.h"
@@ -24,6 +25,11 @@ void health_refresh_step_count() {
 }
 
 #if defined(PBL_HEALTH)
+static void show_step_count() {
+    update_stepcount();
+    dot_ring_update();
+}
+
 static void health_handler(HealthEventType event, void *context) {
     // Which type of event occurred?
     switch (event) {
@@ -35,7 +41,7 @@ static void health_handler(HealthEventType event, void *context) {
             }
             health_refresh_step_count();
 
-            update_stepcount();
+            show_step_count();
             update_heartrate();
             break;
         case HealthEventMovementUpdate:
@@ -43,7 +49,7 @@ static void health_handler(HealthEventType event, void *context) {
 
             health_refresh_step_count();
 
-            update_stepcount();
+            show_step_count();
             break;
         case HealthEventSleepUpdate:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventSleepUpdate event");
@@ -63,7 +69,7 @@ static void health_handler(HealthEventType event, void *context) {
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventMetricAlert event");
             health_refresh_step_count();
 
-            update_stepcount();
+            show_step_count();
             break;
         default:
             APP_LOG(APP_LOG_LEVEL_INFO, "Ignoring unhandled event");
@@ -72,6 +78,11 @@ static void health_handler(HealthEventType event, void *context) {
 #endif
 
 static bool is_health_widget_active() {
+#if defined(PBL_ROUND)
+    if (clay_get_settings()->DotRing == DOT_RING_STEPS) {
+        return true;
+    }
+#endif
     return clay_layout_contains(WIDGET_STEPCOUNT) || clay_layout_contains(WIDGET_HEARTRATE);
 }
 
@@ -109,7 +120,7 @@ void register_health_event_listener() {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "heartrate: %d", s_heartrate_bpm);
 
     // The layers were created before the values were loaded
-    update_stepcount();
+    show_step_count();
     update_heartrate();
 #else
     APP_LOG(APP_LOG_LEVEL_ERROR, "Health not available!");

@@ -28,10 +28,40 @@ export const WidgetId = Object.freeze({
     Complication: 7,
 })
 
+const ROUND_PLATFORMS = ['chalk', 'gabbro'];
+
 export function getClaySettings() {
     return new Settings(
-        loadSettingsFromPersistence()
+        loadSettingsFromPersistence(),
+        isRoundWatch()
     )
+}
+
+/**
+ * Checks if the connected watch has a round screen.
+ * @returns {boolean} False if no watch is connected.
+ */
+function isRoundWatch() {
+    const watch = typeof Pebble.getActiveWatchInfo === 'function' ? Pebble.getActiveWatchInfo() : null;
+    return !!watch && ROUND_PLATFORMS.includes(watch.platform);
+}
+
+/**
+ * Changes the default values of the config page to the ones for round watches, if one is connected.
+ * @param {object[]} clayConfig - The config of Clay, which is changed.
+ * @returns {void}
+ */
+export function applyRoundDefaults(clayConfig) {
+    if (!isRoundWatch()) {
+        return;
+    }
+    clayConfig.forEach(item => {
+        if (item.items) {
+            applyRoundDefaults(item.items);
+        } else if ('roundDefaultValue' in item) {
+            item.defaultValue = item.roundDefaultValue;
+        }
+    });
 }
 
 /**

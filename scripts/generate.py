@@ -88,6 +88,7 @@ def read_and_parse_config():
 
 def generate_js_content(items):
     defaults_lines = []
+    round_defaults_lines = []
     getters_setters_lines = []
     coerce_lines = []
 
@@ -118,6 +119,8 @@ def generate_js_content(items):
                 default_str = "''"
 
         defaults_lines.append(f"        {key}: {default_str},")
+        if 'roundDefaultValue' in item:
+            round_defaults_lines.append(f"        {key}: {json.dumps(item['roundDefaultValue'])},")
         getters_setters_lines.append(f"    get {key}() {{ return this._settings.{key}; }}")
         getters_setters_lines.append(f"    set {key}(val) {{ this._settings.{key} = {js_type}(val); }}")
         getters_setters_lines.append("")
@@ -137,10 +140,21 @@ def generate_js_content(items):
     js_lines.extend([
         "    };",
         "",
+        "    // Differences on round watches",
+        "    _ROUND_DEFAULTS = {",
+        *round_defaults_lines,
+        "    };",
+        "",
         "    _settings;",
         "",
-        "    constructor(persistedSettings) {",
-        "        this._settings = Object.assign({}, this._DEFAULTS, persistedSettings || {});",
+        "    /**",
+        "     * @param {object} persistedSettings - The stored settings, all others get their default value.",
+        "     * @param {boolean} [isRound] - Whether to use the default values for round watches.",
+        "     */",
+        "    constructor(persistedSettings, isRound = false) {",
+        "        this._settings = Object.assign(",
+        "            {}, this._DEFAULTS, isRound ? this._ROUND_DEFAULTS : {}, persistedSettings || {}",
+        "        );",
     ])
     js_lines.extend(coerce_lines)
     js_lines.extend([
@@ -231,10 +245,17 @@ def generate_settings_test_header(path):
             values = ['0x000000', '0xFFFFFF', '0x5500AA']
         else:
             values = [option['value'] for option in item['options']]
-        default = item['defaultValue']
-        values = [default] + [value for value in values if value != default]
-        literals = ", ".join(tuple_literal(value) for value in values)
-        lines.append(f'    {{"{key}", &MESSAGE_KEY_{key}, {len(values)}, {{{literals}}}}},')
+
+        def test_setting(default):
+            sorted_values = [default] + [value for value in values if value != default]
+            literals = ", ".join(tuple_literal(value) for value in sorted_values)
+            return f'    {{"{key}", &MESSAGE_KEY_{key}, {len(sorted_values)}, {{{literals}}}}},'
+
+        if 'roundDefaultValue' in item:
+            lines.extend(["#if defined(PBL_ROUND)", test_setting(item['roundDefaultValue']), "#else"])
+            lines.extend([test_setting(item['defaultValue']), "#endif"])
+        else:
+            lines.append(test_setting(item['defaultValue']))
     lines.append("};")
 
     with open(path, 'w') as f:

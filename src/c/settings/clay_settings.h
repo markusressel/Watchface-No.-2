@@ -8,12 +8,19 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 30
+#define SETTINGS_VERSION 31
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
 #define THEME_DARK_STR "DARK"
 #define THEME_CUSTOM_STR "CUSTOM"
+
+// What the ring of dots on round screens shows
+typedef enum DotRingContent {
+    DOT_RING_OFF = 0,
+    DOT_RING_BATTERY = 1,
+    DOT_RING_STEPS = 2, // progress to the step goal
+} DotRingContent;
 
 // Minimum number of rows supported.
 #define WATCH_LAYOUT_MIN_ROWS 5
@@ -71,6 +78,8 @@ typedef struct ClaySettings {
     uint8_t SliderWeatherForecastPreviewHoursCount;
     uint8_t WeatherUpdateIntervalMinutes;
     char ThemeValue[10];
+    uint8_t DotRing; // DotRingContent
+    uint16_t StepGoal;
     bool ShowYear: 1;
     bool ShowSeconds: 1;
     bool ShowWeekdayAbbreviation: 1;

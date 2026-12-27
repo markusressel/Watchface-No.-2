@@ -19,6 +19,9 @@ void update_heartrate() {
     s_displayed_heartrate = health_get_heartrate();
 }
 
+static int s_ring_step_count;
+void dot_ring_update() { s_ring_step_count = health_get_step_count(); }
+
 #undef EXTERN // health_listener.c defines it itself, before it includes the header
 #include "../../src/c/system/health_listener.c"
 
@@ -81,6 +84,7 @@ void test_health_handler_movement(void) {
     s_health_handler(HealthEventMovementUpdate, NULL);
 
     TEST_ASSERT_EQUAL_INT(5000, s_step_count);
+    TEST_ASSERT_EQUAL_INT(5000, s_ring_step_count);
 }
 
 void test_health_handler_significant_update(void) {
@@ -160,6 +164,17 @@ void test_health_listener_not_registered_if_inactive(void) {
     // 3. Verify it was NOT registered
     TEST_ASSERT_NULL(s_health_handler);
     TEST_ASSERT_FALSE(registered);
+}
+
+void test_health_listener_is_registered_for_the_step_goal_ring(void) {
+    s_settings.RowWidgets[0] = WIDGET_WEATHER;
+    s_settings.DotRing = DOT_RING_STEPS;
+    register_health_event_listener();
+#if defined(PBL_ROUND)
+    TEST_ASSERT_TRUE(registered);
+#else
+    TEST_ASSERT_FALSE(registered); // there is no ring
+#endif
 }
 
 void test_health_already_registered(void) {
@@ -267,6 +282,7 @@ int main() {
     RUN_TEST(test_health_does_not_save_zero_to_persistence_on_unregister);
     RUN_TEST(test_health_listener_not_registered_if_inactive);
     RUN_TEST(test_health_already_registered);
+    RUN_TEST(test_health_listener_is_registered_for_the_step_goal_ring);
     RUN_TEST(test_health_unregister_not_registered);
     RUN_TEST(test_health_subscribe_failure);
     RUN_TEST(test_health_handler_unhandled_events);

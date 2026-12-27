@@ -273,4 +273,41 @@ describe('index.js webviewclosed', () => {
         expect(Pebble.openURL).toHaveBeenCalledTimes(1);
         expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('platform:"emery"');
     });
+
+    describe('default values', () => {
+        const requestSettings = platform => {
+            global.Pebble.getActiveWatchInfo = () => platform && {platform, firmware: {major: 4, minor: 0}};
+            trigger('appmessage', {payload: {RequestSettings: 1}});
+            return pendingMessages[pendingMessages.length - 1].message;
+        };
+        const row5 = message => message[Object.keys(message).find(key => key.startsWith('Row4Widget'))];
+
+        test('row 5 shows the steps on round watches, because the ring shows the battery', () => {
+            expect(row5(requestSettings('gabbro'))).toBe(3);
+        });
+
+        test('row 5 shows the battery on rectangular watches', () => {
+            expect(row5(requestSettings('emery'))).toBe(4);
+        });
+
+        test('row 5 shows the battery if the watch is unknown', () => {
+            expect(row5(requestSettings(null))).toBe(4);
+        });
+
+        test('stored settings are kept on round watches', () => {
+            store[SETTINGS_KEY] = JSON.stringify({Row4Widget: '5'});
+            expect(row5(requestSettings('gabbro'))).toBe(5);
+        });
+
+        test('the config page of a round watch has the same default values', () => {
+            const configPage = platform => {
+                global.Pebble.getActiveWatchInfo = () => ({platform, firmware: {major: 4, minor: 0}});
+                trigger('showConfiguration');
+                const url = decodeURIComponent(global.Pebble.openURL.mock.calls.pop()[0]);
+                return /messageKey:\s*"Row4Widget",\s*defaultValue:\s*(\d)/.exec(url)[1];
+            };
+            expect(configPage('emery')).toBe('4');
+            expect(configPage('gabbro')).toBe('3');
+        });
+    });
 });
