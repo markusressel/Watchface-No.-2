@@ -5,7 +5,6 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/theme.h"
 #include "dotted_text_layer.h"
-#include "../graphics/dot_metrics.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
 
@@ -25,73 +24,43 @@ typedef struct DateLayerData {
 
 #define UPPER(c) (((c) >= 'a' && (c) <= 'z') ? ((c) - 32) : (c))
 
-static void date_layer_update_proc(Layer *layer, GContext *ctx) {
-    DateLayerData *data = layer_get_data(layer);
-    GRect bounds = layer_get_bounds(layer);
-    const ClaySettings *settings = clay_get_settings();
+// Pixels between a part and the next one, at least 1
+static int spacing_after(const DateLayerData *data, const DatePart part) {
+    const float dot_width = dotted_text_layer_get_dot_width(data->parts[DATE_PART_DAY]);
+    const int spacing = (int) ((part == DATE_PART_WEEKDAY ? 3.0f : 2.0f) * dot_width + 0.5f);
+    return spacing < 1 ? 1 : spacing;
+}
 
-    // 1. Calculate metrics and dynamic spacing
-    // The spacing has to match the dots drawn by the parts, which use the pixel perfect mode
-    const float dot_width = dot_metrics_scale(
-        dot_metrics_base_from_settings(settings),
-        settings->DotAutoScale,
-        settings->DotScaleFactor,
-        bounds.size.h,
-        DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT
-    ).dot_width;
-    int char_spacing = (int) (2.0f * dot_width + 0.5f);
-    if (char_spacing < 1) {
-        char_spacing = 1;
-    }
-    int weekday_spacing = (int) (3.0f * dot_width + 0.5f);
-    if (weekday_spacing < 1) {
-        weekday_spacing = 1;
-    }
-
-    // 2. Measure widths
-    int widths[DATE_PART_COUNT] = {0};
+// Width of all parts with a text, including the space between them
+static int get_date_width(void *context) {
+    const DateLayerData *data = context;
     int total_width = 0;
-
+    int spacing = 0;
     for (int i = 0; i < DATE_PART_COUNT; i++) {
-        if (data->parts[i]) {
-            widths[i] = dotted_text_layer_get_content_width(data->parts[i]);
-            if (widths[i] > 0) {
-                total_width += widths[i];
-            }
+        const int width = dotted_text_layer_get_content_width(data->parts[i]);
+        if (width > 0) {
+            total_width += spacing + width;
+            spacing = spacing_after(data, i);
         }
     }
+    return total_width;
+}
 
-    // Add spacing between elements
-    if (widths[DATE_PART_WEEKDAY] > 0 && (widths[DATE_PART_DAY] > 0 || widths[DATE_PART_MONTH] > 0)) {
-        total_width += weekday_spacing;
-    }
-    if (widths[DATE_PART_DAY] > 0 && widths[DATE_PART_SEP1] > 0) {
-        total_width += char_spacing;
-    }
-    if (widths[DATE_PART_SEP1] > 0 && widths[DATE_PART_MONTH] > 0) {
-        total_width += char_spacing;
-    }
-    if (widths[DATE_PART_MONTH] > 0 && widths[DATE_PART_SEP2] > 0) {
-        total_width += char_spacing;
-    }
-    if (widths[DATE_PART_SEP2] > 0 && widths[DATE_PART_YEAR] > 0) {
-        total_width += char_spacing;
-    }
+static void date_layer_update_proc(Layer *layer, GContext *ctx) {
+    DateLayerData *data = layer_get_data(layer);
+    const GRect bounds = layer_get_bounds(layer);
 
-    int current_x = bounds.size.w - total_width;
+    dotted_text_layers_fit_width(data->parts, DATE_PART_COUNT, bounds.size.w, get_date_width, data);
 
-    // Position layers
+    // Position the parts, aligned to the right
+    int current_x = bounds.size.w - get_date_width(data);
     for (int i = 0; i < DATE_PART_COUNT; i++) {
         if (data->parts[i]) {
-            if (widths[i] > 0) {
-                layer_set_frame((Layer *) data->parts[i], GRect(current_x, 0, widths[i], bounds.size.h));
-                int next_spacing = char_spacing;
-                if (i == DATE_PART_WEEKDAY) {
-                    next_spacing = weekday_spacing;
-                }
-                current_x += widths[i] + next_spacing;
-            } else {
-                layer_set_frame((Layer *) data->parts[i], GRect(0, 0, 0, 0));
+            const int width = dotted_text_layer_get_content_width(data->parts[i]);
+            // Parts without a text keep their height, because the scale depends on it
+            layer_set_frame((Layer *) data->parts[i], GRect(current_x, 0, width, bounds.size.h));
+            if (width > 0) {
+                current_x += width + spacing_after(data, i);
             }
         }
     }

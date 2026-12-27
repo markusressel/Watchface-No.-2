@@ -28,6 +28,7 @@ void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, floa
 void dotted_text_layer_set_rendering_mode(DottedTextLayer *dotted_text_layer, DottedTextRenderingMode mode) {}
 void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, int w, int h, int gh, int gv) {}
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
+bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
 #include "ui_state_mock.h"

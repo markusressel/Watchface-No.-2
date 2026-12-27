@@ -343,6 +343,8 @@ static void draw_single_series(
                 const int x1 = x_for_index(i + 1, value_count, bounds.size.w, dot_size);
                 const int v0 = values[i];
                 const int v1 = values[i + 1];
+                const int y0 = graph_value_to_y(v0, min_value, max_value, drawable_height);
+                const int y1 = graph_value_to_y(v1, min_value, max_value, drawable_height);
                 const int interpolation_steps = interpolation_steps_for_segment(
                     x0, x1, min_interpolated_dot_distance_px
                 );
@@ -350,7 +352,8 @@ static void draw_single_series(
                 for (int step = 0; step <= interpolation_steps; step++) {
                     const int x = x0 + ((x1 - x0) * step) / (interpolation_steps + 1);
                     const int value = smoothstep_interpolate(v0, v1, step, interpolation_steps + 1);
-                    const int y = graph_value_to_y(value, min_value, max_value, drawable_height);
+                    // Not the y of the value: that would turn slopes into stairs if a step of the value is several pixels high
+                    const int y = smoothstep_interpolate(y0, y1, step, interpolation_steps + 1);
                     const bool drawable = !should_suppress_value(config, value);
 
                     if (drawable) {
@@ -393,6 +396,8 @@ static void draw_single_series(
             const int x1 = x_for_index(i + 1, value_count, bounds.size.w, dot_size);
             const int v0 = values[i];
             const int v1 = values[i + 1];
+            const int y0 = graph_value_to_y(v0, min_value, max_value, drawable_height);
+            const int y1 = graph_value_to_y(v1, min_value, max_value, drawable_height);
             const int interpolation_steps = interpolation_steps_for_segment(
                 x0, x1, min_interpolated_dot_distance_px
             );
@@ -400,7 +405,8 @@ static void draw_single_series(
             for (int step = 0; step <= interpolation_steps; step++) {
                 const int x = x0 + ((x1 - x0) * step) / (interpolation_steps + 1);
                 const int value = smoothstep_interpolate(v0, v1, step, interpolation_steps + 1);
-                const int y = graph_value_to_y(value, min_value, max_value, drawable_height);
+                // Not the y of the value: that would turn slopes into stairs if a step of the value is several pixels high
+                const int y = smoothstep_interpolate(y0, y1, step, interpolation_steps + 1);
                 const GPoint point = GPoint(x, y + (dot_size / 2));
                 const bool drawable = !should_suppress_value(config, value);
 
@@ -637,6 +643,13 @@ void graph_instance_draw(const GraphInstance *instance, GContext *ctx, const GRe
 
             if (scale_cfg && scale_cfg->has_y_axis_range) {
                 min_value = scale_cfg->y_min;
+            } else if (scale_cfg && scale_cfg->y_min_span > 0) {
+                // Keep the data in the middle if its own range is smaller
+                const int missing_span = scale_cfg->y_min_span - (max_value - min_value);
+                if (missing_span > 0) {
+                    min_value -= missing_span / 2;
+                    max_value += missing_span - missing_span / 2;
+                }
             } else {
                 if (series_cfg->graph_type == GRAPH_TYPE_BAR || series_cfg->graph_type == GRAPH_TYPE_LINE) {
                     if (min_value > 0) min_value = 0;

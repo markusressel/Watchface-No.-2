@@ -25,6 +25,7 @@ typedef struct GraphYAxisScalingConfig {
     bool has_y_axis_range; /**< If true, use the manual y_min and y_max values. If false, autoscale based on data. */
     int y_min; /**< The fixed minimum value for the Y-axis. */
     int y_max; /**< The fixed maximum value for the Y-axis. */
+    int y_min_span; /**< If > 0, autoscaling fits the data instead of always including zero, but shows at least this range of values. */
     const int *y_axis_max_scale_steps; /**< An array of predefined values to snap the Y-axis maximum to. The smallest step that is >= the data's max value will be used. */
     int y_axis_max_scale_step_count; /**< The number of steps in the y_axis_max_scale_steps array. */
 } GraphYAxisScalingConfig;

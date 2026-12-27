@@ -26,6 +26,8 @@ typedef enum VerticalAlignment {
 typedef struct DottedTextLayerData {
     char *text;
     float scale_factor;
+    float fit_scale; // Scale that makes the text fit the width, 0 if it fits anyway
+    uint8_t fit_gap; // Horizontal gap that makes the text fit the width, only used with fit_scale
     GColor text_color;
     int16_t character_offset_value;
     int8_t custom_dot_width;
@@ -111,6 +113,32 @@ void dotted_text_layer_set_custom_metrics(
 // Calculate the total width of the current text content in pixels,
 // considering current scale and metrics.
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer);
+
+
+// Returns the width of a dot in pixels as it is drawn.
+float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer);
+
+// Makes the text fit into the width of its layer: narrows the gaps between the dots first, then shrinks everything.
+// Text that already fits keeps its size. Call it again after changing the text or the metrics.
+//
+// @return false if the text is too wide even for the smallest size
+bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer);
+
+// Like dotted_text_layer_fit_width(), for several layers that share a row and need the same dot size.
+// Doesn't redraw the layers, so it can be used in an update function of their parent.
+//
+// @param layers           The layers, NULL entries are ignored. The first one determines the scale.
+// @param layer_count      Number of layers
+// @param available_width  Width of the row in pixels
+// @param get_width        Returns the current width of all layers, including the space between them
+// @param context          Passed to get_width
+bool dotted_text_layers_fit_width(
+    DottedTextLayer *const layers[],
+    int layer_count,
+    int available_width,
+    int (*get_width)(void *context),
+    void *context
+);
 
 
 // Use this method to destroy a DottedTextLayer

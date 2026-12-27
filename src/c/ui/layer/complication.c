@@ -12,11 +12,6 @@
 #define MAX_TEXT_LENGTH 24
 #define NO_DATA_TEXT "--"
 
-// Text that is too wide for the screen is drawn smaller, down to dots of a single pixel
-#define FIT_SCALE_MAX 2.0f
-#define FIT_SCALE_MIN 0.3f
-#define FIT_SCALE_STEP 0.1f
-
 // The texts of all rows, separated by line breaks. They are kept while the layout is reloaded, but not stored: the phone
 // sends current ones after every launch.
 static char s_texts[WATCH_LAYOUT_MAX_ROWS * (MAX_TEXT_LENGTH + 1)];
@@ -55,25 +50,14 @@ static void apply_scale_from_settings(DottedTextLayer *layer) {
 }
 
 static void show_text_that_fits(DottedTextLayer *layer, char *text) {
-    const int available_width = layer_get_bounds(layer).size.w;
-
-    dotted_text_layer_set_vertical_alignment(layer, VERTICAL_ALIGN_TOP);
     apply_scale_from_settings(layer);
     dotted_text_layer_set_text(layer, text);
-    const int full_width = dotted_text_layer_get_content_width(layer);
-    if (full_width <= available_width) {
+    if (dotted_text_layer_fit_width(layer)) {
         return;
     }
 
-    dotted_text_layer_set_vertical_alignment(layer, VERTICAL_ALIGN_CENTER);
-    for (float scale = FIT_SCALE_MAX; scale > FIT_SCALE_MIN; scale -= FIT_SCALE_STEP) {
-        dotted_text_layer_set_scale_factor(layer, scale);
-        if (dotted_text_layer_get_content_width(layer) <= available_width) {
-            return;
-        }
-    }
-
     // Too long even for the smallest size
+    const int available_width = layer_get_bounds(layer).size.w;
     for (size_t length = strlen(text); length > 1; length--) {
         text[length - 1] = '\0';
         dotted_text_layer_set_text(layer, text);

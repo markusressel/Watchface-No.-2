@@ -24,6 +24,8 @@ Unlike traditional watchfaces, Watchface No. 2 **does not use a pre-rendered fon
 
 Check out [dotted_text_layer.c](./src/c/ui/layer/dotted_text_layer.c) and [pixel_matrix_drawer.h](./src/c/ui/graphics/pixel_matrix_drawer.h) to see how it works under the hood.
 
+Text that is too wide for the screen, like a time with seconds, is drawn with narrower gaps or smaller dots until it fits.
+
 ## Layout Customization
 
 You have complete control over how many rows are shown and what each row contains.
@@ -39,8 +41,8 @@ You have complete control over how many rows are shown and what each row contain
 | **2** | Weather | Left/Middle/Right slots showing configurable temperatures |
 | **3** | Date | Customizable date representation with weekday |
 | **4** | Time | The clock display (supports 12h/24h) |
-| **5** | Stepcount | Daily steps indicator |
-| **6** | Battery Bar | Charge level bar with animations |
+| **5** | Battery Bar | Charge level bar with animations |
+| **6** | Stepcount | Daily steps indicator |
 | **7** | Heartrate | Real-time heart rate bpm indicator |
 
 ## Feature-Rich Widgets

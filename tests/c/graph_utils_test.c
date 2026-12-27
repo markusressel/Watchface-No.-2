@@ -645,6 +645,69 @@ void test_graph_instance_y_axis_scaling(void) {
     TEST_ASSERT_EQUAL_GCOLOR(GColorBlue, line_calls[1].stroke_color);
 }
 
+// Draws the values with a minimum span of 6 into 101 rows, returns the y of the first and the last point
+static void draw_with_min_span(const int *values, const int count, int *first_y, int *last_y) {
+    GraphDataSeries data = {.values = values, .value_count = count};
+    const GraphYAxisScalingConfig scale_config = {.y_min_span = 6};
+    const GraphSeriesConfig s_config = {
+        .graph_type = GRAPH_TYPE_LINE,
+        .dot_size = 1,
+        .default_color = GColorBlue,
+        .min_interpolated_dot_distance_px = 1000,
+        .y_axis_scaling = &scale_config
+    };
+    const GraphDrawConfig d_config = {.series = &s_config, .series_count = 1, .axis = {0}};
+    GraphInstance instance;
+    graph_instance_init(&instance, &data, 1, &d_config);
+    reset_graphics_draw_line_calls();
+    graph_instance_draw(&instance, (GContext *) 1, GRect(0, 0, 100, 101));
+    const GraphicsDrawLineCall *calls = get_graphics_draw_line_calls();
+    *first_y = calls[0].p0.y;
+    *last_y = calls[get_graphics_draw_line_call_count() - 1].p1.y;
+}
+
+void test_graph_min_span_uses_the_whole_height(void) {
+    int first_y, last_y;
+    draw_with_min_span((const int[]){16, 26}, 2, &first_y, &last_y);
+    TEST_ASSERT_EQUAL_INT(100, first_y);
+    TEST_ASSERT_EQUAL_INT(0, last_y);
+
+    draw_with_min_span((const int[]){-5, -15}, 2, &first_y, &last_y);
+    TEST_ASSERT_EQUAL_INT(0, first_y);
+    TEST_ASSERT_EQUAL_INT(100, last_y);
+}
+
+// One degree is several pixels high, but the line must not jump
+void test_graph_line_has_no_stairs(void) {
+    const int values[] = {20, 21};
+    GraphDataSeries data = {.values = values, .value_count = 2};
+    const GraphYAxisScalingConfig scale_config = {.y_min_span = 6};
+    const GraphSeriesConfig s_config = {
+        .graph_type = GRAPH_TYPE_LINE, .dot_size = 1, .default_color = GColorBlue, .y_axis_scaling = &scale_config
+    };
+    const GraphDrawConfig d_config = {.series = &s_config, .series_count = 1, .axis = {0}};
+    GraphInstance instance;
+    graph_instance_init(&instance, &data, 1, &d_config);
+    graph_instance_draw(&instance, (GContext *) 1, GRect(0, 0, 25, 31));
+
+    const GraphicsDrawLineCall *calls = get_graphics_draw_line_calls();
+    for (int i = 0; i < get_graphics_draw_line_call_count(); i++) {
+        TEST_ASSERT_LESS_OR_EQUAL_INT(1, calls[i].p0.y - calls[i].p1.y);
+    }
+}
+
+void test_graph_min_span_keeps_small_changes_small(void) {
+    int first_y, last_y;
+    draw_with_min_span((const int[]){20, 20}, 2, &first_y, &last_y);
+    TEST_ASSERT_EQUAL_INT(50, first_y);
+    TEST_ASSERT_EQUAL_INT(50, last_y);
+
+    // 17 to 23
+    draw_with_min_span((const int[]){19, 21}, 2, &first_y, &last_y);
+    TEST_ASSERT_INT_WITHIN(1, 67, first_y);
+    TEST_ASSERT_INT_WITHIN(1, 33, last_y);
+}
+
 void test_graph_instance_draw_axis_ticks(void) {
     GContext *ctx = (GContext *) 1;
     GRect bounds = GRect(0, 0, 100, 100);
@@ -859,6 +922,9 @@ int main() {
     RUN_TEST(test_graph_instance_draw_line_single_point);
     RUN_TEST(test_graph_instance_draw_line_single_point_suppress_zero);
     RUN_TEST(test_graph_instance_y_axis_scaling);
+    RUN_TEST(test_graph_min_span_uses_the_whole_height);
+    RUN_TEST(test_graph_line_has_no_stairs);
+    RUN_TEST(test_graph_min_span_keeps_small_changes_small);
     RUN_TEST(test_graph_instance_draw_axis_ticks);
     RUN_TEST(test_graph_instance_draw_line_filled);
     RUN_TEST(test_graph_instance_draw_indicator_bar);

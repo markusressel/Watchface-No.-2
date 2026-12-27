@@ -4,6 +4,10 @@
 #include "../graphics/pixel_matrix_drawer.h"
 #include "../../settings/clay_settings.h"
 
+// Text that is too wide is drawn smaller, down to this scale
+#define FIT_SCALE_MIN 0.3f
+#define FIT_SCALE_STEP 0.1f
+
 static DottedTextLayerData *get_layer_data(const DottedTextLayer *dotted_text_layer) {
     return layer_get_data(dotted_text_layer);
 }
@@ -16,9 +20,9 @@ typedef struct TextMetrics {
     float text_width;
 } TextMetrics;
 
-static TextMetrics measure_text(const DottedTextLayerData *data, const int available_height) {
-    const ClaySettings *settings = clay_get_settings();
-    DotBaseMetrics base = dot_metrics_base_from_settings(settings);
+// Returns the dot size and gaps that the layer is drawn with
+static DotMetrics scale_dots(const DottedTextLayerData *data, const int available_height) {
+    DotBaseMetrics base = dot_metrics_base_from_settings(clay_get_settings());
     if (data->use_custom_metrics) {
         base = (DotBaseMetrics){
             .dot_width = data->custom_dot_width,
@@ -28,9 +32,24 @@ static TextMetrics measure_text(const DottedTextLayerData *data, const int avail
         };
     }
 
+    const bool is_fitted = data->fit_scale > 0.0f;
+    DotMetrics dots = dot_metrics_scale(
+        base,
+        data->auto_scale && !is_fitted,
+        is_fitted ? data->fit_scale : data->scale_factor,
+        available_height,
+        data->rendering_mode
+    );
+    if (is_fitted && dots.gap_horizontal > (float) data->fit_gap) {
+        dots.gap_horizontal = (float) data->fit_gap;
+    }
+    return dots;
+}
+
+static TextMetrics measure_text(const DottedTextLayerData *data, const int available_height) {
     TextMetrics metrics = {
-        .dots = dot_metrics_scale(base, data->auto_scale, data->scale_factor, available_height, data->rendering_mode),
-        .digit_width = settings->DigitWidth,
+        .dots = scale_dots(data, available_height),
+        .digit_width = clay_get_settings()->DigitWidth,
     };
 
     if (!data->character_offset_overridden) {
@@ -74,7 +93,7 @@ static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
 
     const float text_height = (5.0f * dots->dot_height) + (4.0f * dots->gap_vertical);
     float start_y = 0;
-    if (data->vertical_alignment == VERTICAL_ALIGN_CENTER) {
+    if (data->vertical_alignment == VERTICAL_ALIGN_CENTER || data->fit_scale > 0.0f) {
         start_y = ((float) bounds.size.h - text_height) / 2.0f;
     } else if (data->vertical_alignment == VERTICAL_ALIGN_BOTTOM) {
         start_y = (float) bounds.size.h - text_height;
@@ -131,6 +150,8 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds) {
     data->character_offset_value = 0;
     data->character_offset_unit = DOTTED_TEXT_OFFSET_UNIT_PIXELS;
     data->scale_factor = 1.0f;
+    data->fit_scale = 0.0f;
+    data->fit_gap = 0;
     data->auto_scale = true;
     data->use_custom_metrics = false;
     data->custom_dot_width = 0;
@@ -349,6 +370,83 @@ int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) {
 
     const GRect bounds = layer_get_bounds(dotted_text_layer);
     return (int) (measure_text(data, bounds.size.h).text_width + 0.5f);
+}
+
+float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) {
+    if (!dotted_text_layer) {
+        return 0.0f;
+    }
+
+    return scale_dots(get_layer_data(dotted_text_layer), layer_get_bounds(dotted_text_layer).size.h).dot_width;
+}
+
+static void set_fit(DottedTextLayer *const layers[], const int layer_count, const float scale, const int gap) {
+    for (int i = 0; i < layer_count; i++) {
+        if (layers[i]) {
+            DottedTextLayerData *data = get_layer_data(layers[i]);
+            data->fit_scale = scale;
+            data->fit_gap = gap;
+        }
+    }
+}
+
+bool dotted_text_layers_fit_width(
+    DottedTextLayer *const layers[],
+    const int layer_count,
+    const int available_width,
+    int (*get_width)(void *context),
+    void *context
+) {
+    set_fit(layers, layer_count, 0.0f, 0);
+    int width = get_width(context);
+    if (width <= available_width) {
+        return true;
+    }
+    if (layer_count <= 0 || !layers[0]) {
+        return false;
+    }
+
+    const DottedTextLayerData *data = get_layer_data(layers[0]);
+    const int available_height = layer_get_bounds(layers[0]).size.h;
+    float scale = scale_dots(data, available_height).scale;
+
+    while (scale >= FIT_SCALE_MIN) {
+        set_fit(layers, layer_count, scale, UINT8_MAX);
+        int gap = (int) scale_dots(data, available_height).gap_horizontal;
+        // Dots without a gap (the time) stay like that, all others need at least one pixel to be told apart
+        do {
+            set_fit(layers, layer_count, scale, gap);
+            width = get_width(context);
+            if (width <= available_width) {
+                return true;
+            }
+            gap--;
+        } while (gap >= 1);
+
+        // Subpixel text can have any size, so it can use the whole width
+        scale = data->rendering_mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL
+                    ? scale * (float) available_width / (float) width
+                    : scale - FIT_SCALE_STEP;
+    }
+
+    return false;
+}
+
+static int get_content_width_of_context(void *context) {
+    return dotted_text_layer_get_content_width(context);
+}
+
+bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) {
+    if (!dotted_text_layer) {
+        return false;
+    }
+
+    const int available_width = layer_get_bounds(dotted_text_layer).size.w;
+    const bool fits = dotted_text_layers_fit_width(
+        &dotted_text_layer, 1, available_width, get_content_width_of_context, dotted_text_layer
+    );
+    layer_mark_dirty(dotted_text_layer);
+    return fits;
 }
 
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) {
