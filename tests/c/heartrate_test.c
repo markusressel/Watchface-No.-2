@@ -42,6 +42,7 @@ DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GC
 // Use the real listener to test the launch and layout reload sequence
 void update_stepcount() {}
 void dot_ring_update() {}
+void update_steps_or_heartrate() {}
 #include "../../src/c/system/health_listener.c"
 
 void setUp(void) {

@@ -3,6 +3,10 @@
 // last known heartrate in bpm, 0 if there is none
 int health_get_heartrate();
 
+// heart rate in bpm during a walk, a run or a workout that the watch has detected or the user has started,
+// 0 if there is no activity or no recent reading
+int health_get_activity_heartrate();
+
 // step count of today
 int health_get_step_count();
 

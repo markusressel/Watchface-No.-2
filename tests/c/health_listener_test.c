@@ -19,11 +19,20 @@ void update_heartrate() {
     s_displayed_heartrate = health_get_heartrate();
 }
 
+static int s_displayed_activity_heartrate;
+void update_steps_or_heartrate() { s_displayed_activity_heartrate = health_get_activity_heartrate(); }
+
+// The time can be changed
+static time_t s_now;
+static time_t mock_time(time_t *t) { return s_now; }
+
 static int s_ring_step_count;
 void dot_ring_update() { s_ring_step_count = health_get_step_count(); }
 
 #undef EXTERN // health_listener.c defines it itself, before it includes the header
+#define time mock_time
 #include "../../src/c/system/health_listener.c"
+#undef time
 
 void setUp(void) {
     mock_storage_reset();
@@ -32,6 +41,10 @@ void setUp(void) {
     s_mock_step_count = 0;
     s_mock_heart_rate = 0;
     s_heartrate_bpm = 0;
+    s_heartrate_time = 0;
+    s_mock_activities = HealthActivityNone;
+    s_now = 1000000;
+    s_displayed_activity_heartrate = -1;
     s_step_count = 0;
     s_displayed_step_count = -1;
     s_displayed_heartrate = -1;
@@ -268,6 +281,44 @@ void test_health_widget_active_other_rows(void) {
     TEST_ASSERT_FALSE(registered);
 }
 
+void test_activity_heartrate_only_during_an_activity(void) {
+    s_settings.RowWidgets[0] = WIDGET_STEPS_OR_HEARTRATE;
+    register_health_event_listener();
+    TEST_ASSERT_TRUE(registered);
+
+    s_mock_heart_rate = 120;
+    s_health_handler(HealthEventHeartRateUpdate, NULL);
+    TEST_ASSERT_EQUAL_INT(0, s_displayed_activity_heartrate);
+
+    s_mock_activities = HealthActivitySleep | HealthActivityRestfulSleep;
+    TEST_ASSERT_EQUAL_INT(0, health_get_activity_heartrate());
+
+    const HealthActivity activities[] = {HealthActivityWalk, HealthActivityRun, HealthActivityOpenWorkout};
+    for (size_t i = 0; i < ARRAY_LENGTH(activities); i++) {
+        s_mock_activities = activities[i];
+        s_displayed_activity_heartrate = -1;
+        s_health_handler(HealthEventMovementUpdate, NULL);
+        TEST_ASSERT_EQUAL_INT(120, s_displayed_activity_heartrate);
+    }
+}
+
+void test_activity_heartrate_needs_a_recent_reading(void) {
+    // The restored value may be hours old
+    persist_write_int(PERSIST_KEY_LAST_HEARTRATE, 72);
+    s_mock_activities = HealthActivityWalk;
+    register_health_event_listener();
+    TEST_ASSERT_EQUAL_INT(72, health_get_heartrate());
+    TEST_ASSERT_EQUAL_INT(0, health_get_activity_heartrate());
+
+    s_mock_heart_rate = 110;
+    s_health_handler(HealthEventHeartRateUpdate, NULL);
+    TEST_ASSERT_EQUAL_INT(110, health_get_activity_heartrate());
+    s_now += 5 * 60;
+    TEST_ASSERT_EQUAL_INT(110, health_get_activity_heartrate());
+    s_now += 1;
+    TEST_ASSERT_EQUAL_INT(0, health_get_activity_heartrate());
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_register_health_event_listener);
@@ -287,5 +338,7 @@ int main() {
     RUN_TEST(test_health_subscribe_failure);
     RUN_TEST(test_health_handler_unhandled_events);
     RUN_TEST(test_health_widget_active_other_rows);
+    RUN_TEST(test_activity_heartrate_only_during_an_activity);
+    RUN_TEST(test_activity_heartrate_needs_a_recent_reading);
     return UNITY_END();
 }

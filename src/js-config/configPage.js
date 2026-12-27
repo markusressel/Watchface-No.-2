@@ -47,6 +47,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {
@@ -88,6 +89,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {
@@ -129,6 +131,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {
@@ -170,6 +173,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {
@@ -201,7 +205,7 @@ export default [
                 "type": "select",
                 "messageKey": "Row4Widget",
                 "defaultValue": 4,
-                "platformDefaultValues": {"gabbro": 3, "emery": 3},
+                "platformDefaultValues": {"gabbro": 8, "emery": 8},
                 "label": "Row 5",
                 "options": [
                     {"label": "Weather", "value": 0},
@@ -212,6 +216,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {
@@ -243,7 +248,7 @@ export default [
                 "type": "select",
                 "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row5Widget",
-                "defaultValue": 3,
+                "defaultValue": 8,
                 "platformDefaultValues": {"emery": 4},
                 "label": "Row 6",
                 "options": [
@@ -255,6 +260,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {
@@ -299,6 +305,7 @@ export default [
                     {"label": "Heartrate", "value": 5},
                     {"label": "Weather Forecast", "value": 6},
                     {"label": "Complication (Plugin)", "value": 7},
+                    {"label": "Steps, Heartrate during Activity", "value": 8},
                 ]
             },
             {

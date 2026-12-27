@@ -30,6 +30,16 @@ static const Glyph s_default = {
 };
 // 1. All standard characters in a single lookup table
 static const Glyph s_chars[128] = {
+    [HEART_CHARACTER] = {
+        .width = 5, .pixels = MATRIX(
+            ROW(_, X, _, X, _),
+            ROW(X, X, X, X, X),
+            ROW(X, X, X, X, X),
+            ROW(_, X, X, X, _),
+            ROW(_, _, X, _, _)
+        )
+    },
+
     ['.'] = {
         .width = 1, .pixels = MATRIX(
             ROW(_, _, _, _, _),

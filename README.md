@@ -44,7 +44,7 @@ You have complete control over how many rows are shown and what each row contain
 | **3** | Time | The clock display (supports 12h/24h) |
 | **4** | Date | Customizable date representation with weekday |
 | **5** | Battery Bar | Charge level bar with animations |
-| **6** | Stepcount | Daily steps indicator |
+| **6** | Steps, Heartrate during Activity | Daily steps, or the heart rate while you are active |
 | **7** | Heartrate | Real-time heart rate bpm indicator |
 
 On the Pebble Time 2, rows 5 and 6 are swapped: the steps are above the battery bar.
@@ -92,6 +92,7 @@ Every widget is highly configurable to suit your information needs:
 
 ### 💓 Heart Rate Widget
 * Displays the current heart rate in bpm from Pebble Health, on watches with a heart rate sensor (Pebble 2 and Pebble Time 2).
+* The **Steps, Heartrate during Activity** row shows your steps, and switches to the heart rate with a small heart while the watch detects a walk or a run, or a workout is running.
 
 ### 🔋 Battery Bar Widget
 * Features a clean border frame and charge level indicator.

@@ -10,5 +10,6 @@ typedef enum WidgetId {
     WIDGET_HEARTRATE = 5,
     WIDGET_WEATHER_FORECAST = 6,
     WIDGET_COMPLICATION = 7,
+    WIDGET_STEPS_OR_HEARTRATE = 8, // steps, but the heart rate during an activity
     WIDGET_COUNT
 } WidgetId;

@@ -309,7 +309,7 @@ describe('index.js webviewclosed', () => {
         const row5 = message => message[Object.keys(message).find(key => key.startsWith('Row4Widget'))];
 
         test('row 5 shows the steps on round watches, because the ring shows the battery', () => {
-            expect(row5(requestSettings('gabbro'))).toBe(3);
+            expect(row5(requestSettings('gabbro'))).toBe(8);
         });
 
         test('row 5 shows the battery on small rectangular watches', () => {
@@ -318,7 +318,7 @@ describe('index.js webviewclosed', () => {
 
         test('row 6 shows the battery on the Pebble Time 2, below the steps', () => {
             const message = requestSettings('emery');
-            expect(row5(message)).toBe(3);
+            expect(row5(message)).toBe(8);
             expect(message[Object.keys(message).find(key => key.startsWith('Row5Widget'))]).toBe(4);
         });
 
@@ -345,7 +345,7 @@ describe('index.js webviewclosed', () => {
                 return /messageKey:\s*"Row4Widget",\s*defaultValue:\s*(\d)/.exec(url)[1];
             };
             expect(configPage('basalt')).toBe('4');
-            expect(configPage('gabbro')).toBe('3');
+            expect(configPage('gabbro')).toBe('8');
         });
     });
 });

@@ -13,6 +13,7 @@ import {logger} from '../logger';
  *                     {"label": "Heartrate", "value": 5},
  *                     {"label": "Weather Forecast", "value": 6},
  *                     {"label": "Complication (Plugin)", "value": 7},
+ *                     {"label": "Steps, Heartrate during Activity", "value": 8},
  *                 ]
  *
  * @enum {integer}
@@ -26,6 +27,7 @@ export const WidgetId = Object.freeze({
     Heartrate: 5,
     WeatherForecast: 6,
     Complication: 7,
+    StepsOrHeartrate: 8,
 })
 
 export function getClaySettings() {
