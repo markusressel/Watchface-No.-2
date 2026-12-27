@@ -2,6 +2,7 @@
 #include "tick_listener.h"
 #include "../ui/layer/time.h"
 #include "../ui/layer/date.h"
+#include "../ui/layer/steps_or_heartrate.h"
 #include "../ui/layer/weather_forecast.h"
 #include "../weather/weather_data.h"
 #include "../settings/clay_settings.h"
@@ -24,6 +25,7 @@ static void tick_handler(tm *tick_time, TimeUnits units_changed) {
     if (units_changed & MINUTE_UNIT) {
         weather_tick_update();
         weather_forecast_tick_update();
+        update_steps_or_heartrate(); // there is no event for the end of an activity
     }
 }
 

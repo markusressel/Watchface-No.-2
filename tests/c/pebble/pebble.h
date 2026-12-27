@@ -664,6 +664,20 @@ static inline int health_service_peek_current_value(HealthMetric metric) {
     return 0;
 }
 
+typedef uint32_t HealthActivityMask;
+
+typedef enum {
+    HealthActivityNone = 0,
+    HealthActivitySleep = 1 << 0,
+    HealthActivityRestfulSleep = 1 << 1,
+    HealthActivityWalk = 1 << 2,
+    HealthActivityRun = 1 << 3,
+    HealthActivityOpenWorkout = 1 << 4,
+} HealthActivity;
+
+static HealthActivityMask s_mock_activities = HealthActivityNone;
+static inline HealthActivityMask health_service_peek_current_activities(void) { return s_mock_activities; }
+
 static inline int health_service_sum_today(HealthMetric metric) {
     if (metric == HealthMetricStepCount) return s_mock_step_count;
     return 0;

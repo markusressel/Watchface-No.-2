@@ -3,16 +3,32 @@
 #include "../ui/layer/dot_ring.h"
 #include "../ui/layer/stepcount.h"
 #include "../ui/layer/heartrate.h"
+#include "../ui/layer/steps_or_heartrate.h"
 #include "../settings/persist_keys.h"
 #include "../settings/clay_settings.h"
+
+// Older readings say nothing about the current activity
+#define HEARTRATE_MAX_AGE_SECONDS (5 * 60)
 
 static bool registered = false;
 
 static int s_heartrate_bpm = 0;
+static time_t s_heartrate_time = 0; // when it was measured, 0 if that is unknown
 static int s_step_count = 0;
 
 int health_get_heartrate() {
     return s_heartrate_bpm;
+}
+
+int health_get_activity_heartrate() {
+#if defined(PBL_HEALTH)
+    const HealthActivityMask activities = HealthActivityWalk | HealthActivityRun | HealthActivityOpenWorkout;
+    const bool is_recent = s_heartrate_time > 0 && time(NULL) - s_heartrate_time <= HEARTRATE_MAX_AGE_SECONDS;
+    if (is_recent && (health_service_peek_current_activities() & activities)) {
+        return s_heartrate_bpm;
+    }
+#endif
+    return 0;
 }
 
 int health_get_step_count() {
@@ -25,8 +41,23 @@ void health_refresh_step_count() {
 }
 
 #if defined(PBL_HEALTH)
+// Reads the current heart rate. The last one is kept if there is none.
+static void refresh_heartrate() {
+    const int heartrate = health_service_peek_current_value(HealthMetricHeartRateBPM);
+    if (heartrate > 0) {
+        s_heartrate_bpm = heartrate;
+        s_heartrate_time = time(NULL);
+    }
+}
+
+static void show_heartrate() {
+    update_heartrate();
+    update_steps_or_heartrate();
+}
+
 static void show_step_count() {
     update_stepcount();
+    update_steps_or_heartrate();
     dot_ring_update();
 }
 
@@ -35,14 +66,11 @@ static void health_handler(HealthEventType event, void *context) {
     switch (event) {
         case HealthEventSignificantUpdate:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventSignificantUpdate event");
-            int hr_sig = health_service_peek_current_value(HealthMetricHeartRateBPM);
-            if (hr_sig > 0) {
-                s_heartrate_bpm = hr_sig;
-            }
+            refresh_heartrate();
             health_refresh_step_count();
 
             show_step_count();
-            update_heartrate();
+            show_heartrate();
             break;
         case HealthEventMovementUpdate:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventMovementUpdate event");
@@ -56,14 +84,9 @@ static void health_handler(HealthEventType event, void *context) {
             break;
         case HealthEventHeartRateUpdate:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventHeartRateUpdate event");
-            int hr_val = health_service_peek_current_value(HealthMetricHeartRateBPM);
-            if (hr_val > 0) {
-                s_heartrate_bpm = hr_val;
-
-                APP_LOG(APP_LOG_LEVEL_DEBUG, "heartrate: %d", s_heartrate_bpm);
-
-                update_heartrate();
-            }
+            refresh_heartrate();
+            APP_LOG(APP_LOG_LEVEL_DEBUG, "heartrate: %d", s_heartrate_bpm);
+            show_heartrate();
             break;
         case HealthEventMetricAlert:
             APP_LOG(APP_LOG_LEVEL_INFO, "New HealthService HealthEventMetricAlert event");
@@ -83,7 +106,8 @@ static bool is_health_widget_active() {
         return true;
     }
 #endif
-    return clay_layout_contains(WIDGET_STEPCOUNT) || clay_layout_contains(WIDGET_HEARTRATE);
+    return clay_layout_contains(WIDGET_STEPCOUNT) || clay_layout_contains(WIDGET_HEARTRATE)
+           || clay_layout_contains(WIDGET_STEPS_OR_HEARTRATE);
 }
 
 void register_health_event_listener() {
@@ -111,17 +135,14 @@ void register_health_event_listener() {
         s_heartrate_bpm = 0;
     }
 
-    int current_hr = health_service_peek_current_value(HealthMetricHeartRateBPM);
-    if (current_hr > 0) {
-        s_heartrate_bpm = current_hr;
-    }
-
+    s_heartrate_time = 0;
+    refresh_heartrate();
     health_refresh_step_count();
     APP_LOG(APP_LOG_LEVEL_DEBUG, "heartrate: %d", s_heartrate_bpm);
 
     // The layers were created before the values were loaded
     show_step_count();
-    update_heartrate();
+    show_heartrate();
 #else
     APP_LOG(APP_LOG_LEVEL_ERROR, "Health not available!");
 #endif

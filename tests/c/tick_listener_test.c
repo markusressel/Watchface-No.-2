@@ -11,6 +11,8 @@ ClaySettings *clay_get_settings() { return &s_settings; }
 static int s_update_date_count = 0;
 void update_date() { s_update_date_count++; }
 
+void update_steps_or_heartrate() {}
+
 static int s_update_time_count = 0;
 void update_time_layer() { s_update_time_count++; }
 

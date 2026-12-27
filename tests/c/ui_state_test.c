@@ -29,6 +29,9 @@ void destroy_stepcount_layer(Layer *layer) {
 
 Layer *create_heartrate_layer(LayerBuilder builder) { return (Layer *) 5; }
 
+Layer *create_steps_or_heartrate_layer(LayerBuilder builder) { return (Layer *) 9; }
+void destroy_steps_or_heartrate_layer(Layer *layer) {}
+
 void destroy_heartrate_layer(Layer *layer) {
 }
 

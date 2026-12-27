@@ -4,6 +4,7 @@
 #include "layer/date.h"
 #include "layer/heartrate.h"
 #include "layer/stepcount.h"
+#include "layer/steps_or_heartrate.h"
 #include "layer/time.h"
 #include "layer/weather.h"
 #include "layer/weather_forecast.h"
@@ -19,4 +20,7 @@ const WidgetDescriptor WIDGET_TABLE[WIDGET_COUNT] = {
         create_weather_forecast_layer, destroy_weather_forecast_layer, .x = 3, .width_margin = 6
     },
     [WIDGET_COMPLICATION] = {create_complication_layer, destroy_complication_layer, .x = 0, .width_margin = 3},
+    [WIDGET_STEPS_OR_HEARTRATE] = {
+        create_steps_or_heartrate_layer, destroy_steps_or_heartrate_layer, .x = 0, .width_margin = 3
+    },
 };

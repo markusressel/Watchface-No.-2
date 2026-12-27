@@ -3,6 +3,9 @@
 
 #include "dot_metrics.h"
 
+// Draws a heart, instead of a control character
+#define HEART_CHARACTER '\x03'
+
 // Draws a character onto the canvas at the specified position. The dots and gaps are rounded to whole pixels.
 //
 // @param ctx                  Pebble graphics context

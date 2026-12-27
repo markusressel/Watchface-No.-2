@@ -63,6 +63,7 @@ static int s_step_count = 0;
 int health_get_step_count() { return s_step_count; }
 void health_refresh_step_count() {}
 int health_get_heartrate() { return 188; }
+int health_get_activity_heartrate() { return 188; }
 
 #include "ui_state_mock.h"
 
@@ -103,6 +104,9 @@ int watch_layout_get_standard_row_height() { return 27; }
 #include "../../src/c/ui/layer/weather.c"
 #include "../../src/c/ui/layer/stepcount.c"
 #include "../../src/c/ui/layer/heartrate.c"
+#define update_layer update_steps_or_heartrate_layer
+#include "../../src/c/ui/layer/steps_or_heartrate.c"
+#undef update_layer
 
 // Sizes of a row with the default settings. The time row is higher than the others.
 typedef struct {
@@ -316,6 +320,9 @@ void test_steps_and_heart_rate_fit_with_large_dots(void) {
         Layer *heart_rate = create_heartrate_layer(builder_for(row->width, row->height));
         assert_text_fits(heart_rate, row->width);
         destroy_heartrate_layer(heart_rate);
+        Layer *activity = create_steps_or_heartrate_layer(builder_for(row->width, row->height));
+        assert_text_fits(activity, row->width);
+        destroy_steps_or_heartrate_layer(activity);
     }
 }
 
