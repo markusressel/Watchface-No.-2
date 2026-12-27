@@ -32,6 +32,7 @@ You have complete control over how many rows are shown and what each row contain
 
 - **Row Count Selector**: On the Pebble Time 2 (emery), set the watchface to display **5, 6, or 7 rows** (6 by default).
   All other watches show the first 5 rows.
+- **Round Screens**: On the Pebble Round 2 (gabbro), all rows are centered and use the width of the circle.
 - **Widget Routing**: Freely map any widget to any row.
 
 ### Default Row Configuration
@@ -39,8 +40,8 @@ You have complete control over how many rows are shown and what each row contain
 |:---:|:---|:---|
 | **1** | Weather Forecast | Displays the hourly forecast graph (temperature & rain) |
 | **2** | Weather | Left/Middle/Right slots showing configurable temperatures |
-| **3** | Date | Customizable date representation with weekday |
-| **4** | Time | The clock display (supports 12h/24h) |
+| **3** | Time | The clock display (supports 12h/24h) |
+| **4** | Date | Customizable date representation with weekday |
 | **5** | Battery Bar | Charge level bar with animations |
 | **6** | Stepcount | Daily steps indicator |
 | **7** | Heartrate | Real-time heart rate bpm indicator |
@@ -120,6 +121,7 @@ Built natively for Pebble SDK 3 / 4, targeting:
 * **diorite** (Pebble 2, Pebble 2 SE)
 * **flint** (Pebble 2 Duo, formerly Core 2 Duo)
 * **emery** (Pebble Time 2, formerly Core Time 2)
+* **gabbro** (Pebble Round 2)
 
 ## Development
 

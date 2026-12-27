@@ -7,7 +7,7 @@ from multiprocessing import Pool
 from typing import List
 
 PHONE_IP = "192.168.2.205"
-VALID_PLATFORMS = ["phone", "basalt", "chalk", "diorite", "emery", "flint"]
+VALID_PLATFORMS = ["phone", "basalt", "chalk", "diorite", "emery", "flint", "gabbro"]
 
 
 def build(emulator: bool, release: bool):

@@ -117,7 +117,7 @@ export default [
             {
                 "type": "select",
                 "messageKey": "Row2Widget",
-                "defaultValue": 1,
+                "defaultValue": 2,
                 "label": "Row 3",
                 "options": [
                     {"label": "Weather", "value": 0},
@@ -158,7 +158,7 @@ export default [
             {
                 "type": "select",
                 "messageKey": "Row3Widget",
-                "defaultValue": 2,
+                "defaultValue": 1,
                 "label": "Row 4",
                 "options": [
                     {"label": "Weather", "value": 0},

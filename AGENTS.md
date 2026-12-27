@@ -46,8 +46,8 @@ just deploy debug emery
 
 - `just build` generates code, runs cppcheck and ESLint, transpiles with Babel and compiles all target platforms.
   Findings of cppcheck fail the build, unless they are listed in `scripts/lint-baseline.txt`.
-- Target platforms are `basalt`, `diorite`, `flint` and `emery` (`targetPlatforms` in `package.json`). The recipes also
-  accept `chalk`, but the app isn't built for it.
+- Target platforms are `basalt`, `diorite`, `flint`, `emery` and `gabbro` (`targetPlatforms` in `package.json`). The
+  recipes also accept `chalk`, but the app isn't built for it.
 - A build can rewrite `package-lock.json` with newer dependency versions. Don't commit that with unrelated changes.
 
 ## Build Flags (C Implementation)
@@ -152,6 +152,8 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
   forecast in `src/c/weather/weather_data.c`.
 - **Color**: `diorite` and `flint` are black and white. Guard color-only code with `#if defined(PBL_COLOR)`.
 - **Rows**: Only `emery` shows up to 7 rows, all other platforms are limited to 5.
+- **Round**: `gabbro` is round (`PBL_ROUND`). `watch_layout.c` fits the rows into the circle. Use `ROW_ALIGNMENT` and
+  `row_content_x()` to align the content of a row, instead of assuming the right edge.
 
 ## App-Side (JavaScript)
 

@@ -52,8 +52,8 @@ static void date_layer_update_proc(Layer *layer, GContext *ctx) {
 
     dotted_text_layers_fit_width(data->parts, DATE_PART_COUNT, bounds.size.w, get_date_width, data);
 
-    // Position the parts, aligned to the right
-    int current_x = bounds.size.w - get_date_width(data);
+    // Position the parts
+    int current_x = row_content_x(bounds.size.w, get_date_width(data));
     for (int i = 0; i < DATE_PART_COUNT; i++) {
         if (data->parts[i]) {
             const int width = dotted_text_layer_get_content_width(data->parts[i]);

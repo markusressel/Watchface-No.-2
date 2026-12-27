@@ -5,7 +5,7 @@ setup:
     uv tool install pebble-tool --python 3.13
     pebble sdk install latest
 
-[arg("platform", pattern="phone|basalt|chalk|diorite|emery|flint")]
+[arg("platform", pattern="phone|basalt|chalk|diorite|emery|flint|gabbro")]
 screenshot platform:
     #!/usr/bin/env bash
     if [[ "{{ platform }}" == "phone" ]]; then \
@@ -26,11 +26,11 @@ release: generate
 clean-emulator platforms: kill wipe
 
 [arg("mode", pattern="debug|release")]
-[arg("platforms", pattern="phone|basalt|chalk|diorite|emery|flint")]
+[arg("platforms", pattern="phone|basalt|chalk|diorite|emery|flint|gabbro")]
 run mode *platforms:
     ./scripts/run.py {{ platforms }} --{{ mode }}
 
-[arg("platform", pattern="basalt|chalk|diorite|emery|flint")]
+[arg("platform", pattern="basalt|chalk|diorite|emery|flint|gabbro")]
 app-config platform:
     ./scripts/config.py --emulator "{{ platform }}"
 
@@ -41,11 +41,11 @@ wipe: kill
     pebble wipe
 
 [arg("mode", pattern="debug|release")]
-[arg("platform", pattern="phone|basalt|chalk|diorite|emery|flint")]
+[arg("platform", pattern="phone|basalt|chalk|diorite|emery|flint|gabbro")]
 deploy mode platform:
     ./scripts/run.py {{ platform }} --logs --{{ mode }}
 
-[arg("platform", pattern="phone|basalt|chalk|diorite|emery|flint")]
+[arg("platform", pattern="phone|basalt|chalk|diorite|emery|flint|gabbro")]
 logs platform:
     #!/usr/bin/env bash
     if [[ "{{ platform }}" == "phone" ]]; then \
@@ -88,7 +88,7 @@ test-js: generate
     [ -e node_modules/@rebble/clay/dist/js/index.js ] || python3 -m zipfile -e node_modules/@rebble/clay/dist.zip node_modules/@rebble/clay/dist
     ./node_modules/.bin/jest tests/js
 
-# All tests for color and black and white watches and for emery, with sanitizers
+# All tests for color and black and white watches, for emery and for round ones, with sanitizers
 test-c: generate
     ./scripts/tests.py
 

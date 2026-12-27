@@ -128,8 +128,9 @@ void setUp(void) {
 
 void tearDown(void) {}
 
-// The parts of a row have to be next to each other between the left and the right edge
+// The parts of a row have to be next to each other between the left and the right edge, and aligned like the row
 static void assert_parts_fit(DottedTextLayer *const parts[], const int count, const int row_width) {
+    int left = -1;
     int right = 0;
     for (int i = 0; i < count; i++) {
         const int width = dotted_text_layer_get_content_width(parts[i]);
@@ -137,9 +138,14 @@ static void assert_parts_fit(DottedTextLayer *const parts[], const int count, co
         const GRect frame = *frame_of(parts[i]);
         TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(right, frame.origin.x, "starts too far left");
         TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(frame.size.w, width, "wider than its frame");
+        if (left < 0) left = frame.origin.x;
         right = frame.origin.x + frame.size.w;
     }
+#if defined(PBL_ROUND)
+    TEST_ASSERT_INT_WITHIN_MESSAGE(1, left, row_width - right, "not centered");
+#else
     TEST_ASSERT_EQUAL_INT_MESSAGE(row_width, right, "not aligned to the right edge");
+#endif
 }
 
 static void check_date(const Row *row) {

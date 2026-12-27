@@ -31,7 +31,7 @@ Layer *create_heartrate_layer(LayerBuilder builder) {
     DottedTextLayer *heartrate_layer = layer_factory_create_dotted_text_layer(
         builder,
         theme_get_theme()->HeartrateTextColor,
-        HORIZONTAL_ALIGN_RIGHT,
+        ROW_ALIGNMENT,
         VERTICAL_ALIGN_TOP,
         NULL
     );

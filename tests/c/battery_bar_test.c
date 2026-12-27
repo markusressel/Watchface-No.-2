@@ -161,6 +161,13 @@ void test_update_battery_bar_triggers_mark_dirty(void) {
     destroy_battery_bar_layer(layer);
 }
 
+// Free space is on both sides on round screens, and only on the left on all others
+#if defined(PBL_ROUND)
+#define EXPECTED_X(free_width) ((free_width) / 2)
+#else
+#define EXPECTED_X(free_width) (free_width)
+#endif
+
 void test_battery_bar_layer_bounds_by_width(void) {
     LayerBuilder builder = { .bounds = GRect(0, 0, 140, 30) };
     
@@ -168,21 +175,21 @@ void test_battery_bar_layer_bounds_by_width(void) {
     s_settings.BatteryWidth = 100;
     Layer *layer_full = create_battery_bar_layer(builder);
     TEST_ASSERT_EQUAL_INT(140, s_last_builder_bounds.size.w);
-    TEST_ASSERT_EQUAL_INT(0, s_last_builder_bounds.origin.x);
+    TEST_ASSERT_EQUAL_INT(EXPECTED_X(0), s_last_builder_bounds.origin.x);
     destroy_battery_bar_layer(layer_full);
 
     // Half (50)
     s_settings.BatteryWidth = 50;
     Layer *layer_half = create_battery_bar_layer(builder);
     TEST_ASSERT_EQUAL_INT(70, s_last_builder_bounds.size.w);
-    TEST_ASSERT_EQUAL_INT(70, s_last_builder_bounds.origin.x);
+    TEST_ASSERT_EQUAL_INT(EXPECTED_X(70), s_last_builder_bounds.origin.x);
     destroy_battery_bar_layer(layer_half);
 
     // Quarter (25)
     s_settings.BatteryWidth = 25;
     Layer *layer_quarter = create_battery_bar_layer(builder);
     TEST_ASSERT_EQUAL_INT(35, s_last_builder_bounds.size.w);
-    TEST_ASSERT_EQUAL_INT(105, s_last_builder_bounds.origin.x);
+    TEST_ASSERT_EQUAL_INT(EXPECTED_X(105), s_last_builder_bounds.origin.x);
     destroy_battery_bar_layer(layer_quarter);
 }
 

@@ -3,6 +3,11 @@
 #include <string.h>
 #include "pebble/pebble.h"
 
+#if defined(PBL_ROUND)
+static GRect round_layer_get_bounds(const Layer *layer) { return GRect(0, 0, 260, 260); }
+#define layer_get_bounds round_layer_get_bounds
+#endif
+
 // Mock dependencies
 #include "../../src/c/ui/layer_factory.h"
 #include "../../src/c/settings/clay_settings.h"
@@ -56,6 +61,35 @@ void test_build_layout_from_settings(void) {
     TEST_ASSERT_EQUAL(WIDGET_DATE, layout->rows[2].widget);
 }
 
+#if defined(PBL_ROUND)
+static void assert_rows_are_inside_of_the_circle(void) {
+    build_layout_from_settings(&s_settings);
+    int previous_bottom = 0;
+    for (int i = 0; i < 5; i++) {
+        const GRect row = watch_layout_make_builder(watch_layout_get_layout(), (Layer *) 0x1234, i).bounds;
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(previous_bottom, row.origin.y);
+        previous_bottom = row.origin.y + row.size.h;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(260, 2 * row.origin.x + row.size.w, "not centered");
+        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(100, row.size.w, "too narrow");
+
+        const int x = row.size.w / 2;
+        const int ys[] = {row.origin.y - 130, previous_bottom - 130};
+        for (int corner = 0; corner < 2; corner++) {
+            TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(122 * 122, x * x + ys[corner] * ys[corner], "outside of the circle");
+        }
+    }
+}
+
+void test_rows_are_inside_of_the_circle(void) {
+    s_settings.TimeRowRatio = 1.2f;
+    s_settings.DotAutoScale = true;
+    assert_rows_are_inside_of_the_circle();
+    s_settings.TimeRowRatio = 3.0f;
+    assert_rows_are_inside_of_the_circle();
+    s_settings.DotAutoScale = false;
+    assert_rows_are_inside_of_the_circle();
+}
+#else
 void test_watch_layout_make_builder_manual_scale(void) {
     build_layout_from_settings(&s_settings);
     WatchLayout *layout = watch_layout_get_layout();
@@ -73,6 +107,7 @@ void test_watch_layout_make_builder_manual_scale(void) {
     LayerBuilder builder1 = watch_layout_make_builder(layout, window_layer, 1);
     TEST_ASSERT_EQUAL_INT(54, builder1.bounds.size.h); // (5*10) + (4*1) = 54 (gap is 1 because of scaled_dimension)
 }
+#endif
 
 void test_watch_layout_make_builder_auto_scale(void) {
     s_settings.DotAutoScale = true;
@@ -88,7 +123,11 @@ void test_watch_layout_make_builder_auto_scale(void) {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_build_layout_from_settings);
+#if defined(PBL_ROUND)
+    RUN_TEST(test_rows_are_inside_of_the_circle);
+#else
     RUN_TEST(test_watch_layout_make_builder_manual_scale);
+#endif
     RUN_TEST(test_watch_layout_make_builder_auto_scale);
     return UNITY_END();
 }

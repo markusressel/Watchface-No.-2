@@ -1,5 +1,6 @@
 #include "battery_bar.h"
 
+#include "dotted_text_layer.h"
 #include "../graphics/dot_metrics.h"
 #include "../../system/battery_listener.h"
 #include "../../ui/theme.h"
@@ -64,7 +65,8 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
     if (column_count < 5) return;
 
     // The columns are counted from the right, the leftmost one is the tip pole
-    const int right_x = bounds.size.w - dot_width;
+    const int used_width = column_count * step_x - (int) dots.gap_horizontal;
+    const int right_x = row_content_x(bounds.size.w, used_width) + used_width - dot_width;
     const int tip_column = column_count - 1;
     const int left_border_column = column_count - 2;
 
@@ -145,8 +147,7 @@ Layer *create_battery_bar_layer(LayerBuilder builder) {
         new_width = 1;
     }
 
-    // Default alignment is HORIZONTAL_ALIGN_RIGHT, so shift x origin to right-align the frame.
-    builder.bounds.origin.x = builder.bounds.origin.x + (original_width - new_width);
+    builder.bounds.origin.x += row_content_x(original_width, new_width);
     builder.bounds.size.w = new_width;
 
     Layer *layer = layer_factory_create_custom_layer(builder, battery_update_proc);

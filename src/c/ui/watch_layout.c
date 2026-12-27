@@ -5,8 +5,37 @@
 // Layout is built at runtime from settings (see build_layout_from_settings).
 static WatchLayout s_layout;
 
+#if defined(PBL_ROUND)
+// The circle is too narrow for a row at the very top and bottom
+#define EDGE_MARGIN 26
+// Space between the rows and the rim, used by the disconnect marker
+#define RIM_MARGIN 8
+#else
 #define EDGE_MARGIN 5
+#endif
 #define ROW_GAP 1
+
+#if defined(PBL_ROUND)
+static int integer_sqrt(const int value) {
+    int root = 0;
+    while ((root + 1) * (root + 1) <= value) {
+        root++;
+    }
+    return root;
+}
+
+// Returns the widest rectangle for a row that stays inside of the circle
+static GRect row_bounds_in_circle(const GRect screen, const int y, const int height) {
+    const int center = screen.size.w / 2;
+    const int radius = center - RIM_MARGIN;
+    // The edge of the row that is farther away from the center has less space
+    const int distance_top = center - y;
+    const int distance_bottom = y + height - center;
+    const int distance = distance_top > distance_bottom ? distance_top : distance_bottom;
+    const int half_width = distance < radius ? integer_sqrt(radius * radius - distance * distance) : 1;
+    return GRect(center - half_width, y, 2 * half_width, height);
+}
+#endif
 
 static int scaled_dimension(int value, float scale_factor) {
     int scaled = (int) (value * scale_factor + 0.5f);
@@ -148,8 +177,12 @@ LayerBuilder watch_layout_make_builder(
     int accumulated_gap_space = (gap_count > 0) ? (row_index * total_gap_space) / gap_count : 0;
     int y = EDGE_MARGIN + total_height_before + accumulated_gap_space;
 
+#if defined(PBL_ROUND)
+    GRect bounds = row_bounds_in_circle(screen, y, row_heights[row_index]);
+#else
     const WidgetDescriptor *widget = &WIDGET_TABLE[layout->rows[row_index].widget];
     GRect bounds = GRect(widget->x, y, screen.size.w - widget->width_margin, row_heights[row_index]);
+#endif
     // APP_LOG(APP_LOG_LEVEL_DEBUG, "watch_layout: building row %d, widget %d, bounds=(%d,%d,%d,%d)", row_index, layout->rows[row_index].widget, bounds.origin.x, bounds.origin.y, bounds.size.w, bounds.size.h);
     return layer_builder_from_rect(window_layer, bounds);
 }

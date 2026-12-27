@@ -62,8 +62,8 @@ static void weather_layer_update_proc(Layer *layer, GContext *ctx) {
     get_elements(data, elements);
     dotted_text_layers_fit_width(elements, ELEMENT_COUNT, bounds.size.w, get_weather_width, data);
 
-    // Position the elements, aligned to the right
-    int current_x = bounds.size.w - get_weather_width(data);
+    // Position the elements
+    int current_x = row_content_x(bounds.size.w, get_weather_width(data));
     for (int i = 0; i < ELEMENT_COUNT; i++) {
         const int width = dotted_text_layer_get_content_width(elements[i]);
         if (width > 0) {

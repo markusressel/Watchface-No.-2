@@ -13,6 +13,7 @@ VARIANTS = {
     "color": [],  # basalt
     "bw": ["-DMOCK_PBL_BW="],  # diorite, flint: PBL_COLOR is undefined
     "emery": ["-DPBL_PLATFORM_EMERY"],  # emery: color, and more rows
+    "round": ["-DPBL_PLATFORM_GABBRO", "-DPBL_ROUND"],  # gabbro: color
 }
 
 WARNING_FLAGS = [
@@ -49,7 +50,8 @@ def run_single_test(test_file, build_dir, variant="color", coverage=False):
         *WARNING_FLAGS,
         "tests/c/unity/unity.c",  # The Unity framework implementation
         test_file,  # Your test file (which includes the production .c file)
-        "-o", output_executable
+        "-o", output_executable,
+        "-lm",
     ]
 
     if coverage:
