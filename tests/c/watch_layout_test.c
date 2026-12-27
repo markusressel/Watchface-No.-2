@@ -33,6 +33,7 @@ const WidgetDescriptor WIDGET_TABLE[WIDGET_COUNT] = {
 };
 
 #include "../../src/c/ui/watch_layout.c"
+#include "../../src/c/ui/graphics/dot_metrics.c"
 
 void setUp(void) {
     memset(&s_settings, 0, sizeof(ClaySettings));
@@ -132,6 +133,112 @@ void test_standard_row_height(void) {
     }
 }
 
+static int row_gap(const int row_index) {
+    const GRect row = watch_layout_make_builder(watch_layout_get_layout(), (Layer *) 0x1234, row_index).bounds;
+    const GRect next = watch_layout_make_builder(watch_layout_get_layout(), (Layer *) 0x1234, row_index + 1).bounds;
+    return next.origin.y - (row.origin.y + row.size.h);
+}
+
+static void use_default_rows(void) {
+    s_settings.DotAutoScale = true;
+    s_settings.RowWidgets[0] = WIDGET_WEATHER_FORECAST;
+    s_settings.RowWidgets[1] = WIDGET_WEATHER;
+    s_settings.RowWidgets[2] = WIDGET_TIME;
+    s_settings.RowWidgets[3] = WIDGET_DATE;
+    s_settings.RowWidgets[4] = WIDGET_BATTERY_BAR;
+    s_settings.RowWidgets[5] = WIDGET_STEPCOUNT;
+    s_settings.RowWidgets[6] = WIDGET_HEARTRATE;
+}
+
+typedef struct {
+    int screen_height;
+    int rows;
+    int percent;
+    int standard_height;
+    int time_height;
+    int standard_gap;
+    int time_gap;
+} ExpectedRows;
+
+// The default settings of all watches. The dots keep their size, 7 rows only fit with a smaller time.
+void test_gaps_of_the_default_rows(void) {
+    static const ExpectedRows EXPECTED[] = {
+        {168, 5, 120, 27, 35, 5, 6}, // basalt, diorite, flint
+        {228, 6, 130, 27, 40, 7, 11}, // emery
+        {260, 5, 120, 36, 45, 6, 7}, // gabbro
+    };
+    use_default_rows();
+#if defined(PBL_ROUND)
+    const ExpectedRows *expected = &EXPECTED[2];
+#elif defined(PBL_PLATFORM_EMERY)
+    const ExpectedRows *expected = &EXPECTED[1];
+#else
+    const ExpectedRows *expected = &EXPECTED[0];
+#endif
+    s_settings.LayoutRowCount = expected->rows;
+    s_settings.TimeRowRatio = (float) expected->percent / 100.0f;
+    build_layout_from_settings(&s_settings);
+    RowMetrics metrics;
+    compute_auto_rows(watch_layout_get_layout(), expected->screen_height, &metrics);
+    TEST_ASSERT_EQUAL_INT(expected->standard_height, metrics.heights[1]);
+    TEST_ASSERT_EQUAL_INT(expected->time_height, metrics.heights[2]);
+    TEST_ASSERT_EQUAL_INT(expected->standard_gap, metrics.standard_gap);
+    TEST_ASSERT_EQUAL_INT(expected->time_gap, metrics.time_gap);
+}
+
+// Rows can be told apart, whatever the settings are
+void test_gaps_between_rows_are_larger_than_between_dots(void) {
+#if defined(PBL_ROUND)
+    const int screen_height = 260;
+#elif defined(PBL_PLATFORM_EMERY)
+    const int screen_height = 228;
+#else
+    const int screen_height = 168;
+#endif
+    use_default_rows();
+    for (int time_row = 0; time_row < WATCH_LAYOUT_MIN_ROWS; time_row++) {
+        use_default_rows();
+        s_settings.RowWidgets[2] = s_settings.RowWidgets[time_row];
+        s_settings.RowWidgets[time_row] = WIDGET_TIME;
+        for (int rows = WATCH_LAYOUT_MIN_ROWS; rows <= WATCH_LAYOUT_MAX_ROWS; rows++) {
+            for (int percent = 100; percent <= 300; percent += 10) {
+                for (int dot = 1; dot <= 5; dot++) {
+                    for (int gap = 1; gap <= 5; gap++) {
+                        s_settings.LayoutRowCount = rows;
+                        s_settings.TimeRowRatio = (float) percent / 100.0f;
+                        s_settings.DotHeight = dot;
+                        s_settings.DotVerticalGap = gap;
+                        build_layout_from_settings(&s_settings);
+                        const WatchLayout *layout = watch_layout_get_layout();
+                        RowMetrics metrics;
+                        compute_auto_rows(layout, screen_height, &metrics);
+
+                        char message[96];
+                        snprintf(message, sizeof(message), "time in row %d of %d, %d%%, dot %d, gap %d", time_row, rows, percent, dot, gap);
+                        const DotBaseMetrics base = {.dot_width = dot, .dot_height = dot, .gap_vertical = gap};
+                        const DotMetrics dots = dot_metrics_scale(base, true, 1.0f, watch_layout_get_standard_row_height());
+                        TEST_ASSERT_GREATER_THAN_INT_MESSAGE((int) dots.gap_vertical, metrics.standard_gap, message);
+                        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(metrics.standard_gap, metrics.time_gap, message);
+                        const int time_gaps = count_time_gaps(layout);
+                        const int bottom = metrics.top + sum_of_heights(layout, &metrics) + time_gaps * metrics.time_gap
+                                           + (rows - 1 - time_gaps) * metrics.standard_gap;
+                        TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(MIN_EDGE_MARGIN, metrics.top, message);
+                        TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(screen_height - MIN_EDGE_MARGIN, bottom, message);
+                    }
+                }
+            }
+        }
+    }
+}
+
+void test_manual_scale_has_larger_gaps_next_to_the_time(void) {
+    s_settings.DotScaleFactor = 0.5f;
+    build_layout_from_settings(&s_settings);
+    TEST_ASSERT_GREATER_THAN_INT(row_gap(2), row_gap(0));
+    TEST_ASSERT_EQUAL_INT(row_gap(0), row_gap(1));
+    TEST_ASSERT_EQUAL_INT(row_gap(2), row_gap(3));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_build_layout_from_settings);
@@ -142,5 +249,8 @@ int main() {
 #endif
     RUN_TEST(test_watch_layout_make_builder_auto_scale);
     RUN_TEST(test_standard_row_height);
+    RUN_TEST(test_gaps_of_the_default_rows);
+    RUN_TEST(test_gaps_between_rows_are_larger_than_between_dots);
+    RUN_TEST(test_manual_scale_has_larger_gaps_next_to_the_time);
     return UNITY_END();
 }

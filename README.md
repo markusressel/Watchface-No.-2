@@ -32,6 +32,7 @@ You have complete control over how many rows are shown and what each row contain
 
 - **Row Count Selector**: On the Pebble Time 2 (emery), set the watchface to display **5, 6, or 7 rows** (6 by default).
   All other watches show the first 5 rows.
+- **Clear Spacing**: With auto-scale, the space between rows is always larger than the gaps between the dots, and largest around the time.
 - **Round Screens**: On the Pebble Round 2 (gabbro), all rows are centered and use the width of the circle.
 - **Widget Routing**: Freely map any widget to any row.
 
