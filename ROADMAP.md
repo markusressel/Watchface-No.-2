@@ -7,10 +7,10 @@ released, ideas without a decision go to the end.
 
 260x260, round, 64 colors, no heart rate sensor.
 
-- [ ] **Layout:** the width of a row follows the circle, rows are centered. 5 rows, with the time in the middle by
+- [x] **Layout:** the width of a row follows the circle, rows are centered. 5 rows, with the time in the middle by
   default.
-- [ ] **Disconnect marker** as an arc at the rim, the line at the left edge isn't visible on a round screen.
-- [ ] **Build, tests and CI** for `gabbro`.
+- [x] **Disconnect marker** as an arc at the rim, the line at the left edge isn't visible on a round screen.
+- [x] **Build, tests and CI** for `gabbro`.
 - [ ] **Dot ring:** 60 dots along the rim that show the battery or the progress to the step goal. Separate pull request.
 
 ## 2. Settings

@@ -90,7 +90,7 @@ Layer *create_complication_layer(LayerBuilder builder) {
     DottedTextLayer *layer = layer_factory_create_dotted_text_layer(
         builder,
         theme_get_theme()->ComplicationTextColor,
-        HORIZONTAL_ALIGN_RIGHT,
+        ROW_ALIGNMENT,
         VERTICAL_ALIGN_TOP,
         NULL
     );

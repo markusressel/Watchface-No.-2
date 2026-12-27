@@ -32,6 +32,17 @@ void debug_layer_destroy_all_borders(void) {
 #include "../../src/c/ui/theme.h"
 GColor theme_visible_color(const GColor color) { return color; }
 
+#if defined(PBL_ROUND)
+#include <math.h>
+#define TRIG_MAX_RATIO 0xffff
+#define TRIG_MAX_ANGLE 0x10000
+static int32_t sin_lookup(const int32_t angle) { return (int32_t) (sin(angle * 2 * M_PI / TRIG_MAX_ANGLE) * TRIG_MAX_RATIO); }
+static int32_t cos_lookup(const int32_t angle) { return (int32_t) (cos(angle * 2 * M_PI / TRIG_MAX_ANGLE) * TRIG_MAX_RATIO); }
+
+static GRect round_layer_get_bounds(const Layer *layer) { return GRect(0, 0, 260, 260); }
+#define layer_get_bounds round_layer_get_bounds
+#endif
+
 #include "../../src/c/ui/layer/status.c"
 
 void setUp(void) {
@@ -79,6 +90,31 @@ void test_status_layer_update_proc_connected(void) {
     layer_destroy(parent);
 }
 
+#if defined(PBL_ROUND)
+void test_marker_is_a_dotted_arc_at_the_left_rim(void) {
+    Layer *parent = layer_create(GRect(0, 0, 260, 260));
+    Layer *status = status_layer_create(parent);
+    s_connected = false;
+    status_layer_update_proc(status, NULL);
+
+    TEST_ASSERT_EQUAL_INT(MARKER_DOT_COUNT, get_graphics_fill_rect_call_count());
+    for (int i = 0; i < MARKER_DOT_COUNT; i++) {
+        const GRect dot = get_graphics_fill_rect_calls()[i].rect;
+        TEST_ASSERT_TRUE(gcolor_equal(GColorRed, get_graphics_fill_rect_calls()[i].fill_color));
+        TEST_ASSERT_LESS_THAN_INT(130, dot.origin.x);
+        // Between the rows, which end 8 px before the rim, and the rim
+        const int x = dot.origin.x + dot.size.w / 2 - 130;
+        const int y = dot.origin.y + dot.size.h / 2 - 130;
+        TEST_ASSERT_GREATER_THAN_INT(122 * 122, x * x + y * y);
+        TEST_ASSERT_LESS_THAN_INT(129 * 129, x * x + y * y);
+    }
+    // The dot in the middle is on the horizontal axis
+    TEST_ASSERT_EQUAL_INT(130, get_graphics_fill_rect_calls()[MARKER_DOT_COUNT / 2].rect.origin.y + 1);
+
+    status_layer_destroy();
+    layer_destroy(parent);
+}
+#else
 void test_status_layer_update_proc_disconnected(void) {
     Layer *parent = layer_create(GRect(0, 0, 144, 168));
     Layer *status = status_layer_create(parent);
@@ -93,6 +129,7 @@ void test_status_layer_update_proc_disconnected(void) {
     
     layer_destroy(parent);
 }
+#endif
 
 void test_status_layer_update_triggers_mark_dirty(void) {
     Layer *parent = layer_create(GRect(0, 0, 144, 168));
@@ -104,6 +141,7 @@ void test_status_layer_update_triggers_mark_dirty(void) {
     layer_destroy(parent);
 }
 
+#if !defined(PBL_ROUND)
 static int drawn_width_when_disconnected(void) {
     Layer *parent = layer_create(GRect(0, 0, 144, 168));
     Layer *status = status_layer_create(parent);
@@ -131,14 +169,19 @@ void test_status_layer_auto_scale_ignores_manual_factor(void) {
     s_settings.DotScaleFactor = 2.0f;
     TEST_ASSERT_EQUAL_INT(3, drawn_width_when_disconnected());
 }
+#endif
 
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_status_layer_create_destroy);
     RUN_TEST(test_status_layer_update_proc_connected);
+#if defined(PBL_ROUND)
+    RUN_TEST(test_marker_is_a_dotted_arc_at_the_left_rim);
+#else
     RUN_TEST(test_status_layer_update_proc_disconnected);
-    RUN_TEST(test_status_layer_update_triggers_mark_dirty);
     RUN_TEST(test_status_layer_manual_scale);
     RUN_TEST(test_status_layer_auto_scale_ignores_manual_factor);
+#endif
+    RUN_TEST(test_status_layer_update_triggers_mark_dirty);
     return UNITY_END();
 }

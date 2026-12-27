@@ -28,7 +28,7 @@ Layer *create_stepcount_layer(LayerBuilder builder) {
     DottedTextLayer *stepcount_layer = layer_factory_create_dotted_text_layer(
         builder,
         theme_get_theme()->StepcountTextColor,
-        HORIZONTAL_ALIGN_RIGHT,
+        ROW_ALIGNMENT,
         VERTICAL_ALIGN_TOP,
         NULL
     );

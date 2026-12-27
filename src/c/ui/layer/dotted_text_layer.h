@@ -17,6 +17,19 @@ typedef enum HorizontalAlignment {
     HORIZONTAL_ALIGN_RIGHT = 2,
 } HorizontalAlignment;
 
+// Alignment of the content of a row: centered on round screens, at the right edge on all others
+#if defined(PBL_ROUND)
+#define ROW_ALIGNMENT HORIZONTAL_ALIGN_CENTER
+#else
+#define ROW_ALIGNMENT HORIZONTAL_ALIGN_RIGHT
+#endif
+
+// Returns the x position of content in a row, see ROW_ALIGNMENT
+static inline int row_content_x(const int row_width, const int content_width) {
+    const int free_width = row_width - content_width;
+    return ROW_ALIGNMENT == HORIZONTAL_ALIGN_CENTER ? free_width / 2 : free_width;
+}
+
 typedef enum VerticalAlignment {
     VERTICAL_ALIGN_TOP = 0,
     VERTICAL_ALIGN_CENTER = 1,
