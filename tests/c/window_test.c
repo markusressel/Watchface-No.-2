@@ -42,6 +42,10 @@ void force_phone_connection_update() {}
 Layer *status_layer_create(Layer *parent) { return NULL; }
 void status_layer_destroy() {}
 
+#include "../../src/c/ui/layer/dot_ring.h"
+void dot_ring_create(Layer *parent_layer) {}
+void dot_ring_destroy() {}
+
 #include "../../src/c/weather/weather_data.h"
 static int s_weather_check_count = 0;
 void weather_check_and_request_update() { s_weather_check_count++; }

@@ -8,6 +8,7 @@
 #include "../system/battery_listener.h"
 #include "../system/health_listener.h"
 #include "../system/phone_connection.h"
+#include "layer/dot_ring.h"
 #include "layer/status.h"
 #include "../weather/weather_data.h"
 
@@ -16,6 +17,8 @@ void window_load(Window *window) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "main_window_load");
 
     ui_state_create_layers(watch_layout_get_layout());
+    dot_ring_create(window_get_root_layer(window));
+    // On top of the ring, whose dots it replaces
     status_layer_create(window_get_root_layer(window));
 
     // Register for tick events (time)
@@ -49,6 +52,7 @@ void window_unload(Window *window) {
     unregister_phone_connection_listener();
 
     status_layer_destroy();
+    dot_ring_destroy();
     ui_state_destroy_layers();
 }
 

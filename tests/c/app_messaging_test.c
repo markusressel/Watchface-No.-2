@@ -80,6 +80,8 @@ uint32_t MESSAGE_KEY_WEATHER_RAIN_POP_PERCENT = 105;
 uint32_t MESSAGE_KEY_WEATHER_TEMP_FORECAST_ENCODED = 106;
 uint32_t MESSAGE_KEY_WEATHER_RAIN_FORECAST_MM_X10_ENCODED = 107;
 uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 108;
+uint32_t MESSAGE_KEY_DotRing = 901;
+uint32_t MESSAGE_KEY_StepGoal = 902;
 
 #include "../../src/c/app_messaging/app_messaging.h"
 
@@ -341,6 +343,8 @@ static const struct {
     CONFIG_KEY(HeartrateTextColor),
     CONFIG_KEY(ComplicationTextColor),
     CONFIG_KEY(WeatherUseSimulation),
+    CONFIG_KEY(DotRing),
+    CONFIG_KEY(StepGoal),
 };
 #define SETTINGS_KEY_COUNT ((int) (sizeof(s_settings_keys) / sizeof(s_settings_keys[0])))
 
@@ -419,7 +423,7 @@ static ClaySettings settings_after_receiving(uint32_t key, int value) {
 }
 
 void test_every_settings_key_changes_its_own_field(void) {
-    static const int values[] = {0, 1, 2, 5, 20, 150};
+    static const int values[] = {0, 1, 2, 5, 20, 150, 2000};
     uint8_t used_bits[sizeof(ClaySettings)] = {0};
 
     for (int i = 0; i < SETTINGS_KEY_COUNT; i++) {

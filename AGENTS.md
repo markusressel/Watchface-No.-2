@@ -96,7 +96,9 @@ Modifying settings is a multi-step process:
    stored settings and requests them from the phone again.
 6. **C Receipt**: Add the key to `SETTING_FIELDS` in `src/c/app_messaging/app_messaging.c`, or to
    `apply_bool_setting()` for a bit field.
-7. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in
+7. **Round watches**: `roundDefaultValue` next to `defaultValue` sets a different default for them. The C default needs
+   `#if defined(PBL_ROUND)` then. `"capabilities": ["ROUND"]` hides an item on all other watches.
+8. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in
    `app_messaging_test.c` with a mock `MESSAGE_KEY_*` definition; a test fails if a key of `configPage.js` is missing.
 
 Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6. Add them to `PHONE_ONLY_SETTINGS` in

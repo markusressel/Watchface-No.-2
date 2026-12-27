@@ -363,6 +363,7 @@ static void handle_weather_message(DictionaryIterator *iterator) {
 typedef enum SettingType {
     SETTING_COLOR, // GColor, received as RGB hex value
     SETTING_UINT8,
+    SETTING_UINT16,
     SETTING_PERCENT, // float, received in percent
 } SettingType;
 
@@ -426,6 +427,8 @@ static const SettingField SETTING_FIELDS[] = {
     {&MESSAGE_KEY_Row5Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[5])},
     {&MESSAGE_KEY_Row6Widget, SETTING_UINT8, offsetof(ClaySettings, RowWidgets[6])},
     {&MESSAGE_KEY_LayoutRowCount, SETTING_UINT8, offsetof(ClaySettings, LayoutRowCount)},
+    {&MESSAGE_KEY_DotRing, SETTING_UINT8, offsetof(ClaySettings, DotRing)},
+    {&MESSAGE_KEY_StepGoal, SETTING_UINT16, offsetof(ClaySettings, StepGoal)},
     {&MESSAGE_KEY_SliderTimeRowRatioPercent, SETTING_PERCENT, offsetof(ClaySettings, TimeRowRatio)},
 };
 
@@ -444,6 +447,13 @@ static bool apply_field_setting(ClaySettings *settings, const Tuple *tuple) {
             case SETTING_UINT8:
                 *(uint8_t *) destination = tuple_to_uint8(tuple);
                 break;
+            case SETTING_UINT16: {
+                const int value = tuple_to_int(tuple);
+                const uint16_t limited_value = value < 0 ? 0 : (value > UINT16_MAX ? UINT16_MAX : value);
+                // ClaySettings is packed, so the field may be unaligned
+                memcpy(destination, &limited_value, sizeof(limited_value));
+                break;
+            }
             case SETTING_PERCENT: {
                 // ClaySettings is packed, so the field may be unaligned
                 const float value = (float) tuple_to_int(tuple) / 100.0f;

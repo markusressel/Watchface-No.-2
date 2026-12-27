@@ -14,6 +14,7 @@ import Persistence, {StorageKeys} from './persistence';
 const clay = new Clay(clayConfig, customClay, {autoHandleEvents: false});
 
 Pebble.addEventListener('showConfiguration', function () {
+    config.applyRoundDefaults(clay.config);
     addReadingOptions(clay.config, config.getClaySettings());
     Pebble.openURL(clay.generateUrl());
 });

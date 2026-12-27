@@ -33,14 +33,8 @@ void debug_layer_destroy_all_borders(void) {
 GColor theme_visible_color(const GColor color) { return color; }
 
 #if defined(PBL_ROUND)
-#include <math.h>
-#define TRIG_MAX_RATIO 0xffff
-#define TRIG_MAX_ANGLE 0x10000
-static int32_t sin_lookup(const int32_t angle) { return (int32_t) (sin(angle * 2 * M_PI / TRIG_MAX_ANGLE) * TRIG_MAX_RATIO); }
-static int32_t cos_lookup(const int32_t angle) { return (int32_t) (cos(angle * 2 * M_PI / TRIG_MAX_ANGLE) * TRIG_MAX_RATIO); }
-
-static GRect round_layer_get_bounds(const Layer *layer) { return GRect(0, 0, 260, 260); }
-#define layer_get_bounds round_layer_get_bounds
+#include "round_mock.h"
+#include "../../src/c/ui/graphics/rim.c"
 #endif
 
 #include "../../src/c/ui/layer/status.c"

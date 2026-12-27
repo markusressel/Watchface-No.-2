@@ -200,6 +200,7 @@ export default [
                 "type": "select",
                 "messageKey": "Row4Widget",
                 "defaultValue": 4,
+                "roundDefaultValue": 3,
                 "label": "Row 5",
                 "options": [
                     {"label": "Weather", "value": 0},
@@ -318,6 +319,35 @@ export default [
                     {"label": "Fourth", "value": 3},
                     {"label": "Fifth", "value": 4},
                 ]
+            },
+            {
+                "type": "subheader",
+                "capabilities": ["ROUND"],
+                "defaultValue": "Dot Ring"
+            },
+            {
+                "type": "select",
+                "capabilities": ["ROUND"],
+                "messageKey": "DotRing",
+                "defaultValue": 1,
+                "label": "Dot Ring",
+                "description": "What the 60 dots along the edge of the screen show",
+                "options": [
+                    {"label": "Off", "value": 0},
+                    {"label": "Battery", "value": 1},
+                    {"label": "Step Goal", "value": 2},
+                ]
+            },
+            {
+                "type": "slider",
+                "capabilities": ["ROUND"],
+                "messageKey": "StepGoal",
+                "defaultValue": 10000,
+                "label": "Step Goal",
+                "description": "Steps per day that fill the ring, if it shows the step goal",
+                "min": 1000,
+                "max": 30000,
+                "step": 500
             }
         ]
     },
