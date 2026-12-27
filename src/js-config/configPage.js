@@ -201,7 +201,7 @@ export default [
                 "type": "select",
                 "messageKey": "Row4Widget",
                 "defaultValue": 4,
-                "platformDefaultValues": {"gabbro": 3},
+                "platformDefaultValues": {"gabbro": 3, "emery": 3},
                 "label": "Row 5",
                 "options": [
                     {"label": "Weather", "value": 0},
@@ -244,6 +244,7 @@ export default [
                 "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row5Widget",
                 "defaultValue": 3,
+                "platformDefaultValues": {"emery": 4},
                 "label": "Row 6",
                 "options": [
                     {"label": "Weather", "value": 0},

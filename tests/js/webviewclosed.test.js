@@ -312,8 +312,14 @@ describe('index.js webviewclosed', () => {
             expect(row5(requestSettings('gabbro'))).toBe(3);
         });
 
-        test('row 5 shows the battery on rectangular watches', () => {
-            expect(row5(requestSettings('emery'))).toBe(4);
+        test('row 5 shows the battery on small rectangular watches', () => {
+            expect(row5(requestSettings('basalt'))).toBe(4);
+        });
+
+        test('row 6 shows the battery on the Pebble Time 2, below the steps', () => {
+            const message = requestSettings('emery');
+            expect(row5(message)).toBe(3);
+            expect(message[Object.keys(message).find(key => key.startsWith('Row5Widget'))]).toBe(4);
         });
 
         test('row 5 shows the battery if the watch is unknown', () => {
@@ -338,7 +344,7 @@ describe('index.js webviewclosed', () => {
                 const url = decodeURIComponent(global.Pebble.openURL.mock.calls.pop()[0]);
                 return /messageKey:\s*"Row4Widget",\s*defaultValue:\s*(\d)/.exec(url)[1];
             };
-            expect(configPage('emery')).toBe('4');
+            expect(configPage('basalt')).toBe('4');
             expect(configPage('gabbro')).toBe('3');
         });
     });
