@@ -51,7 +51,6 @@ void test_dotted_text_layer_setters(void) {
     
     dotted_text_layer_set_horizontal_alignment(layer, HORIZONTAL_ALIGN_CENTER);
     dotted_text_layer_set_vertical_alignment(layer, VERTICAL_ALIGN_BOTTOM);
-    dotted_text_layer_set_rendering_mode(layer, DOTTED_TEXT_RENDERING_MODE_SUBPIXEL);
     dotted_text_layer_set_color(layer, GColorRed);
     dotted_text_layer_set_scale_factor(layer, 2.0f);
     dotted_text_layer_set_character_offset(layer, 5, DOTTED_TEXT_OFFSET_UNIT_BLOCKS);
@@ -61,7 +60,6 @@ void test_dotted_text_layer_setters(void) {
     DottedTextLayerData *data = layer_get_data(layer);
     TEST_ASSERT_EQUAL(HORIZONTAL_ALIGN_CENTER, data->horizontal_alignment);
     TEST_ASSERT_EQUAL(VERTICAL_ALIGN_BOTTOM, data->vertical_alignment);
-    TEST_ASSERT_EQUAL(DOTTED_TEXT_RENDERING_MODE_SUBPIXEL, data->rendering_mode);
     TEST_ASSERT_TRUE(gcolor_equal(GColorRed, data->text_color));
     TEST_ASSERT_EQUAL_FLOAT(2.0f, data->scale_factor);
     TEST_ASSERT_EQUAL(5, data->character_offset_value);

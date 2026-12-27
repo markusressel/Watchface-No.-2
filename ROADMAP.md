@@ -16,8 +16,8 @@ released, ideas without a decision go to the end.
 ## 2. Settings
 
 - [ ] **Color presets**, so that a colorful watchface doesn't need more than 30 color pickers.
-- [ ] **Units and formats:** Fahrenheit, month before day, AM/PM marker.
-- [ ] **Hide what has no effect:** colors without the Custom theme, colors on black and white watches, rows 6 and 7 on
+- [x] **Units and formats:** Fahrenheit, month before day, AM/PM marker.
+- [x] **Hide what has no effect:** colors without the Custom theme, colors on black and white watches, rows 6 and 7 on
   watches with 5 rows.
 - [ ] **Max and Min temperature of the day.** They currently cover only the hours of the forecast preview.
 

@@ -1,4 +1,5 @@
 #include "unity/unity.h"
+#include <math.h>
 #include <time.h>
 #include <stdbool.h>
 #include <string.h>
@@ -51,6 +52,7 @@ void layer_set_frame(Layer *layer, GRect frame) {
 }
 
 int dotted_text_layer_get_content_width(DottedTextLayer *layer) { return 10; }
+int dotted_text_layer_get_character_offset(const DottedTextLayer *layer) { return 6; }
 
 // Texts of the layers in the order they were set
 static char s_shown_texts[8][16];
@@ -590,8 +592,8 @@ void test_weather_layer_shows_dashes_after_expiry(void) {
 
 void test_weather_layer_shows_real_zero_degrees(void) {
     s_weather_data.ForecastStartTimestamp = s_mock_time;
-    s_weather_data.MaxTemperature = 3;
-    s_weather_data.MinTemperature = -5;
+    s_weather_data.MaxTemperature = 30;
+    s_weather_data.MinTemperature = -50;
     assert_weather_slots_show("0", "3", "-5");
 }
 
@@ -800,6 +802,23 @@ void test_weather_layer_update_proc_separators_null(void) {
     destroy_weather_layer(layer);
 }
 
+void test_temperatures_are_rounded_in_the_selected_unit(void) {
+    s_settings.TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
+    TEST_ASSERT_EQUAL_INT(21, display_temperature(214));
+    TEST_ASSERT_EQUAL_INT(22, display_temperature(215));
+    TEST_ASSERT_EQUAL_INT(0, display_temperature(-5));
+    TEST_ASSERT_EQUAL_INT(-1, display_temperature(-6));
+    TEST_ASSERT_EQUAL_INT(-12, display_temperature(-123));
+
+    s_settings.TemperatureUnit = TEMPERATURE_UNIT_FAHRENHEIT;
+    for (int tenths = -600; tenths <= 600; tenths++) {
+        const int expected = (int) floor(tenths / 10.0 * 9.0 / 5.0 + 32.0 + 0.5 + 1e-9);
+        TEST_ASSERT_EQUAL_INT(expected, display_temperature(tenths));
+    }
+    TEST_ASSERT_EQUAL_INT(71, display_temperature(214)); // 21 degrees would be 70
+    TEST_ASSERT_EQUAL_INT(-40, display_temperature(-400));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_weather_get_current_temp_no_forecast);
@@ -849,5 +868,6 @@ int main() {
     RUN_TEST(test_weather_expired_data_is_requested_once);
     RUN_TEST(test_weather_expired_data_is_requested_if_the_layer_is_drawn_before_the_tick);
     RUN_TEST(test_weather_layer_update_proc_separators_null);
+    RUN_TEST(test_temperatures_are_rounded_in_the_selected_unit);
     return UNITY_END();
 }

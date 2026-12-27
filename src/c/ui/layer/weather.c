@@ -21,7 +21,13 @@ typedef struct WeatherLayerData {
 } WeatherLayerData;
 
 #define ELEMENT_COUNT 5
-#define ELEMENT_SPACING 2 // pixel gap between elements
+// A vertical line. The "|" has an empty column on both sides, which would waste space here.
+#define SEPARATOR "I"
+
+// Pixels between a temperature and a separator: a bit more than between digits, as the separator looks like a "1"
+static int element_spacing(const WeatherLayerData *data) {
+    return dotted_text_layer_get_character_offset(data->slots[0]) * 4 / 3;
+}
 
 // Puts the slots and the separators between them into the order they are drawn in
 static void get_elements(const WeatherLayerData *data, DottedTextLayer *elements[ELEMENT_COUNT]) {
@@ -34,12 +40,13 @@ static void get_elements(const WeatherLayerData *data, DottedTextLayer *elements
 static int get_weather_width(void *context) {
     DottedTextLayer *elements[ELEMENT_COUNT];
     get_elements(context, elements);
+    const int spacing = element_spacing(context);
 
     int total_width = 0;
     for (int i = 0; i < ELEMENT_COUNT; i++) {
         const int width = dotted_text_layer_get_content_width(elements[i]);
         if (width > 0) {
-            total_width += (total_width > 0 ? ELEMENT_SPACING : 0) + width;
+            total_width += (total_width > 0 ? spacing : 0) + width;
         }
     }
     return total_width;
@@ -54,7 +61,7 @@ static void weather_layer_update_proc(Layer *layer, GContext *ctx) {
         if (data->separators[i]) {
             const bool is_visible = dotted_text_layer_get_content_width(data->slots[i]) > 0
                                     && dotted_text_layer_get_content_width(data->slots[i + 1]) > 0;
-            dotted_text_layer_set_text(data->separators[i], is_visible ? "|" : NULL);
+            dotted_text_layer_set_text(data->separators[i], is_visible ? SEPARATOR : NULL);
         }
     }
 
@@ -63,14 +70,25 @@ static void weather_layer_update_proc(Layer *layer, GContext *ctx) {
     dotted_text_layers_fit_width(elements, ELEMENT_COUNT, bounds.size.w, get_weather_width, data);
 
     // Position the elements
+    const int spacing = element_spacing(data);
     int current_x = row_content_x(bounds.size.w, get_weather_width(data));
     for (int i = 0; i < ELEMENT_COUNT; i++) {
         const int width = dotted_text_layer_get_content_width(elements[i]);
         if (width > 0) {
             layer_set_frame(elements[i], GRect(current_x, 0, width, bounds.size.h));
-            current_x += width + ELEMENT_SPACING;
+            current_x += width + spacing;
         }
     }
+}
+
+// Converts tenths of a degree Celsius to whole degrees of the selected unit
+static int display_temperature(const int tenths_celsius) {
+    const bool is_fahrenheit = clay_get_settings()->TemperatureUnit == TEMPERATURE_UNIT_FAHRENHEIT;
+    const int divisor = is_fahrenheit ? 50 : 10;
+    // Fahrenheit: (tenths / 10) * 9 / 5 + 32
+    const int dividend = (is_fahrenheit ? 9 * tenths_celsius + 32 * 50 : tenths_celsius) + divisor / 2;
+    // Round down, an integer division rounds negative numbers up
+    return dividend >= 0 ? dividend / divisor : -((divisor - 1 - dividend) / divisor);
 }
 
 static void update_weather_for_layer(Layer *weather_container_layer) {
@@ -112,7 +130,7 @@ static void update_weather_for_layer(Layer *weather_container_layer) {
 
         if (has_value) {
             if (weather_data->ForecastStartTimestamp > 0) {
-                snprintf(s_buffer, sizeof(s_buffer), "%d", value);
+                snprintf(s_buffer, sizeof(s_buffer), "%d", display_temperature(value));
             } else {
                 // No data yet, expired, or cleared by the phone
                 snprintf(s_buffer, sizeof(s_buffer), "--");

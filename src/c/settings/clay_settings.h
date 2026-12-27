@@ -8,7 +8,7 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 31
+#define SETTINGS_VERSION 32
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
@@ -21,6 +21,18 @@ typedef enum DotRingContent {
     DOT_RING_BATTERY = 1,
     DOT_RING_STEPS = 2, // progress to the step goal
 } DotRingContent;
+
+// Order of the day and the month
+typedef enum DateFormat {
+    DATE_FORMAT_DAY_MONTH_DOTS = 0, // 27.12
+    DATE_FORMAT_MONTH_DAY = 1, // 12/27
+    DATE_FORMAT_DAY_MONTH = 2, // 27/12
+} DateFormat;
+
+typedef enum TemperatureUnit {
+    TEMPERATURE_UNIT_CELSIUS = 0,
+    TEMPERATURE_UNIT_FAHRENHEIT = 1,
+} TemperatureUnit;
 
 // Minimum number of rows supported.
 #define WATCH_LAYOUT_MIN_ROWS 5
@@ -80,6 +92,8 @@ typedef struct ClaySettings {
     char ThemeValue[10];
     uint8_t DotRing; // DotRingContent
     uint16_t StepGoal;
+    uint8_t DateFormat; // DateFormat
+    uint8_t TemperatureUnit; // TemperatureUnit
     bool ShowYear: 1;
     bool ShowSeconds: 1;
     bool ShowWeekdayAbbreviation: 1;
@@ -88,6 +102,7 @@ typedef struct ClaySettings {
     bool DotAutoScale: 1;
     bool WeatherUseSimulation: 1;
     bool WeatherUseApparentTemp: 1;
+    bool ShowAmPm: 1; // only used with the 12-hour clock
 
     // runtime data (internal use only)
     bool InitialSyncDone: 1;

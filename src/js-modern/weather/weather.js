@@ -17,7 +17,7 @@ let runningFetches = 0;
 export class WeatherData {
 
     /**
-     * @param temperatureCurrent {number}
+     * @param temperatureCurrent {number} All temperatures are in tenths of a degree Celsius.
      * @param temperatureMin {number}
      * @param temperatureMax {number}
      * @param conditions {string}
@@ -169,27 +169,28 @@ export function processOpenMeteoPayload(json, sourceLabel) {
     const limit = Math.min(dts.length, forecastPointCount);
     const forecastTemperatures = temperatures.slice(0, limit);
 
-    const temperatureCurrent = Math.round(temperatures[currentIndex]);
-    const temperatureMin = Math.round(Math.min(...forecastTemperatures));
-    const temperatureMax = Math.round(Math.max(...forecastTemperatures));
+    // In tenths of a degree Celsius, the watch rounds them after converting them to the selected unit
+    const temperatureCurrent = oneDecimalToInt(temperatures[currentIndex]);
+    const temperatureMin = oneDecimalToInt(Math.min(...forecastTemperatures));
+    const temperatureMax = oneDecimalToInt(Math.max(...forecastTemperatures));
 
     const conditions = ''; // Ignore for now
     const rainMm = precipitation[currentIndex] || 0;
     const popPercent = 0; // Not available in minutely_15
 
-    logger.info('Current Temperature is ' + temperatureCurrent);
-    logger.info('Min Temperature is ' + temperatureMin);
-    logger.info('Max Temperature is ' + temperatureMax);
+    logger.info('Current Temperature is ' + temperatureCurrent / 10);
+    logger.info('Min Temperature is ' + temperatureMin / 10);
+    logger.info('Max Temperature is ' + temperatureMax / 10);
     logger.info('Rain from selected entry (mm/h): ' + rainMm + ', pop (%): ' + popPercent);
 
     const forecastStartTimestamp = dts[0];
 
-    const temperatureForecastSeries = forecastTemperatures.map(temperature => Math.round(temperature));
+    const temperatureForecastSeries = forecastTemperatures.map(oneDecimalToInt);
     const rainForecastSeries = forecastTemperatures.map(
         (_, i) => appMessaging.encodeDecimalAsInt(precipitation[i], 1)
     );
 
-    logger.info('Temperature forecast series: ' + temperatureForecastSeries);
+    logger.info('Temperature forecast series (tenths of a degree): ' + temperatureForecastSeries);
     logger.info('Rain forecast series: ' + rainForecastSeries);
 
     return new WeatherData(

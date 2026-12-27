@@ -41,6 +41,7 @@ typedef struct DottedTextLayerData {
     float scale_factor;
     float fit_scale; // Scale that makes the text fit the width, 0 if it fits anyway
     uint8_t fit_gap; // Horizontal gap that makes the text fit the width, only used with fit_scale
+    uint8_t fit_character_offset; // The same for the space between the characters
     GColor text_color;
     int16_t character_offset_value;
     int8_t custom_dot_width;
@@ -49,7 +50,6 @@ typedef struct DottedTextLayerData {
     int8_t custom_gap_vertical;
     uint8_t horizontal_alignment: 2;
     uint8_t vertical_alignment: 2;
-    uint8_t rendering_mode: 1;
     uint8_t character_offset_unit: 1;
     bool character_offset_overridden: 1;
     bool auto_scale: 1;
@@ -86,11 +86,6 @@ void dotted_text_layer_set_horizontal_alignment(
 void dotted_text_layer_set_vertical_alignment(
     DottedTextLayer *dotted_text_layer,
     VerticalAlignment alignment
-);
-
-void dotted_text_layer_set_rendering_mode(
-    DottedTextLayer *dotted_text_layer,
-    DottedTextRenderingMode mode
 );
 
 // Use this method to set the scale factor for the layer.
@@ -131,7 +126,11 @@ int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer);
 // Returns the width of a dot in pixels as it is drawn.
 float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer);
 
-// Makes the text fit into the width of its layer: narrows the gaps between the dots first, then shrinks everything.
+// Returns the space between two characters in pixels as it is drawn.
+int dotted_text_layer_get_character_offset(const DottedTextLayer *dotted_text_layer);
+
+// Makes the text fit into the width of its layer: narrows the space between the characters first, then the gaps between
+// the dots, and then shrinks everything.
 // Text that already fits keeps its size. Call it again after changing the text or the metrics.
 //
 // @return false if the text is too wide even for the smallest size

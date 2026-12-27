@@ -82,6 +82,9 @@ uint32_t MESSAGE_KEY_WEATHER_RAIN_FORECAST_MM_X10_ENCODED = 107;
 uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 108;
 uint32_t MESSAGE_KEY_DotRing = 901;
 uint32_t MESSAGE_KEY_StepGoal = 902;
+uint32_t MESSAGE_KEY_ShowAmPm = 903;
+uint32_t MESSAGE_KEY_DateFormat = 904;
+uint32_t MESSAGE_KEY_TemperatureUnit = 905;
 
 #include "../../src/c/app_messaging/app_messaging.h"
 
@@ -345,6 +348,9 @@ static const struct {
     CONFIG_KEY(WeatherUseSimulation),
     CONFIG_KEY(DotRing),
     CONFIG_KEY(StepGoal),
+    CONFIG_KEY(ShowAmPm),
+    CONFIG_KEY(DateFormat),
+    CONFIG_KEY(TemperatureUnit),
 };
 #define SETTINGS_KEY_COUNT ((int) (sizeof(s_settings_keys) / sizeof(s_settings_keys[0])))
 

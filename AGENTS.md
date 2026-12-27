@@ -98,6 +98,8 @@ Modifying settings is a multi-step process:
    `apply_bool_setting()` for a bit field.
 7. **Round watches**: `roundDefaultValue` next to `defaultValue` sets a different default for them. The C default needs
    `#if defined(PBL_ROUND)` then. `"capabilities": ["ROUND"]` hides an item on all other watches.
+   Other capabilities like `COLOR` work the same way. The phone keeps the stored values of items that the page of the
+   connected watch doesn't have (`storeKeepingOthers()`).
 8. **Tests**: Update the stored layout in `clay_settings_test.c`. Add the key to `s_settings_keys` in
    `app_messaging_test.c` with a mock `MESSAGE_KEY_*` definition; a test fails if a key of `configPage.js` is missing.
 
@@ -152,6 +154,12 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
 - **Memory**: Be mindful of heap fragmentation.
 - **Persistence**: Data per key must be limited to 256 bytes. Split larger data across several keys, like the weather
   forecast in `src/c/weather/weather_data.c`.
+- **Whole pixels**: All dots of a text must have the same size, and all gaps too. Choose whole dot
+  and gap sizes that fit (`dot_metrics_scale()`), instead of scaling to the exact size and rounding every position. Check
+  it for all screen sizes, like `row_width_test.c`.
+- **Consistent dots**: The dots and gaps should look the same in all rows, only the time is bigger. Text that is too wide
+  first gets less space between its characters, then narrower gaps, and only then smaller dots
+  (`dotted_text_layers_fit_width()`).
 - **Color**: `diorite` and `flint` are black and white. Guard color-only code with `#if defined(PBL_COLOR)`.
 - **Rows**: Only `emery` shows up to 7 rows, all other platforms are limited to 5.
 - **Round**: `gabbro` is round (`PBL_ROUND`). `watch_layout.c` fits the rows into the circle. Use `ROW_ALIGNMENT` and
@@ -171,10 +179,12 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
   sends one text per complication row, in `ComplicationTexts`. `plugins/reading_options.js` adds the readings of the
   installed plugins to the config page when it is opened. `toDotText()` only lets characters through that the dot font of
   the watch has. The emulator has sample data for the built-in plugins.
-- **Weather**: The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
+- **Weather**: All temperatures are sent and stored in tenths of a degree Celsius. The watch converts and rounds them.
+  The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
-  in the config page's webview. It must be self-contained: imports and module variables don't exist there.
-  `tests/js/config/custom-clay.test.js` checks that, also for the minified code.
+  in the config page's webview. It also hides the items that have no effect because of another setting. It must be
+  self-contained: imports and module variables don't exist there. `tests/js/config/custom-clay.test.js` checks that,
+  also for the minified code.
 
 # Codestyle
 

@@ -14,6 +14,8 @@ import Persistence, {StorageKeys} from './persistence';
 const clay = new Clay(clayConfig, customClay, {autoHandleEvents: false});
 
 Pebble.addEventListener('showConfiguration', function () {
+    // Clay only reads it at launch, when the watch may not be connected yet. The page needs it for the capabilities.
+    clay.meta.activeWatchInfo = config.getWatchInfo();
     config.applyRoundDefaults(clay.config);
     addReadingOptions(clay.config, config.getClaySettings());
     Pebble.openURL(clay.generateUrl());
@@ -29,7 +31,7 @@ Pebble.addEventListener('webviewclosed', function (e) {
     let settingsDictionary;
     try {
         // This also stores the settings in localStorage
-        const settings = clay.getSettings(e.response, false);
+        const settings = config.storeKeepingOthers(() => clay.getSettings(e.response, false));
         settingsDictionary = Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settings));
     } catch (error) {
         logger.error('Could not read the settings of the config page: ' + error);

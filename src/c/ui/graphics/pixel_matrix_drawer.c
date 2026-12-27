@@ -13,7 +13,9 @@
 typedef struct {
     int width;
     // Bit-Packing to store the full 5x5 matrix in a single integer
-    uint32_t pixels;
+    uint32_t pixels: 25;
+    // Moves every row to the right of the one below it by the same number of pixels, independent of the grid
+    uint32_t is_slanted: 1;
 } Glyph;
 
 // Default fallback character (Full 5x5 block)
@@ -309,10 +311,10 @@ static const Glyph s_chars[128] = {
     },
 
     ['/'] = {
-        .width = 3, .pixels = MATRIX(
-            ROW(_, _, X, _, _),
-            ROW(_, X, _, _, _),
-            ROW(_, X, _, _, _),
+        .width = 1, .is_slanted = 1, .pixels = MATRIX(
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
+            ROW(X, _, _, _, _),
             ROW(X, _, _, _, _),
             ROW(X, _, _, _, _)
         )
@@ -842,17 +844,30 @@ static Glyph glyph_for_char(const char character, const int digit_size) {
     return glyph;
 }
 
-int pixel_matrix_drawer_char_width(const char character, const int digit_size) {
+// Pixels between the left edges of a dot and the one below it. It gets steeper when the text is narrowed.
+static int slant_of(const Glyph glyph, const int dot_width, const int gap_horizontal) {
+    if (!glyph.is_slanted) return 0;
+    const int slant = (dot_width + gap_horizontal) / 3;
+    return slant < 1 ? 1 : slant;
+}
+
+static int glyph_pixel_width(const Glyph glyph, const int dot_width, const int gap_horizontal) {
+    return glyph.width * dot_width + (glyph.width - 1) * gap_horizontal
+           + (DOT_MATRIX_ROWS - 1) * slant_of(glyph, dot_width, gap_horizontal);
+}
+
+int pixel_matrix_drawer_char_pixel_width(
+    const char character, const int digit_size, const int dot_width, const int gap_horizontal
+) {
     if (!character) return 0;
-    return glyph_for_char(character, digit_size).width;
+    return glyph_pixel_width(glyph_for_char(character, digit_size), dot_width, gap_horizontal);
 }
 
 int pixel_matrix_drawer_draw_char(
     GContext *ctx, const float start_x, const float start_y, const char character, const GColor color,
     float dot_width, float dot_height,
     float gap_size_horizontal, float gap_size_vertical,
-    const bool align_right, const int digit_size,
-    const DottedTextRenderingMode mode
+    const bool align_right, const int digit_size
 ) {
     if (!character) return 0;
 
@@ -860,25 +875,24 @@ int pixel_matrix_drawer_draw_char(
 
     Glyph glyph = glyph_for_char(character, digit_size);
 
-    if (mode == DOTTED_TEXT_RENDERING_MODE_PIXEL_PERFECT) {
-        dot_width = (float) ((int) (dot_width + 0.5f));
-        dot_height = (float) ((int) (dot_height + 0.5f));
-        // Dots without a size would be invisible
-        if (dot_width < 1.0f) dot_width = 1.0f;
-        if (dot_height < 1.0f) dot_height = 1.0f;
-        gap_size_horizontal = (float) ((int) (gap_size_horizontal + 0.5f));
-        gap_size_vertical = (float) ((int) (gap_size_vertical + 0.5f));
-    }
+    // Whole sizes, so that all dots and gaps are equal
+    dot_width = (float) ((int) (dot_width + 0.5f));
+    dot_height = (float) ((int) (dot_height + 0.5f));
+    // Dots without a size would be invisible
+    if (dot_width < 1.0f) dot_width = 1.0f;
+    if (dot_height < 1.0f) dot_height = 1.0f;
+    gap_size_horizontal = (float) ((int) (gap_size_horizontal + 0.5f));
+    gap_size_vertical = (float) ((int) (gap_size_vertical + 0.5f));
 
     const float step_h = dot_width + gap_size_horizontal;
     const float step_v = dot_height + gap_size_vertical;
+    const int slant = slant_of(glyph, (int) dot_width, (int) gap_size_horizontal);
+    const int pixel_width = glyph_pixel_width(glyph, (int) dot_width, (int) gap_size_horizontal);
 
     for (int row = 0; row < 5; row++) {
         const float y_f = start_y + (float) row * step_v;
         const int y = (int) (y_f + 0.5f);
-        const int h = (mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL)
-                          ? (int) (y_f + dot_height + 0.5f) - y
-                          : (int) (dot_height + 0.5f);
+        const int h = (int) dot_height;
 
         for (int col = 0; col < glyph.width; col++) {
             const int bit_index = 24 - (row * 5 + col);
@@ -888,22 +902,20 @@ int pixel_matrix_drawer_draw_char(
                 continue;
             }
 
-            float x_offset = (float) col * step_h;
+            float x_offset = (float) col * step_h + (float) ((DOT_MATRIX_ROWS - 1 - row) * slant);
             if (align_right) {
-                x_offset -= (glyph.width * dot_width + (glyph.width - 1) * gap_size_horizontal);
+                x_offset -= (float) pixel_width;
             }
 
             const float x_f = start_x + x_offset;
             const int x = (int) (x_f + 0.5f);
-            const int w = (mode == DOTTED_TEXT_RENDERING_MODE_SUBPIXEL)
-                              ? (int) (x_f + dot_width + 0.5f) - x
-                              : (int) (dot_width + 0.5f);
+            const int w = (int) dot_width;
 
             graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
         }
     }
 
-    return glyph.width;
+    return pixel_width;
 }
 
 // Undefine the macros so they don't leak into other files

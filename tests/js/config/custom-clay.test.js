@@ -41,11 +41,30 @@ function runInWebview(source, items) {
         on: (event, callback) => callback(),
         getItemById: id => items[id],
         getItemByMessageKey: key => items[key],
+        getItemsByGroup: group => items[group] || [],
     };
     const customFn = vm.runInNewContext('(' + source + ')', sandbox);
     customFn.call(clayConfig, {_: {}, $: {}, HTML: {}});
     return {sandbox, components};
 }
+
+/**
+ * Creates a config page item that remembers whether it is visible.
+ * @param {*} value - The value of the item.
+ * @returns {object}
+ */
+const createItem = value => {
+    const item = {value, visible: true, listeners: []};
+    item.get = () => item.value;
+    item.show = () => { item.visible = true; };
+    item.hide = () => { item.visible = false; };
+    item.on = (event, callback) => item.listeners.push(callback);
+    item.change = newValue => {
+        item.value = newValue;
+        item.listeners.forEach(callback => callback());
+    };
+    return item;
+};
 
 describe.each([['transpiled', false], ['transpiled and minified', true]])('custom-clay.js (%s)', (name, minify) => {
     const source = getSerializedFunction(minify);
@@ -56,24 +75,12 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
     });
 
     test('reports missing items without a ReferenceError', () => {
-        const {sandbox} = runInWebview(source, {});
-        // the settings of 7 rows, and the button
-        expect(sandbox.console.error).toHaveBeenCalledTimes(8);
+        const {sandbox} = runInWebview(source, {Row0Widget: createItem('0')});
+        // the complication settings of the row, and the button
+        expect(sandbox.console.error).toHaveBeenCalledTimes(2);
     });
 
     test('shows the complication settings only for complication rows', () => {
-        const createItem = value => {
-            const item = {value, visible: true, listeners: []};
-            item.get = () => item.value;
-            item.show = () => { item.visible = true; };
-            item.hide = () => { item.visible = false; };
-            item.on = (event, callback) => item.listeners.push(callback);
-            item.change = newValue => {
-                item.value = newValue;
-                item.listeners.forEach(callback => callback());
-            };
-            return item;
-        };
         const widget = createItem('0');
         const reading = createItem('auto');
         const entry = createItem('0');
@@ -86,6 +93,44 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         expect([reading.visible, entry.visible]).toEqual([true, true]);
         widget.change('1');
         expect([reading.visible, entry.visible]).toEqual([false, false]);
+    });
+
+    test('hides the rows above the row count', () => {
+        const rowCount = createItem(5);
+        const widget = createItem('7');
+        const reading = createItem('phone/phone_state/battery_level');
+        const entry = createItem('0');
+        runInWebview(source, {
+            LayoutRowCount: rowCount, Row5Widget: widget, row5_complication: reading, row5_complication_entry: entry
+        });
+
+        expect([widget.visible, reading.visible, entry.visible]).toEqual([false, false, false]);
+        rowCount.change(6);
+        expect([widget.visible, reading.visible, entry.visible]).toEqual([true, true, true]);
+    });
+
+    test('shows the colors only for the custom theme', () => {
+        const theme = createItem('LIGHT');
+        const colors = [createItem(0), createItem(0)];
+        runInWebview(source, {Theme: theme, colors});
+
+        expect(colors.map(item => item.visible)).toEqual([false, false]);
+        theme.change('CUSTOM');
+        expect(colors.map(item => item.visible)).toEqual([true, true]);
+    });
+
+    test.each([
+        ['DotRing', '1', '2', 'StepGoal'],
+        ['ShowWeekdayAbbreviation', false, true, 'WeekdayAbbreviationUppercase'],
+        ['ToggleDotAutoScale', true, false, 'SliderDotScaleFactorPercent'],
+    ])('%s hides settings without an effect', (key, valueWithoutEffect, value, dependentKey) => {
+        const item = createItem(valueWithoutEffect);
+        const dependentItem = createItem(0);
+        runInWebview(source, {[key]: item, [dependentKey]: dependentItem});
+
+        expect(dependentItem.visible).toBe(false);
+        item.change(value);
+        expect(dependentItem.visible).toBe(true);
     });
 
     test('queues clearing the weather cache on click', () => {

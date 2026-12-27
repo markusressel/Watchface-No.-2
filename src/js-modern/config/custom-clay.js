@@ -10,6 +10,17 @@
 export default function (minified) {
     var clayConfig = this;
 
+    // Clay's own components have these methods, custom ones have to bring them along
+    function hide() {
+        this.$element.set('+hide');
+        return this;
+    }
+
+    function show() {
+        this.$element.set('-hide');
+        return this;
+    }
+
     var markdownComponent = {
         name: 'markdown',
         template: '<div class="clay-item clay-item-markdown"></div>',
@@ -26,7 +37,9 @@ export default function (minified) {
             },
             set: function (value) {
                 this.$element.ht(value);
-            }
+            },
+            hide: hide,
+            show: show
         }
     };
 
@@ -44,7 +57,9 @@ export default function (minified) {
             },
             set: function (value) {
                 this.$element.ht('<b>' + value + '</b>');
-            }
+            },
+            hide: hide,
+            show: show
         }
     };
 
@@ -54,31 +69,70 @@ export default function (minified) {
     // The data of a row can only be selected if the row shows a complication
     var COMPLICATION_WIDGET = '7';
 
-    function showComplicationItemsOfRow(row) {
+    function showItemsOfRow(row) {
         var widgetItem = clayConfig.getItemByMessageKey('Row' + row + 'Widget');
+        if (!widgetItem) {
+            return; // the watch doesn't have this row
+        }
         var readingItem = clayConfig.getItemById('row' + row + '_complication');
         var entryItem = clayConfig.getItemById('row' + row + '_complication_entry');
-        if (!widgetItem || !readingItem || !entryItem) {
+        if (!readingItem || !entryItem) {
             console.error('Could not find the complication settings of row ' + row);
             return;
         }
+        // Only on watches with a variable number of rows
+        var rowCountItem = clayConfig.getItemByMessageKey('LayoutRowCount');
 
         function update() {
-            var isComplication = String(widgetItem.get()) === COMPLICATION_WIDGET;
+            var isVisible = !rowCountItem || row < Number(rowCountItem.get());
+            var isComplication = isVisible && String(widgetItem.get()) === COMPLICATION_WIDGET;
             var isAutomatic = readingItem.get() === 'auto';
+            widgetItem[isVisible ? 'show' : 'hide']();
             readingItem[isComplication ? 'show' : 'hide']();
             entryItem[isComplication && !isAutomatic ? 'show' : 'hide']();
         }
 
         widgetItem.on('change', update);
         readingItem.on('change', update);
+        if (rowCountItem) {
+            rowCountItem.on('change', update);
+        }
+        update();
+    }
+
+    // Hides items that have no effect because of the value of another setting. Items that the watch doesn't have are
+    // missing on the page.
+    function showOnlyFor(messageKey, value, items) {
+        var item = clayConfig.getItemByMessageKey(messageKey);
+        if (!item) {
+            return;
+        }
+
+        function update() {
+            var isVisible = String(item.get()) === value;
+            items.forEach(function (dependentItem) {
+                if (dependentItem) {
+                    dependentItem[isVisible ? 'show' : 'hide']();
+                }
+            });
+        }
+
+        item.on('change', update);
         update();
     }
 
     clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
         for (var row = 0; row < 7; row++) {
-            showComplicationItemsOfRow(row);
+            showItemsOfRow(row);
         }
+        showOnlyFor('Theme', 'CUSTOM', clayConfig.getItemsByGroup('colors'));
+        showOnlyFor('DotRing', '2', [clayConfig.getItemByMessageKey('StepGoal')]);
+        showOnlyFor('ShowWeekdayAbbreviation', 'true', [
+            clayConfig.getItemByMessageKey('WeekdayAbbreviationUppercase')
+        ]);
+        showOnlyFor('ToggleDotAutoScale', 'false', [
+            clayConfig.getItemByMessageKey('SliderDotScaleFactorPercent')
+        ]);
 
         var clearWeatherButton = clayConfig.getItemById('clear_weather_cache_button');
         var hiddenClearCacheToggle = clayConfig.getItemById('hidden_clear_cache');

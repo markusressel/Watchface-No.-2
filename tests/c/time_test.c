@@ -25,19 +25,54 @@ void dotted_text_layer_set_text(DottedTextLayer *dotted_text_layer, const char *
 }
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
-void dotted_text_layer_set_rendering_mode(DottedTextLayer *dotted_text_layer, DottedTextRenderingMode mode) {}
 void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, int w, int h, int gh, int gv) {}
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
 bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
+float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return 7; }
+int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 100; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }
 
 #include "ui_state_mock.h"
 
+void layer_set_frame(Layer *layer, const GRect frame) {}
+
+#include "../../src/c/ui/graphics/dot_metrics.c"
+
+int pixel_matrix_drawer_char_pixel_width(
+    const char character, const int digit_size, const int dot_width, const int gap_horizontal
+) {
+    return 3 * dot_width + 2 * gap_horizontal;
+}
+
+// The letter of the AM/PM marker
+static char s_letters[8];
+int pixel_matrix_drawer_draw_char(
+    GContext *ctx, const float start_x, const float start_y, const char character, const GColor color,
+    const float dot_width, const float dot_height, const float gap_size_horizontal, const float gap_size_vertical,
+    const bool align_right, const int digit_size
+) {
+    const size_t length = strlen(s_letters);
+    TEST_ASSERT_LESS_THAN(sizeof(s_letters) - 1, length);
+    s_letters[length] = character;
+    s_letters[length + 1] = '\0';
+    return 3;
+}
+
 // layer_factory.h mocks
+LayerBuilder layer_builder_from_rect(Layer *parent, const GRect bounds) {
+    return (LayerBuilder){.parent = parent, .bounds = bounds};
+}
+
+Layer *layer_factory_create_custom_layer_with_data(const LayerBuilder builder, const LayerUpdateProc update_proc, const size_t data_size) {
+    return layer_create_with_data(builder.bounds, data_size);
+}
+
 DottedTextLayer *layer_factory_create_dotted_text_layer(LayerBuilder builder, GColor color, HorizontalAlignment h_align, VerticalAlignment v_align, const char *text) {
     DottedTextLayer *layer = layer_create(builder.bounds);
     return layer;
 }
+
+int watch_layout_get_standard_row_height() { return 27; }
 
 #include "../../src/c/ui/layer/time.c"
 
@@ -50,6 +85,14 @@ void setUp(void) {
 }
 
 void tearDown(void) {}
+
+static void check_marker(const char *expected_letters) {
+    Layer *layer = create_time_layer((LayerBuilder){.bounds = GRect(0, 0, 144, 35)});
+    s_letters[0] = '\0';
+    time_layer_update_proc(layer, NULL);
+    TEST_ASSERT_EQUAL_STRING(expected_letters, s_letters);
+    destroy_time_layer(layer);
+}
 
 void test_time_layer_create_destroy(void) {
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
@@ -131,6 +174,37 @@ void test_update_time_triggers_from_ui_state(void) {
     destroy_time_layer(layer);
 }
 
+// Selects a timezone where it is morning now
+static void use_morning_timezone(void) {
+    char timezone[16];
+    const int hour = use_afternoon_timezone();
+    const time_t now = time(NULL);
+    // Between 2 and 10 o'clock
+    const int utc_hour = gmtime(&now)->tm_hour;
+    snprintf(timezone, sizeof(timezone), "TST%d", (utc_hour - (hour - 12) + 24) % 24);
+    setenv("TZ", timezone, 1);
+    tzset();
+    TEST_ASSERT_LESS_THAN_INT(12, localtime(&now)->tm_hour);
+}
+
+void test_am_pm_marker(void) {
+    s_settings.ShowAmPm = true;
+    s_clock_is_24h_style = false;
+    use_afternoon_timezone();
+    check_marker("P");
+    use_morning_timezone();
+    check_marker("A");
+}
+
+void test_no_am_pm_marker_with_24h_clock_or_if_turned_off(void) {
+    s_settings.ShowAmPm = true;
+    s_clock_is_24h_style = true;
+    check_marker("");
+    s_settings.ShowAmPm = false;
+    s_clock_is_24h_style = false;
+    check_marker("");
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_time_layer_create_destroy);
@@ -138,5 +212,7 @@ int main() {
     RUN_TEST(test_hours_follow_the_clock_style);
     RUN_TEST(test_update_time_12h_with_seconds);
     RUN_TEST(test_update_time_triggers_from_ui_state);
+    RUN_TEST(test_am_pm_marker);
+    RUN_TEST(test_no_am_pm_marker_with_24h_clock_or_if_turned_off);
     return UNITY_END();
 }

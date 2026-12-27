@@ -16,10 +16,11 @@ export default [
             },
             {
                 "type": "markdown",
-                "defaultValue": "Choose <b>how many</b> rows to render <b>and</b> what each row should display.<br>Rows 6 and 7 only take effect if Row Count is set to 6 or 7."
+                "defaultValue": "Choose what each row should display."
             },
             {
                 "type": "slider",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "LayoutRowCount",
                 "defaultValue": 6,
                 "label": "Row Count",
@@ -240,6 +241,7 @@ export default [
             },
             {
                 "type": "select",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row5Widget",
                 "defaultValue": 3,
                 "label": "Row 6",
@@ -256,6 +258,7 @@ export default [
             },
             {
                 "type": "select",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row5Complication",
                 "id": "row5_complication",
                 "defaultValue": "auto",
@@ -266,6 +269,7 @@ export default [
             },
             {
                 "type": "select",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row5ComplicationEntry",
                 "id": "row5_complication_entry",
                 "defaultValue": 0,
@@ -281,6 +285,7 @@ export default [
             },
             {
                 "type": "select",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row6Widget",
                 "defaultValue": 5,
                 "label": "Row 7",
@@ -297,6 +302,7 @@ export default [
             },
             {
                 "type": "select",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row6Complication",
                 "id": "row6_complication",
                 "defaultValue": "auto",
@@ -307,6 +313,7 @@ export default [
             },
             {
                 "type": "select",
+                "capabilities": ["PLATFORM_EMERY"],
                 "messageKey": "Row6ComplicationEntry",
                 "id": "row6_complication_entry",
                 "defaultValue": 0,
@@ -374,8 +381,26 @@ export default [
                 "defaultValue": false
             },
             {
+                "type": "toggle",
+                "messageKey": "ShowAmPm",
+                "label": "Show AM/PM",
+                "description": "An A or a P next to the time. Only with the 12-hour clock, which is selected in the settings of the watch",
+                "defaultValue": false
+            },
+            {
                 "type": "subheader",
                 "defaultValue": "Date"
+            },
+            {
+                "type": "select",
+                "messageKey": "DateFormat",
+                "defaultValue": 0,
+                "label": "Date Format",
+                "options": [
+                    {"label": "Day.Month (27.12)", "value": 0},
+                    {"label": "Month/Day (12/27)", "value": 1},
+                    {"label": "Day/Month (27/12)", "value": 2},
+                ]
             },
             {
                 "type": "toggle",
@@ -416,6 +441,16 @@ export default [
             {
                 "type": "text",
                 "defaultValue": "This watchface uses https://open-meteo.com/"
+            },
+            {
+                "type": "select",
+                "messageKey": "TemperatureUnit",
+                "defaultValue": 0,
+                "label": "Temperature Unit",
+                "options": [
+                    {"label": "Celsius", "value": 0},
+                    {"label": "Fahrenheit", "value": 1},
+                ]
             },
             {
                 "type": "toggle",
@@ -649,226 +684,282 @@ export default [
             },
             {
                 "type": "markdown",
-                "defaultValue": "These values <b>will only have an effect</b> if you have selected \"Custom\" Theme in the section above."
+                "defaultValue": "Select the <b>Custom</b> theme in the section above to choose your own colors."
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "General"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "BackgroundColor",
                 "defaultValue": "0x000000",
                 "label": "Background"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Time & Date"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "TimeTextColor",
                 "defaultValue": "0xFFFFFF",
                 "label": "Time"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "DateTextColor",
                 "defaultValue": "0xFFFFFF",
                 "label": "Date"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeekdayTextColor",
                 "defaultValue": "0xFFAA55",
                 "label": "Weekday"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "DateSeparatorColor",
                 "defaultValue": "0xAAAAAA",
                 "label": "Date Separator"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Battery"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "BatteryFrameColor",
                 "defaultValue": "0xFFFFFF",
                 "label": "Frame"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "BatteryFillColor",
                 "defaultValue": "0xFFFFAA",
                 "label": "Bar"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "BatteryLowColor",
                 "defaultValue": "0xFF0000",
                 "label": "Bar (Low Battery)"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Weather"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherMaxTempColor",
                 "defaultValue": "0xFF0000",
                 "label": "Max Temperature"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherCurrentTempColor",
                 "defaultValue": "0xFFFFFF",
                 "label": "Current Temperature"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherMinTempColor",
                 "defaultValue": "0x00AAFF",
                 "label": "Min Temperature"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherSeparatorColor",
                 "defaultValue": "0xAAAAAA",
                 "label": "Separator"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Weather Forecast"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherTextColor",
                 "defaultValue": "0xFFFFFF",
                 "label": "Weather Forecast"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherAxisTickColor",
                 "defaultValue": "0x555555",
                 "label": "Hour Ticks"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "WeatherIndicatorColor",
                 "defaultValue": "0xAAAAAA",
                 "label": "Current Time Indicator"
             },
             {
                 "type": "subheader",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "defaultValue": "Forecast Graph Colors"
             },
             {
                 "type": "markdown",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "defaultValue": "These colors define the <b>gradient stops</b> used in the Weather Forecast graph. Colors are interpolated based on the value."
             },
             {
                 "type": "text",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "defaultValue": "--- Temperature Gradient Stops ---"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastTempColorM10",
                 "defaultValue": "0x0055AA",
-                "label": "-10°C - Very cold"
+                "label": "-10°C / 14°F - Very cold"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastTempColor0",
                 "defaultValue": "0x00AAFF",
-                "label": "0°C - Freezing / Ice"
+                "label": "0°C / 32°F - Freezing / Ice"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastTempColor10",
                 "defaultValue": "0x00FF00",
-                "label": "10°C - Cool / Nice"
+                "label": "10°C / 50°F - Cool / Nice"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastTempColor20",
                 "defaultValue": "0xFFAA00",
-                "label": "20°C - Pleasant / Warm"
+                "label": "20°C / 68°F - Pleasant / Warm"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastTempColor30",
                 "defaultValue": "0xFF5500",
-                "label": "30°C - Hot"
+                "label": "30°C / 86°F - Hot"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastTempColor40",
                 "defaultValue": "0xFF0000",
-                "label": "40°C - Extremely hot"
+                "label": "40°C / 104°F - Extremely hot"
             },
             {
                 "type": "text",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "defaultValue": "--- Rain Gradient Stops ---"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastRainColor0",
                 "defaultValue": "0xAAAAAA",
                 "label": "0.0mm - None"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastRainColor3",
                 "defaultValue": "0x00AAFF",
                 "label": "0.3mm - Fine mist"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastRainColor10",
                 "defaultValue": "0x0055AA",
                 "label": "1.0mm - Light rain"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastRainColor50",
                 "defaultValue": "0x0000FF",
                 "label": "5.0mm - Moderate rain"
             },
             {
                 "type": "color",
+                "group": "colors",
+                "capabilities": ["COLOR"],
                 "messageKey": "ForecastRainColor100",
                 "defaultValue": "0x000055",
                 "label": "10.0mm - Heavy rain"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Stepcount"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "StepcountTextColor",
                 "defaultValue": "0xAAFFAA",
                 "label": "Text"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Heartrate"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "HeartrateTextColor",
                 "defaultValue": "0xFF55AA",
                 "label": "Text"
             },
             {
                 "type": "subheader",
+                "group": "colors",
                 "defaultValue": "Complication"
             },
             {
                 "type": "color",
+                "group": "colors",
                 "messageKey": "ComplicationTextColor",
                 "defaultValue": "0xAAFFFF",
                 "label": "Text"

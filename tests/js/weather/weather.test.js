@@ -123,13 +123,13 @@ describe('weather.js', () => {
         const result = weather.processOpenMeteoPayload(mockOpenMeteoData, 'test_source');
 
         const expectedDictionary = {
-            'WEATHER_TEMPERATURE_CURRENT': 7,
-            'WEATHER_TEMPERATURE_MIN': 7,
-            'WEATHER_TEMPERATURE_MAX': 12,
+            'WEATHER_TEMPERATURE_CURRENT': 70,
+            'WEATHER_TEMPERATURE_MIN': 70,
+            'WEATHER_TEMPERATURE_MAX': 120,
             'WEATHER_CONDITION': '',
             'WEATHER_RAIN_NEXT_HOUR_MM_X10': 5, // 0.5 * 10
             'WEATHER_RAIN_POP_PERCENT': 0, // pop is 0 now
-            'WEATHER_TEMP_FORECAST_ENCODED': '7,8,9,12',
+            'WEATHER_TEMP_FORECAST_ENCODED': '70,80,90,120',
             'WEATHER_RAIN_FORECAST_MM_X10_ENCODED': '5,12,1,0',
             'WEATHER_FORECAST_START_TS': 1678881600 // 12:00:00 PM UTC
         };
@@ -158,7 +158,7 @@ describe('weather.js', () => {
             WeatherUseApparentTemp: false
         });
         const resultNormal = weather.processOpenMeteoPayload(mockOpenMeteoData, 'test_source');
-        expect(resultNormal.WEATHER_TEMPERATURE_CURRENT).toBe(7);
+        expect(resultNormal.WEATHER_TEMPERATURE_CURRENT).toBe(70);
 
         // When WeatherUseApparentTemp is true
         mockConfig.getClaySettings.mockReturnValueOnce({
@@ -166,7 +166,7 @@ describe('weather.js', () => {
             WeatherUseApparentTemp: true
         });
         const resultApparent = weather.processOpenMeteoPayload(mockOpenMeteoData, 'test_source');
-        expect(resultApparent.WEATHER_TEMPERATURE_CURRENT).toBe(10);
+        expect(resultApparent.WEATHER_TEMPERATURE_CURRENT).toBe(100);
     });
 
     test('processOpenMeteoPayload falls back to temperature_2m if apparent_temperature is missing', () => {
@@ -188,7 +188,7 @@ describe('weather.js', () => {
             WeatherUseApparentTemp: true
         });
         const result = weather.processOpenMeteoPayload(mockOpenMeteoData, 'test_source');
-        expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(7);
+        expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(70);
     });
 
 
@@ -236,20 +236,20 @@ describe('weather.js', () => {
 
         test('interpolates gaps in the temperatures', () => {
             const result = process([10, null, null, 16], [0, 0, 0, 0]);
-            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('10,12,14,16');
-            expect(result.WEATHER_TEMPERATURE_MIN).toBe(10);
+            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('100,120,140,160');
+            expect(result.WEATHER_TEMPERATURE_MIN).toBe(100);
         });
 
         test('uses the next temperature if the first ones are missing', () => {
             const result = process([null, null, 16, 17], [0, 0, 0, 0]);
-            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('16,16,16,17');
-            expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(16);
+            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('160,160,160,170');
+            expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(160);
             expect(result.WEATHER_FORECAST_START_TS).toBe(START);
         });
 
         test('ends the forecast where the temperatures end', () => {
             const result = process([15, 16, null, null], [0.1, 0.2, 0.3, 0.4]);
-            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('15,16');
+            expect(result.WEATHER_TEMP_FORECAST_ENCODED).toBe('150,160');
             expect(result.WEATHER_RAIN_FORECAST_MM_X10_ENCODED).toBe('1,2');
         });
 
@@ -259,7 +259,7 @@ describe('weather.js', () => {
 
         test('falls back to temperature_2m if all apparent temperatures are missing', () => {
             const result = process([15, 16], [0, 0], {"apparent_temperature": [null, null]});
-            expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(15);
+            expect(result.WEATHER_TEMPERATURE_CURRENT).toBe(150);
         });
 
         test('treats missing precipitation as dry', () => {
@@ -314,13 +314,13 @@ describe('weather.js', () => {
 
         // The expected dictionary will be based on the mocked OpenMeteo response
         const expectedDictionary = {
-            'WEATHER_TEMPERATURE_CURRENT': 8,
-            'WEATHER_TEMPERATURE_MIN': 7,
-            'WEATHER_TEMPERATURE_MAX': 8,
+            'WEATHER_TEMPERATURE_CURRENT': 80,
+            'WEATHER_TEMPERATURE_MIN': 70,
+            'WEATHER_TEMPERATURE_MAX': 80,
             'WEATHER_CONDITION': '', // OpenMeteo mapping explicitly sets this to empty
             'WEATHER_RAIN_NEXT_HOUR_MM_X10': 12,
             'WEATHER_RAIN_POP_PERCENT': 0, // OpenMeteo mapping explicitly sets this to 0
-            'WEATHER_TEMP_FORECAST_ENCODED': '7,8',
+            'WEATHER_TEMP_FORECAST_ENCODED': '70,80',
             'WEATHER_RAIN_FORECAST_MM_X10_ENCODED': '5,12',
             'WEATHER_FORECAST_START_TS': 1678881600
         };

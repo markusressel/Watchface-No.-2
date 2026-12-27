@@ -429,6 +429,8 @@ static const SettingField SETTING_FIELDS[] = {
     {&MESSAGE_KEY_LayoutRowCount, SETTING_UINT8, offsetof(ClaySettings, LayoutRowCount)},
     {&MESSAGE_KEY_DotRing, SETTING_UINT8, offsetof(ClaySettings, DotRing)},
     {&MESSAGE_KEY_StepGoal, SETTING_UINT16, offsetof(ClaySettings, StepGoal)},
+    {&MESSAGE_KEY_DateFormat, SETTING_UINT8, offsetof(ClaySettings, DateFormat)},
+    {&MESSAGE_KEY_TemperatureUnit, SETTING_UINT8, offsetof(ClaySettings, TemperatureUnit)},
     {&MESSAGE_KEY_SliderTimeRowRatioPercent, SETTING_PERCENT, offsetof(ClaySettings, TimeRowRatio)},
 };
 
@@ -486,6 +488,8 @@ static bool apply_bool_setting(ClaySettings *settings, const Tuple *tuple) {
         settings->WeatherUseSimulation = value;
     } else if (key == MESSAGE_KEY_WeatherUseApparentTemp) {
         settings->WeatherUseApparentTemp = value;
+    } else if (key == MESSAGE_KEY_ShowAmPm) {
+        settings->ShowAmPm = value;
     } else {
         return false;
     }

@@ -91,7 +91,7 @@ void dotted_text_layer_set_color(DottedTextLayer *dotted_text_layer, GColor colo
 void dotted_text_layer_set_auto_scale(DottedTextLayer *dotted_text_layer, bool enabled) {}
 void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, float scale) {}
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 10; }
-float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return 18; }
+int dotted_text_layer_get_character_offset(const DottedTextLayer *dotted_text_layer) { return 36; }
 bool dotted_text_layers_fit_width(DottedTextLayer *const layers[], int layer_count, int available_width, int (*get_width)(void *context), void *context) {
     return true;
 }
@@ -158,6 +158,15 @@ static struct tm *mock_localtime(const time_t *t) {
 #undef time
 #undef localtime
 
+static void forget_layers(void) {
+    s_mock_weekday_layer = NULL;
+    s_mock_day_layer = NULL;
+    s_mock_sep1_layer = NULL;
+    s_mock_month_layer = NULL;
+    s_mock_sep2_layer = NULL;
+    s_mock_year_layer = NULL;
+}
+
 void setUp(void) {
     memset(&s_settings, 0, sizeof(ClaySettings));
     s_settings.DotScaleFactor = 1.0f;
@@ -170,12 +179,7 @@ void setUp(void) {
     memset(s_last_month_text, 0, sizeof(s_last_month_text));
     memset(s_last_sep2_text, 0, sizeof(s_last_sep2_text));
     memset(s_last_year_text, 0, sizeof(s_last_year_text));
-    s_mock_weekday_layer = NULL;
-    s_mock_day_layer = NULL;
-    s_mock_sep1_layer = NULL;
-    s_mock_month_layer = NULL;
-    s_mock_sep2_layer = NULL;
-    s_mock_year_layer = NULL;
+    forget_layers();
 
     // Default mock date: January 1, 2026 (Thursday)
     memset(&s_mock_tm_val, 0, sizeof(struct tm));
@@ -413,8 +417,28 @@ void test_date_spacing_matches_the_dots(void) {
     date_layer_update_proc(layer, NULL);
 
     // 10px is the mocked content width, the characters are separated by 2 dots of 18px
-    TEST_ASSERT_EQUAL_INT(10 + 2 * 18, s_frame_x_sep1 - s_frame_x_day);
+    TEST_ASSERT_EQUAL_INT(10 + 36, s_frame_x_sep1 - s_frame_x_day);
     destroy_date_layer(layer);
+}
+
+static void assert_date(const DateFormat format, const bool show_year, const bool zero_padding, const char *expected) {
+    s_settings.DateFormat = format;
+    s_settings.ShowYear = show_year;
+    s_settings.DateZeroPadding = zero_padding;
+    forget_layers();
+    Layer *layer = create_date_layer((LayerBuilder){.bounds = GRect(0, 0, 144, 30)});
+    TEST_ASSERT_EQUAL_STRING(expected, s_last_dotted_text);
+    destroy_date_layer(layer);
+}
+
+void test_date_formats(void) {
+    s_mock_tm_val.tm_mday = 3;
+    s_mock_tm_val.tm_mon = 11; // December
+    assert_date(DATE_FORMAT_DAY_MONTH_DOTS, true, true, "03.12.26");
+    assert_date(DATE_FORMAT_MONTH_DAY, false, true, "12/03");
+    assert_date(DATE_FORMAT_MONTH_DAY, true, false, "12/3/26");
+    assert_date(DATE_FORMAT_DAY_MONTH, false, false, "3/12");
+    assert_date(DATE_FORMAT_DAY_MONTH, true, true, "03/12/26");
 }
 
 int main() {
@@ -432,5 +456,6 @@ int main() {
     RUN_TEST(test_update_date_format_unpadded_no_leading_zeros);
     RUN_TEST(test_date_layer_create_auto_scale);
     RUN_TEST(test_date_spacing_matches_the_dots);
+    RUN_TEST(test_date_formats);
     return UNITY_END();
 }
