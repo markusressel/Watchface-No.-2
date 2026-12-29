@@ -120,6 +120,18 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6. Ad
 5. Add it to the options of all `Row<N>Widget` selects in `src/js-config/configPage.js`.
 6. Add a `tests/c/<widget>_test.c`, and mocks of the create and destroy functions to `ui_state_test.c`.
 
+# Fonts of the Time
+
+`TimeFont` selects what the time is drawn with. The layout must not depend on it: `watch_layout.c` sets the height of the
+row, and `time_font_find_size()` picks the largest size whose digits fit. Fonts have empty space around their digits, so
+`time_font_sizes.h` contains the measured pixels of every size. To add a font or change the sizes:
+
+1. Put the font and its license into `resources/fonts`, and append it to `TimeFont` in `clay_settings.h` and to `FONTS`
+   in `scripts/generate_time_fonts.py`. The digits need equal widths, and strokes
+   about as thick as the dots (a fifth of the height): thin fonts look out of place.
+2. Run `just generate-time-fonts`. It updates `time_font_sizes.h` and the resources in `package.json`: commit both.
+3. Add it to the options of `TimeFont` in `configPage.js`, and the last value to `clay_sanitize_settings()`.
+
 # Project Structure
 
 - `src/c/`: Pebble C source code.
@@ -130,6 +142,7 @@ Settings used only by the phone (e.g. `ClearWeatherCache`) skip steps 4 to 6. Ad
   - `ui/`: Layout and drawing logic. `widget_table.c` describes all widgets.
   - `ui/graphics/`: Pixel matrix (dotted font) and graph drawing.
   - `ui/layer/`: Specific watchface components (time, weather, etc.).
+- `resources/fonts/`: Fonts for the time, and their licenses.
 - `src/js-config/`: Clay config page definition (`configPage.js`). `scripts/generate.py` parses it as JSON: only
   JSON-compatible syntax, no comments or expressions (trailing commas are fine).
 - `src/js-resources/`: Images inlined into the config page through `resource:<file>` placeholders.

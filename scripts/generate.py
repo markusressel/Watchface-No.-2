@@ -266,6 +266,16 @@ def generate_settings_test_header(path):
         f.write("\n".join(lines) + "\n")
 
 
+def generate_resource_ids_test_header(path):
+    """Generates the ids of the resources in package.json, which the Pebble SDK defines for the watch."""
+    with open('package.json', 'r') as f:
+        media = json.load(f)['pebble']['resources']['media']
+    lines = ["#pragma once", ""]
+    lines.extend(f"#define RESOURCE_ID_{resource['name']} {i}" for i, resource in enumerate(media, start=1))
+    with open(path, 'w') as f:
+        f.write("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate code and settings")
     args = parser.parse_args()

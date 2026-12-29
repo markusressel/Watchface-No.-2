@@ -8,7 +8,7 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 32
+#define SETTINGS_VERSION 33
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
@@ -33,6 +33,12 @@ typedef enum TemperatureUnit {
     TEMPERATURE_UNIT_CELSIUS = 0,
     TEMPERATURE_UNIT_FAHRENHEIT = 1,
 } TemperatureUnit;
+
+// What the time is drawn with. All other rows always use dots.
+typedef enum TimeFont {
+    TIME_FONT_DOTS = 0,
+    TIME_FONT_JETBRAINS_MONO = 1, // ExtraBold, its strokes are about as thick as the dots
+} TimeFont;
 
 // Minimum number of rows supported.
 #define WATCH_LAYOUT_MIN_ROWS 5
@@ -94,6 +100,7 @@ typedef struct ClaySettings {
     uint16_t StepGoal;
     uint8_t DateFormat; // DateFormat
     uint8_t TemperatureUnit; // TemperatureUnit
+    uint8_t TimeFont; // TimeFont
     bool ShowYear: 1;
     bool ShowSeconds: 1;
     bool ShowWeekdayAbbreviation: 1;

@@ -185,6 +185,12 @@ static inline GRect GRect_construct(int16_t x, int16_t y, int16_t w, int16_t h) 
     return (GRect){.origin = {.x = x, .y = y}, .size = {.w = w, .h = h}};
 }
 
+static inline GSize GSize_construct(int16_t w, int16_t h) {
+    return (GSize){.w = w, .h = h};
+}
+
+#define GSize(w, h) GSize_construct(w, h)
+
 #define GRect(x, y, w, h) GRect_construct(x, y, w, h)
 
 
@@ -230,12 +236,64 @@ static inline GRect layer_get_bounds(const Layer *layer) {
 static inline void layer_mark_dirty(Layer *layer) { (void) layer; }
 static inline void layer_destroy(Layer *layer) { (void) free(layer); }
 
+// Custom fonts. The mock of a font is the id of its resource.
+typedef uintptr_t ResHandle;
+static int s_mock_loaded_font_count = 0;
+static bool s_mock_font_load_fails = false;
+
+static inline ResHandle resource_get_handle(uint32_t resource_id) { return resource_id; }
+
+static inline GFont fonts_load_custom_font(ResHandle handle) {
+    if (s_mock_font_load_fails) return NULL;
+    s_mock_loaded_font_count++;
+    return (GFont) handle;
+}
+
+static inline void fonts_unload_custom_font(GFont font) {
+    (void) font;
+    s_mock_loaded_font_count--;
+}
+
 // TextLayer mocks
 typedef enum {
     GTextAlignmentLeft,
     GTextAlignmentCenter,
     GTextAlignmentRight,
 } GTextAlignment;
+
+typedef enum {
+    GTextOverflowModeWordWrap,
+} GTextOverflowMode;
+
+typedef struct {
+    char text[16];
+    GFont font;
+    GRect box;
+} GraphicsDrawTextCall;
+
+#define MAX_GRAPHICS_DRAW_TEXT_CALLS 32
+static GraphicsDrawTextCall s_graphics_draw_text_calls[MAX_GRAPHICS_DRAW_TEXT_CALLS];
+static int s_graphics_draw_text_call_count = 0;
+
+static inline void graphics_context_set_text_color(GContext *ctx, GColor color) {
+    (void) ctx;
+    (void) color;
+}
+
+static inline void graphics_draw_text(
+    GContext *ctx, const char *text, GFont font, GRect box, GTextOverflowMode overflow_mode, GTextAlignment alignment,
+    void *attributes
+) {
+    (void) ctx;
+    (void) overflow_mode;
+    (void) alignment;
+    (void) attributes;
+    if (s_graphics_draw_text_call_count >= MAX_GRAPHICS_DRAW_TEXT_CALLS) return;
+    GraphicsDrawTextCall *call = &s_graphics_draw_text_calls[s_graphics_draw_text_call_count++];
+    snprintf(call->text, sizeof(call->text), "%s", text);
+    call->font = font;
+    call->box = box;
+}
 
 typedef Layer TextLayer;
 

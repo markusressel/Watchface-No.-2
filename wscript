@@ -15,9 +15,25 @@ import subprocess
 import shutil
 
 from sh import CommandNotFound, ErrorReturnCode
+from waflib.TaskGen import after_method, feature
 
 top = '.'
 out = 'build'
+
+
+# As one argument, so that it can be removed again
+RELEASE_HEADER_FLAG = '-includesrc/c/release.h'
+
+
+@feature('*')
+@after_method('process_source')
+def compile_generated_files_without_release_header(self):
+    # release.h includes pebble.h, which defines the resource ids as macros. The generated resource_ids.auto.c declares
+    # variables with the same names, so it doesn't compile with it.
+    for task in getattr(self, 'compiled_tasks', []):
+        if task.inputs[0].name.endswith('.auto.c'):
+            task.env = task.env.derive()
+            task.env.CFLAGS = [flag for flag in task.env.CFLAGS if flag != RELEASE_HEADER_FLAG]
 
 
 def options(ctx):
@@ -112,8 +128,7 @@ def build(ctx):
 
         if release_build:
             ctx.env.CFLAGS.append('-DWF_RELEASE=1')
-            ctx.env.CFLAGS.append('-include')
-            ctx.env.CFLAGS.append('src/c/release.h')
+            ctx.env.CFLAGS.append(RELEASE_HEADER_FLAG)
         else:
             ctx.env.CFLAGS.append('-DWF_DEBUG=1')
 

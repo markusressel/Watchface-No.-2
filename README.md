@@ -106,6 +106,13 @@ Every widget is highly configurable to suit your information needs:
 * **Auto-Scale (Enabled)**: Widgets automatically expand to fill available height and distribute spacing. Adjust the **Time Row Size Ratio (%)** to make the time display up to 3x larger than other widgets (120% by default, 130% on the Pebble Time 2).
 * **Auto-Scale (Disabled)**: Widgets maintain uniform dot sizes globally for a pixel-perfect, consistent grid aesthetic. Adjust the size with a **Manual Scale (%)** slider.
 
+### Time Font
+The time can be drawn with a different font than the other rows, which always use dots:
+* **Dots**: The dot font without gaps (default).
+* **JetBrains Mono**: The bold font of a code editor, with strokes about as thick as the dots.
+
+The font never changes the layout: the digits fill the same row as the dots.
+
 ### Base Font Metrics Configuration
 Fine-tune the character style:
 * **Digit Width**: 3 to 5 dot columns.
@@ -174,6 +181,7 @@ just coverage
 ## Attributions
 
 * **Inspiration**: Heavily inspired by the [TXTTMM](https://apps.repebble.com/684087b4212f070009e2488a) watchface. Please support the creators of TXTTMM for their design.
+* **Font**: [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (for the time), under the SIL Open Font License 1.1. See [resources/fonts](./resources/fonts) for the license.
 * **Device Frame Generator**: Generated using [pebble-render](https://pebble-render.aru.dev/).
 
 ## License
