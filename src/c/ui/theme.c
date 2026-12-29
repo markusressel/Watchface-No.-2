@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include "theme.h"
+#include "theme_presets.h"
 #include <string.h>
 
 static Theme s_theme;
@@ -24,7 +25,7 @@ static void ensure_colors_are_visible(Theme *theme) {
         &theme->WeatherTextColor, &theme->WeatherMaxTempColor, &theme->WeatherCurrentTempColor,
         &theme->WeatherMinTempColor, &theme->WeatherAxisTickColor, &theme->WeatherIndicatorColor,
         &theme->WeatherSeparatorColor, &theme->StepcountTextColor, &theme->HeartrateTextColor,
-        &theme->ComplicationTextColor,
+        &theme->ComplicationTextColor, &theme->DisconnectedColor,
     };
     for (size_t i = 0; i < ARRAY_LENGTH(colors); i++) {
         *colors[i] = theme_visible_color(*colors[i]);
@@ -50,6 +51,8 @@ static void set_colors(Theme *theme, enum ThemeEnum themeEnum) {
             theme->BackgroundColor = GColorBlack;
             break;
     }
+
+    theme->DisconnectedColor = GColorRed;
 
     theme->TimeTextColor = mainTextColor;
     theme->DateTextColor = mainTextColor;
@@ -99,6 +102,14 @@ static void set_theme(enum ThemeEnum themeEnum) {
     set_colors(&s_theme, themeEnum);
 }
 
+static void set_preset_theme(const ThemePreset *preset) {
+#if defined(PBL_COLOR)
+    s_theme = preset->colors;
+#else
+    set_theme(preset->monochrome_theme);
+#endif
+}
+
 static void set_custom_theme(const Theme *theme) {
     s_theme = *theme;
 }
@@ -106,6 +117,7 @@ static void set_custom_theme(const Theme *theme) {
 void apply_theme_from_settings(ClaySettings *settings, Window *window) {
     APP_LOG(APP_LOG_LEVEL_DEBUG, "apply_theme_from_settings");
     enum ThemeEnum theme;
+    const ThemePreset *preset = theme_preset_find(settings->ThemeValue);
     if (settings->ThemeValue[0] == '\0') {
         strcpy(settings->ThemeValue, THEME_LIGHT_STR);
     }
@@ -113,6 +125,8 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
         theme = LIGHT;
     } else if (strcmp(settings->ThemeValue, THEME_DARK_STR) == 0) {
         theme = DARK;
+    } else if (preset) {
+        theme = PRESET;
     } else {
         theme = CUSTOM;
     }
@@ -121,6 +135,7 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
         Theme custom_theme;
         custom_theme.CurrentThemeEnum = CUSTOM;
         custom_theme.BackgroundColor = settings->BackgroundColor;
+        custom_theme.DisconnectedColor = GColorRed;
         custom_theme.TimeTextColor = settings->TimeTextColor;
         custom_theme.DateTextColor = settings->DateTextColor;
         custom_theme.WeekdayTextColor = settings->WeekdayTextColor;
@@ -156,6 +171,8 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
         custom_theme.ComplicationTextColor = settings->ComplicationTextColor;
 
         set_custom_theme(&custom_theme);
+    } else if (theme == PRESET) {
+        set_preset_theme(preset);
     } else {
         set_theme(theme);
     }

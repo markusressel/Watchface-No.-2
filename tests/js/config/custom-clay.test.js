@@ -115,6 +115,8 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         runInWebview(source, {Theme: theme, colors});
 
         expect(colors.map(item => item.visible)).toEqual([false, false]);
+        theme.change('OCEAN_D');
+        expect(colors.some(color => color.visible)).toBe(false);
         theme.change('CUSTOM');
         expect(colors.map(item => item.visible)).toEqual([true, true]);
     });

@@ -135,6 +135,15 @@ describe('index.js webviewclosed', () => {
         expect(Object.keys(message).filter(isPhoneOnly)).toEqual(['ComplicationTextColor:0']);
     });
 
+    test('keeps the custom colors when a color preset is selected', async () => {
+        save({...SETTINGS, Theme: {value: 'OCEAN_D'}});
+        await flushPromises();
+        expect(JSON.parse(store[SETTINGS_KEY]).BackgroundColor).toBe(0xFF0000);
+        const message = await acknowledge();
+        expect(message['Theme:0']).toBe('OCEAN_D');
+        expect(message['BackgroundColor:0']).toBe(0xFF0000);
+    });
+
     test('offers the readings of the installed plugins on the config page', () => {
         Pebble.enumeratePlugins = () => [
             {sources: [{category: 'phone', items: ['phone_state'], properties: {battery_level: ['shortText']}}]}

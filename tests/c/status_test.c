@@ -30,7 +30,8 @@ void debug_layer_destroy_all_borders(void) {
 
 // theme.h mocks
 #include "../../src/c/ui/theme.h"
-GColor theme_visible_color(const GColor color) { return color; }
+static Theme s_theme = {.DisconnectedColor = GColorRed};
+Theme *theme_get_theme() { return &s_theme; }
 
 #if defined(PBL_ROUND)
 #include "round_mock.h"

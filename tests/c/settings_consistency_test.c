@@ -32,6 +32,8 @@ static void capture_inbox_received(AppMessageInboxReceived handler) { s_inbox_re
 
 #include "../../src/c/settings/clay_settings.c"
 #include "../../src/c/app_messaging/app_messaging.c"
+#include "../../src/c/ui/theme.c"
+#include "../../src/c/ui/theme_presets.c"
 
 // --- Mocks ---
 static WeatherData s_weather;
@@ -177,12 +179,30 @@ void test_settings_survive_a_restart(void) {
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, s_new_problem_count, "see the problems above");
 }
 
+// The watch would show any theme that it doesn't know as the custom one
+void test_watch_knows_all_themes(void) {
+    FOR_EACH_WATCH_SETTING(setting) {
+        if (strcmp(setting->name, "Theme") != 0) continue;
+        for (int i = 0; i < setting->value_count; i++) {
+            start_with_defaults();
+            ClaySettings settings = receive(setting, &setting->values[i]);
+            apply_theme_from_settings(&settings, NULL);
+            const bool is_custom = strcmp(setting->values[i].text, THEME_CUSTOM_STR) == 0;
+            if (is_custom != (theme_get_theme()->CurrentThemeEnum == CUSTOM)) {
+                report_problem("theme", setting->values[i].text, "the watch doesn't know this theme");
+            }
+        }
+    }
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, s_new_problem_count, "see the problems above");
+}
+
 int main() {
     app_messaging_initialize();
     UNITY_BEGIN();
     RUN_TEST(test_every_setting_has_an_effect);
     RUN_TEST(test_defaults_match_the_config_page);
     RUN_TEST(test_settings_survive_a_restart);
+    RUN_TEST(test_watch_knows_all_themes);
     const int result = UNITY_END();
     for (size_t i = 0; i < sizeof(KNOWN_PROBLEMS) / sizeof(KNOWN_PROBLEMS[0]); i++) {
         if (KNOWN_PROBLEMS[i] && !s_known_problem_seen[i]) {
