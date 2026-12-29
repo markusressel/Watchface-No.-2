@@ -32,6 +32,9 @@ TIMEOUT_SECONDS = 90
 # Keep watching for crashes for a moment
 SETTLE_SECONDS = 5
 SCREENSHOT_ATTEMPTS = 3
+INSTALL_ATTEMPTS = 3
+
+TOOL_STOPPED = "the pebble tool stopped early"
 
 
 def wait_for_app(process, lines):
@@ -53,7 +56,7 @@ def wait_for_app(process, lines):
         except queue.Empty:
             break
         if line is None:
-            return "the pebble tool stopped early"
+            return TOOL_STOPPED
         lines.append(line)
         if FAILURE_LOG.search(line):
             return f"found an error: {line}"
@@ -81,19 +84,31 @@ def take_screenshot(platform, lines):
     return False
 
 
-def run_platform(platform, bundle):
-    """Returns the platform, the problem (None if everything is fine) and the log of the watch."""
-    lines = []
+def install_and_wait(platform, bundle, lines):
+    """Returns None if the app started, otherwise the reason why it didn't."""
     process = subprocess.Popen(
         ["pebble", "install", "--emulator", platform, "--logs", bundle],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
         env={**os.environ, "PYTHONUNBUFFERED": "1"},
     )
     try:
-        problem = wait_for_app(process, lines)
+        return wait_for_app(process, lines)
     finally:
         process.terminate()
         process.wait()
+
+
+def run_platform(platform, bundle):
+    """Returns the platform, the problem (None if everything is fine) and the log of the watch."""
+    lines = []
+    # The pebble tool sometimes crashes when several emulators start at once, because they share a file. Problems of the
+    # watchface itself are never retried.
+    for attempt in range(1, INSTALL_ATTEMPTS + 1):
+        problem = install_and_wait(platform, bundle, lines)
+        if problem != TOOL_STOPPED or attempt == INSTALL_ATTEMPTS:
+            break
+        lines.append(f"Installation failed (attempt {attempt}): {problem}")
+        time.sleep(2)
 
     if not take_screenshot(platform, lines):
         problem = problem or "taking a screenshot failed"
