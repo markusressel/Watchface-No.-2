@@ -113,6 +113,8 @@ The time can be drawn with a different font than the other rows, which always us
 
 The font never changes the layout: the digits fill the same row as the dots.
 
+<img src="/screenshots/time_font.png" width="600" alt="The time with dots and with JetBrains Mono on three watches">
+
 ### Base Font Metrics Configuration
 Fine-tune the character style:
 * **Digit Width**: 3 to 5 dot columns.
