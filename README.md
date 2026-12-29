@@ -123,6 +123,8 @@ Fine-tune the character style:
   * **Prism**: Neutral text, and an own color for each widget.
 * **Custom Theme**: Customize every single color element including background, text, separators, battery states, weather values, and forecast chart gradients. (Refer to [COLORS.md](./COLORS.md) for Pebble's supported color palette).
 
+<img src="/screenshots/theme_presets.png" width="800" alt="All color presets, with a light and a dark background">
+
 ## Engineered for Pebble Hardware (Efficiency)
 
 Watchface No. 2 is designed to run smoothly on original Pebble hardware with strict limits:
