@@ -77,16 +77,12 @@ void test_weather_forecast_update_proc_with_data(void) {
     destroy_weather_forecast_layer(layer);
 }
 
-void test_weather_forecast_appears_from_the_left(void) {
+void test_weather_forecast_glows_along_the_time_axis(void) {
     Layer *layer = create_weather_forecast_layer((LayerBuilder) {.bounds = GRect(0, 0, 144, 40)});
-    s_mock_filled_percent = 25;
+    s_mock_glow_to_left = true;
     update_proc(layer, NULL);
-    s_mock_filled_percent = 100;
-    // The layer has the bounds of the mock
-    const GRect cover = get_graphics_fill_rect_calls()[get_graphics_fill_rect_call_count() - 1].rect;
-    TEST_ASSERT_EQUAL_INT(36, cover.origin.x);
-    TEST_ASSERT_EQUAL_INT(108, cover.size.w);
-    TEST_ASSERT_EQUAL_INT(168, cover.size.h);
+    TEST_ASSERT_FALSE(s_mock_glow_to_left);
+    TEST_ASSERT_EQUAL_INT(144, s_mock_glow_area.size.w);
     destroy_weather_forecast_layer(layer);
 }
 
@@ -183,7 +179,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_weather_forecast_layer_create_destroy);
     RUN_TEST(test_weather_forecast_update_proc_with_data);
-    RUN_TEST(test_weather_forecast_appears_from_the_left);
+    RUN_TEST(test_weather_forecast_glows_along_the_time_axis);
     RUN_TEST(test_weather_forecast_tick_update);
     RUN_TEST(test_weather_forecast_destroy_null);
     RUN_TEST(test_weather_forecast_layer_create_fail);

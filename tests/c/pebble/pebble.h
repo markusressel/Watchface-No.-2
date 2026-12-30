@@ -1028,3 +1028,46 @@ static inline void app_event_loop() {}
 static inline void light_enable(bool enable) { (void)enable; }
 static inline void light_enable_interaction(void) {}
 
+// Frame buffer mocks: a small screen, whose first and last row can have no pixels at the sides like on round watches
+typedef void GBitmap;
+typedef struct {
+    uint8_t *data;
+    int16_t min_x;
+    int16_t max_x;
+} GBitmapDataRowInfo;
+
+static uint8_t s_mock_frame_buffer[32][32];
+static GSize s_mock_frame_size = {32, 32};
+static int s_mock_frame_corner = 0;
+
+static inline GBitmap *graphics_capture_frame_buffer(GContext *ctx) { (void)ctx; return s_mock_frame_buffer; }
+static inline bool graphics_release_frame_buffer(GContext *ctx, GBitmap *buffer) { (void)ctx; (void)buffer; return true; }
+static inline GRect gbitmap_get_bounds(const GBitmap *bitmap) {
+    (void)bitmap;
+    return (GRect){.origin = {0, 0}, .size = s_mock_frame_size};
+}
+static inline GBitmapDataRowInfo gbitmap_get_data_row_info(const GBitmap *bitmap, uint16_t y) {
+    (void)bitmap;
+    const int corner = y == 0 || y == s_mock_frame_size.h - 1 ? s_mock_frame_corner : 0;
+    return (GBitmapDataRowInfo){
+        .data = s_mock_frame_buffer[y], .min_x = corner, .max_x = s_mock_frame_size.w - 1 - corner
+    };
+}
+
+// One byte per pixel on color watches, one bit on the others
+static inline void mock_frame_buffer_set(int x, int y) {
+#if defined(PBL_COLOR)
+    s_mock_frame_buffer[y][x] = 0xFF;
+#else
+    s_mock_frame_buffer[y][x / 8] |= 1 << (x % 8);
+#endif
+}
+static inline bool mock_frame_buffer_get(int x, int y) {
+#if defined(PBL_COLOR)
+    return s_mock_frame_buffer[y][x] != 0;
+#else
+    return s_mock_frame_buffer[y][x / 8] & (1 << (x % 8));
+#endif
+}
+
+static inline GRect layer_convert_rect_to_screen(const Layer *layer, GRect rect) { (void)layer; return rect; }

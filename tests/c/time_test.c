@@ -169,21 +169,6 @@ void test_update_time_12h_with_seconds(void) {
     destroy_time_layer(layer);
 }
 
-void test_seconds_fill_up(void) {
-    s_mock_filled_percent = 50;
-    reset_graphics_fill_rect_calls();
-    draw_seconds(NULL, 59, GRect(0, 0, 100, 3));
-    s_mock_filled_percent = 100;
-    int filled_width = 0;
-    for (int i = 0; i < get_graphics_fill_rect_call_count(); i++) {
-        const GraphicsFillRectCall *call = &get_graphics_fill_rect_calls()[i];
-        const int right = call->rect.origin.x + call->rect.size.w;
-        const bool is_filled = call->rect.size.h == 3 && gcolor_equal(call->fill_color, s_theme.TimeTextColor);
-        if (is_filled && call->rect.size.w > 0 && right > filled_width) filled_width = right;
-    }
-    TEST_ASSERT_INT_WITHIN(4, 50, filled_width);
-}
-
 void test_update_time_triggers_from_ui_state(void) {
     LayerBuilder builder = { .bounds = GRect(0, 0, 144, 30) };
     Layer *layer = create_time_layer(builder);
@@ -287,7 +272,6 @@ int main() {
     RUN_TEST(test_update_time_24h);
     RUN_TEST(test_hours_follow_the_clock_style);
     RUN_TEST(test_update_time_12h_with_seconds);
-    RUN_TEST(test_seconds_fill_up);
     RUN_TEST(test_update_time_triggers_from_ui_state);
     RUN_TEST(test_am_pm_marker);
     RUN_TEST(test_no_am_pm_marker_with_24h_clock_or_if_turned_off);

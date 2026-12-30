@@ -126,6 +126,21 @@ void test_large_dots_stay_between_the_rows_and_the_rim(void) {
     }
 }
 
+void test_only_lit_dots_glow(void) {
+    s_level = 50;
+    s_mock_glow_level = 1;
+    reset_graphics_fill_rect_calls();
+    ring_update_proc((Layer *) 1, NULL);
+    s_mock_glow_level = 0;
+    TEST_ASSERT_EQUAL_INT(60 + 30, get_graphics_fill_rect_call_count());
+    // The dot is in the middle of its glow
+    const GRect glow = get_graphics_fill_rect_calls()[0].rect;
+    const GRect dot = get_graphics_fill_rect_calls()[30].rect;
+    TEST_ASSERT_EQUAL_INT(dot.origin.x - 1, glow.origin.x);
+    TEST_ASSERT_EQUAL_INT(dot.origin.y - 1, glow.origin.y);
+    TEST_ASSERT_EQUAL_INT(dot.size.w + 2, glow.size.w);
+}
+
 void test_ring_shows_the_seconds(void) {
     clay_get_settings()->DotRings[0] = DOT_RING_SECONDS;
     s_theme.TimeTextColor = GColorWhite;
@@ -171,6 +186,7 @@ int main() {
     RUN_TEST(test_ring_shows_the_step_goal);
     RUN_TEST(test_ring_starts_at_the_top_and_runs_clockwise);
     RUN_TEST(test_large_dots_stay_between_the_rows_and_the_rim);
+    RUN_TEST(test_only_lit_dots_glow);
     RUN_TEST(test_ring_shows_the_seconds);
     RUN_TEST(test_several_rings);
     RUN_TEST(test_ring_can_be_turned_off);

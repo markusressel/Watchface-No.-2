@@ -88,7 +88,7 @@ static void draw_seconds(GContext *ctx, const int seconds, const GRect line) {
     const int count = (line.size.w + 1) / (dot_width + 1);
     // Whole dots rarely add up to the width of the time. The first ones are a pixel wider then, which is hard to see.
     const int wider_dots = line.size.w + 1 - count * (dot_width + 1);
-    const int filled_right = line.origin.x + launch_animation_fill(line.size.w * seconds / 59);
+    const int filled_right = line.origin.x + line.size.w * seconds / 59;
 
     int x = line.origin.x;
     for (int i = 0; i < count; i++) {
@@ -135,9 +135,11 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
     if (seconds_height > 0 && tick_listener_shows_seconds()) {
         // Right below the digits, which can be smaller than the row
         const int digits_bottom = time_font_centered_y(bounds.size.h, digit_height) + digit_height;
-        draw_seconds(ctx, data->seconds, GRect(
+        const GRect line = GRect(
             text_x, digits_bottom + SECONDS_LINE_GAP, text_width, seconds_height - SECONDS_LINE_GAP
-        ));
+        );
+        draw_seconds(ctx, data->seconds, line);
+        launch_animation_draw_glow(ctx, layer, line, false);
     }
     if (!has_marker()) {
         return;

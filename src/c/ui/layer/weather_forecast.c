@@ -102,13 +102,7 @@ static void update_proc(Layer *layer, GContext *ctx) {
     }
 
     graph_instance_draw(&data->forecast_graph, ctx, bounds);
-
-    // The graph appears along its time axis
-    const int visible_width = launch_animation_fill(bounds.size.w);
-    if (visible_width < bounds.size.w) {
-        graphics_context_set_fill_color(ctx, theme_get_theme()->BackgroundColor);
-        graphics_fill_rect(ctx, GRect(visible_width, 0, bounds.size.w - visible_width, bounds.size.h), 0, GCornerNone);
-    }
+    launch_animation_draw_glow(ctx, layer, bounds, false);
 }
 
 void update_weather_forecast() {
