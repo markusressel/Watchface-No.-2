@@ -126,14 +126,14 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
         : DOT_MATRIX_ROWS * (int) dotted_text_layer_get_dot_width(data->text); // square dots
 
     if (data->font_size) {
-        const GPoint position = GPoint(text_x, (bounds.size.h - digit_height + 1) / 2);
+        const GPoint position = GPoint(text_x, time_font_centered_y(bounds.size.h, digit_height));
         time_font_draw(ctx, data->font_size, data->font, data->time, position, theme_get_theme()->TimeTextColor);
     } else {
         layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
     }
     if (tick_listener_shows_seconds()) {
         // Right below the digits, which can be smaller than the row
-        const int digits_bottom = (bounds.size.h - digit_height + 1) / 2 + digit_height;
+        const int digits_bottom = time_font_centered_y(bounds.size.h, digit_height) + digit_height;
         draw_seconds(ctx, data->seconds, GRect(
             text_x, digits_bottom + SECONDS_LINE_GAP, text_width, seconds_height - SECONDS_LINE_GAP
         ));
@@ -145,7 +145,7 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
     // Aligned to the bottom of the digits, or centered next to digits that are smaller than the letter
     const DotMetrics dots = marker_dots();
     const int height = DOT_MATRIX_ROWS * (int) dots.dot_height + (DOT_MATRIX_ROWS - 1) * (int) dots.gap_vertical;
-    const int digits_top = (bounds.size.h - digit_height + 1) / 2; // rounded like the position of the centered text
+    const int digits_top = time_font_centered_y(bounds.size.h, digit_height); // rounded like the position of the centered text
     const int y = height <= digit_height ? digits_top + digit_height - height : (bounds.size.h - height + 1) / 2;
     pixel_matrix_drawer_draw_char(
         ctx, (float) (text_x + text_width + marker_spacing(&dots)), (float) y,
@@ -192,7 +192,7 @@ static bool load_font(TimeLayerData *data, const GSize row_size, const char *wid
         APP_LOG(APP_LOG_LEVEL_WARNING, "No size of font %d fits into %dx%d", font, row_size.w, row_size.h);
         return false;
     }
-    data->font = fonts_load_custom_font(resource_get_handle(data->font_size->resource_id));
+    data->font = time_font_load(data->font_size);
     if (!data->font) {
         APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to load font %d", font);
         data->font_size = NULL;
@@ -245,6 +245,7 @@ Layer *create_time_layer(LayerBuilder builder) {
     );
     TimeLayerData *data = layer_get_data(container);
     *data = (TimeLayerData) {.text = NULL};
+    layer_set_clips(container, false); // see SYSTEM_FONT_EXTRA_HEIGHT
 
     const GSize size = time_size(builder.bounds.size);
     const char *widest_time = "00:00";
@@ -263,7 +264,7 @@ void destroy_time_layer(Layer *layer) {
         dotted_text_layer_destroy(data->text);
     }
     if (data->font) {
-        fonts_unload_custom_font(data->font);
+        time_font_unload(data->font_size, data->font);
     }
     layer_destroy(layer);
 }

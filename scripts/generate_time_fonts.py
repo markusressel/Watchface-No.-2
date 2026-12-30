@@ -21,8 +21,21 @@ FONT_DIR = "fonts"
 TABLE = ROOT / "src/c/ui/layer/time_font_sizes.h"
 PACKAGE = ROOT / "package.json"
 
-# In the order of the enum TimeFont, without the dots
+# In the order of the enum TimeFont, without the dots. The system fonts follow after these.
 FONTS = [("JETBRAINS_MONO", "JetBrainsMono-ExtraBold.ttf")]
+
+# Fonts of the firmware, with the metrics of their digits as measured in the emulators:
+# name, key, digit_top, digit_height, digit_left, digit_width, colon_left, colon_width
+SYSTEM_FONTS = [
+    ("LECO", [
+        ("LECO_26_BOLD_NUMBERS_AM_PM", 8, 18, 1, 14, 2, 4),
+        ("LECO_32_BOLD_NUMBERS", 10, 22, 1, 16, 2, 5),
+        ("LECO_36_BOLD_NUMBERS", 11, 25, 1, 19, 3, 5),
+        ("LECO_38_BOLD_NUMBERS", 11, 27, 1, 20, 3, 5),
+        ("LECO_42_NUMBERS", 13, 29, 1, 22, 3, 6),
+        ("LECO_60_NUMBERS_AM_PM", 18, 42, 2, 31, 4, 8),  # only fits where it exists
+    ]),
+]
 
 # Preprocessor condition, platforms, and the widest row that the time can have
 SCREENS = [
@@ -85,7 +98,7 @@ def main():
                     break
                 resource = f"TIME_{name}_{size}"
                 values = ", ".join(f".{key} = {value}" for key, value in metrics.items())
-                lines.append(f"    {{RESOURCE_ID_{resource}, .font = {index}, {values}}},")
+                lines.append(f"    {{.resource_id = RESOURCE_ID_{resource}, .font = {index}, {values}}},")
                 media.setdefault(resource, {
                     "type": "font",
                     "name": resource,
@@ -93,6 +106,15 @@ def main():
                     "characterRegex": "[0-9:]",
                     "targetPlatforms": [],
                 })["targetPlatforms"].extend(platforms)
+        for index, (_, sizes) in enumerate(SYSTEM_FONTS, start=len(FONTS) + 1):
+            for key, top, height, left, width, colon_left, colon_width in sizes:
+                if 4 * width + colon_width + 4 * ((height + 4) // 9) > row_width:
+                    break
+                lines.append(
+                    f"    {{.system_font = FONT_KEY_{key}, .is_system_font = true, .font = {index}, "
+                    f".digit_top = {top}, .digit_height = {height}, .digit_left = {left}, .digit_width = {width}, "
+                    f".colon_left = {colon_left}, .colon_width = {colon_width}}},"
+                )
     lines += ["#endif", "};"]
     TABLE.write_text("\n".join(lines) + "\n")
 

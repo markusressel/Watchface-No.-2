@@ -110,6 +110,7 @@ Every widget is highly configurable to suit your information needs:
 The time can be drawn with a different font than the other rows, which always use dots:
 * **Dots**: The dot font without gaps (default).
 * **JetBrains Mono**: The bold font of a code editor, with strokes about as thick as the dots.
+* **LECO**: The angular font of the watch's own apps. It only exists in a few sizes, so the time is smaller with it on the watches with a small screen.
 
 The font never changes the layout: the digits fill the same row as the dots.
 

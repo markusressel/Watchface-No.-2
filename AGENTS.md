@@ -130,6 +130,8 @@ row, and `time_font_find_size()` picks the largest size whose digits fit. Fonts 
    in `scripts/generate_time_fonts.py`. The digits need equal widths, and strokes
    about as thick as the dots (a fifth of the height): thin fonts look out of place.
 2. Run `just generate-time-fonts`. It updates `time_font_sizes.h` and the resources in `package.json`: commit both.
+   Fonts of the firmware (`FONT_KEY_...`) need no files. Add their measured digits to `SYSTEM_FONTS` instead. They come
+   after all other fonts in the enum, so a new font file needs a change of the generator, not of the stored numbers.
 3. Add it to the options of `TimeFont` in `configPage.js`, and the last value to `clay_sanitize_settings()`.
 
 # Project Structure

@@ -390,6 +390,7 @@ export default [
                 "options": [
                     {"label": "Dots", "value": 0},
                     {"label": "JetBrains Mono", "value": 1},
+                    {"label": "LECO", "value": 2},
                 ]
             },
             {
