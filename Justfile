@@ -17,6 +17,10 @@ screenshot platform:
 generate:
     ./scripts/generate.py
 
+# Only after changing the fonts of the time or their sizes, the results are committed
+generate-time-fonts:
+    ./scripts/generate_time_fonts.py
+
 build: generate
     ./scripts/build.py
 

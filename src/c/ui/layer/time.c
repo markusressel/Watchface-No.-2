@@ -1,6 +1,7 @@
 #include "time.h"
 
 #include "dotted_text_layer.h"
+#include "time_font.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
@@ -10,7 +11,10 @@
 #include "../graphics/pixel_matrix_drawer.h"
 
 typedef struct TimeLayerData {
-    DottedTextLayer *text;
+    DottedTextLayer *text; // NULL if the time is drawn with a font
+    const TimeFontSize *font_size; // NULL if the time is drawn with dots
+    GFont font;
+    char time[16];
     bool is_afternoon;
 } TimeLayerData;
 
@@ -43,20 +47,39 @@ static int marker_width(const DotMetrics *dots) {
     );
 }
 
+// Width that is left for the digits
+static int digits_width(const int row_width) {
+    if (!has_marker()) return row_width;
+    const DotMetrics dots = marker_dots();
+    return row_width - marker_spacing(&dots) - marker_width(&dots);
+}
+
 static void time_layer_update_proc(Layer *layer, GContext *ctx) {
-    if (!has_marker()) {
+    const TimeLayerData *data = layer_get_data(layer);
+    if (!data->font_size && !has_marker()) {
         return; // the text fills the whole row
     }
-    const TimeLayerData *data = layer_get_data(layer);
     const GRect bounds = layer_get_bounds(layer);
-    const DotMetrics dots = marker_dots();
+    const int text_width = data->font_size
+        ? time_font_text_width(data->font_size, data->time)
+        : dotted_text_layer_get_content_width(data->text);
+    const int text_x = row_content_x(bounds.size.w, text_width + bounds.size.w - digits_width(bounds.size.w));
+    const int digit_height = data->font_size
+        ? data->font_size->digit_height
+        : DOT_MATRIX_ROWS * (int) dotted_text_layer_get_dot_width(data->text); // square dots
 
-    const int text_width = dotted_text_layer_get_content_width(data->text);
-    const int text_x = row_content_x(bounds.size.w, text_width + marker_spacing(&dots) + marker_width(&dots));
-    layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
+    if (data->font_size) {
+        const GPoint position = GPoint(text_x, (bounds.size.h - digit_height + 1) / 2);
+        time_font_draw(ctx, data->font_size, data->font, data->time, position, theme_get_theme()->TimeTextColor);
+    } else {
+        layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
+    }
+    if (!has_marker()) {
+        return;
+    }
 
     // Aligned to the bottom of the digits, or centered next to digits that are smaller than the letter
-    const int digit_height = DOT_MATRIX_ROWS * (int) dotted_text_layer_get_dot_width(data->text); // square dots
+    const DotMetrics dots = marker_dots();
     const int height = DOT_MATRIX_ROWS * (int) dots.dot_height + (DOT_MATRIX_ROWS - 1) * (int) dots.gap_vertical;
     const int digits_top = (bounds.size.h - digit_height + 1) / 2; // rounded like the position of the centered text
     const int y = height <= digit_height ? digits_top + digit_height - height : (bounds.size.h - height + 1) / 2;
@@ -71,9 +94,7 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
 // Fits the text into the row, next to the marker
 static void fit_time(const TimeLayerData *data, const GSize row_size) {
     if (has_marker()) {
-        const DotMetrics dots = marker_dots();
-        const int text_width = row_size.w - marker_spacing(&dots) - marker_width(&dots);
-        layer_set_frame(data->text, GRect(0, 0, text_width, row_size.h));
+        layer_set_frame(data->text, GRect(0, 0, digits_width(row_size.w), row_size.h));
     }
     dotted_text_layer_fit_width(data->text);
 }
@@ -83,15 +104,16 @@ static void update_time_for_layer(Layer *container) {
     const time_t temp = time(NULL);
     const struct tm *tick_time = localtime(&temp);
 
-    static char s_buffer[16];
     char time_format[16];
     strcpy(time_format, clock_is_24h_style() ? "%H:%M" : "%I:%M");
     if (clay_get_settings()->ShowSeconds) {
         strcat(time_format, ":%S");
     }
 
-    strftime(s_buffer, sizeof(s_buffer), time_format, tick_time);
-    dotted_text_layer_set_text(data->text, s_buffer);
+    strftime(data->time, sizeof(data->time), time_format, tick_time);
+    if (data->text) {
+        dotted_text_layer_set_text(data->text, data->time);
+    }
     data->is_afternoon = tick_time->tm_hour >= 12;
     layer_mark_dirty(container);
 }
@@ -100,13 +122,27 @@ void update_time_layer() {
     ui_state_for_each_layer(WIDGET_TIME, update_time_for_layer);
 }
 
-Layer *create_time_layer(LayerBuilder builder) {
-    Layer *container = layer_factory_create_custom_layer_with_data(
-        builder, time_layer_update_proc, sizeof(TimeLayerData)
-    );
-    TimeLayerData *data = layer_get_data(container);
+// Loads the font of the settings in the largest size that fits. Returns false if the time has to be drawn with dots.
+static bool load_font(TimeLayerData *data, const GSize row_size, const char *widest_time) {
+    const TimeFont font = clay_get_settings()->TimeFont;
+    if (font == TIME_FONT_DOTS) {
+        return false;
+    }
+    data->font_size = time_font_find_size(font, widest_time, GSize(digits_width(row_size.w), row_size.h));
+    if (!data->font_size) {
+        APP_LOG(APP_LOG_LEVEL_WARNING, "No size of font %d fits into %dx%d", font, row_size.w, row_size.h);
+        return false;
+    }
+    data->font = fonts_load_custom_font(resource_get_handle(data->font_size->resource_id));
+    if (!data->font) {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "Failed to load font %d", font);
+        data->font_size = NULL;
+        return false;
+    }
+    return true;
+}
 
-    const GSize size = builder.bounds.size;
+static void create_dotted_text(Layer *container, TimeLayerData *data, const GSize size, const char *widest_time) {
     DottedTextLayer *time_layer = layer_factory_create_dotted_text_layer(
         layer_builder_from_rect(container, GRect(0, 0, size.w, size.h)),
         theme_get_theme()->TimeTextColor,
@@ -137,8 +173,22 @@ Layer *create_time_layer(LayerBuilder builder) {
     }
 
     // Fit the widest time, so that the size doesn't change with the digits
-    dotted_text_layer_set_text(time_layer, clay_get_settings()->ShowSeconds ? "00:00:00" : "00:00");
+    dotted_text_layer_set_text(time_layer, widest_time);
     fit_time(data, size);
+}
+
+Layer *create_time_layer(LayerBuilder builder) {
+    Layer *container = layer_factory_create_custom_layer_with_data(
+        builder, time_layer_update_proc, sizeof(TimeLayerData)
+    );
+    TimeLayerData *data = layer_get_data(container);
+    *data = (TimeLayerData) {.text = NULL};
+
+    const GSize size = builder.bounds.size;
+    const char *widest_time = clay_get_settings()->ShowSeconds ? "00:00:00" : "00:00";
+    if (!load_font(data, size, widest_time)) {
+        create_dotted_text(container, data, size, widest_time);
+    }
 
     update_time_for_layer(container);
 
@@ -147,6 +197,11 @@ Layer *create_time_layer(LayerBuilder builder) {
 
 void destroy_time_layer(Layer *layer) {
     const TimeLayerData *data = layer_get_data(layer);
-    dotted_text_layer_destroy(data->text);
+    if (data->text) {
+        dotted_text_layer_destroy(data->text);
+    }
+    if (data->font) {
+        fonts_unload_custom_font(data->font);
+    }
     layer_destroy(layer);
 }

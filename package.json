@@ -107,11 +107,126 @@
             "StepGoal",
             "ShowAmPm",
             "DateFormat",
-            "TemperatureUnit"
+            "TemperatureUnit",
+            "TimeFont"
         ],
         "projectType": "native",
         "resources": {
-            "media": []
+            "media": [
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_27",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro",
+                        "basalt",
+                        "diorite",
+                        "flint"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_34",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro",
+                        "basalt",
+                        "diorite",
+                        "flint"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_41",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro",
+                        "basalt",
+                        "diorite",
+                        "flint"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_48",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro",
+                        "basalt",
+                        "diorite",
+                        "flint"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_52",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro",
+                        "basalt",
+                        "diorite",
+                        "flint"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_59",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_66",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_73",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "emery",
+                        "gabbro"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_79",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "gabbro"
+                    ]
+                },
+                {
+                    "type": "font",
+                    "name": "TIME_JETBRAINS_MONO_86",
+                    "file": "fonts/JetBrainsMono-ExtraBold.ttf",
+                    "characterRegex": "[0-9:]",
+                    "targetPlatforms": [
+                        "gabbro"
+                    ]
+                }
+            ]
         },
         "sdkVersion": "3",
         "targetPlatforms": [

@@ -227,6 +227,7 @@ void test_clay_default_values_match_config_page(void) {
     ASSERT_DEFAULT_INT(StepGoal, "StepGoal");
     ASSERT_DEFAULT_INT(DateFormat, "DateFormat");
     ASSERT_DEFAULT_INT(TemperatureUnit, "TemperatureUnit");
+    ASSERT_DEFAULT_INT(TimeFont, "TimeFont");
 
     ASSERT_DEFAULT_INT(DigitWidth, "SliderDigitWidth");
     ASSERT_DEFAULT_INT(DotWidth, "SliderDotWidth");
@@ -290,8 +291,8 @@ void test_stored_settings_layout_is_unchanged(void) {
 #else
     const int forecast_colors = 0;
 #endif
-    TEST_ASSERT_EQUAL_INT(32, SETTINGS_VERSION);
-    TEST_ASSERT_EQUAL_INT(63 + forecast_colors, sizeof(ClaySettings));
+    TEST_ASSERT_EQUAL_INT(33, SETTINGS_VERSION);
+    TEST_ASSERT_EQUAL_INT(64 + forecast_colors, sizeof(ClaySettings));
     TEST_ASSERT_EQUAL_INT(18 + forecast_colors, offsetof(ClaySettings, DotScaleFactor));
     TEST_ASSERT_EQUAL_INT(36 + forecast_colors, offsetof(ClaySettings, LayoutRowCount));
     TEST_ASSERT_EQUAL_INT(37 + forecast_colors, offsetof(ClaySettings, RowWidgets[0]));
@@ -302,10 +303,11 @@ void test_stored_settings_layout_is_unchanged(void) {
     TEST_ASSERT_EQUAL_INT(57 + forecast_colors, offsetof(ClaySettings, StepGoal));
     TEST_ASSERT_EQUAL_INT(59 + forecast_colors, offsetof(ClaySettings, DateFormat));
     TEST_ASSERT_EQUAL_INT(60 + forecast_colors, offsetof(ClaySettings, TemperatureUnit));
+    TEST_ASSERT_EQUAL_INT(61 + forecast_colors, offsetof(ClaySettings, TimeFont));
 
     ClaySettings settings = {.ShowYear = true, .InitialSyncDone = true};
-    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[61 + forecast_colors]);
-    TEST_ASSERT_EQUAL_HEX8(0x02, ((const uint8_t *) &settings)[62 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[62 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x02, ((const uint8_t *) &settings)[63 + forecast_colors]);
 }
 
 int main() {

@@ -382,6 +382,17 @@ export default [
                 "defaultValue": "Time"
             },
             {
+                "type": "select",
+                "messageKey": "TimeFont",
+                "defaultValue": 0,
+                "label": "Font",
+                "description": "Only for the time, all other rows always use dots. The layout stays the same.",
+                "options": [
+                    {"label": "Dots", "value": 0},
+                    {"label": "JetBrains Mono", "value": 1},
+                ]
+            },
+            {
                 "type": "toggle",
                 "messageKey": "ShowSeconds",
                 "label": "Show Seconds",

@@ -5,7 +5,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from generate import generate_settings_test_header
+from generate import generate_resource_ids_test_header, generate_settings_test_header
 from utils import print_color
 
 # Every test is compiled and run once per variant, because the watch code differs between platforms.
@@ -102,6 +102,7 @@ def run_c_host_tests(coverage=False):
     build_dir = "tests/build"
     os.makedirs(build_dir, exist_ok=True)
     generate_settings_test_header(os.path.join(build_dir, "settings_test_data.h"))
+    generate_resource_ids_test_header(os.path.join(build_dir, "resource_ids.h"))
 
     test_files = []
     for root, _, files in os.walk("tests/c"):
