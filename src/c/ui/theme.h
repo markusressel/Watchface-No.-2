@@ -6,7 +6,8 @@
 enum ThemeEnum {
     DARK,
     LIGHT,
-    CUSTOM
+    CUSTOM,
+    PRESET, // one of the presets in theme_presets.c
 };
 
 typedef struct Theme {
@@ -14,6 +15,9 @@ typedef struct Theme {
 
     // General Colors
     GColor BackgroundColor;
+
+    // Marker shown while the phone is disconnected
+    GColor DisconnectedColor;
 
     // Time Layer
     GColor TimeTextColor;

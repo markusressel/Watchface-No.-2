@@ -124,7 +124,15 @@ Fine-tune the character style:
 ### Colors & Themes
 * **Light Theme**: Black dots on white background.
 * **Dark Theme**: White dots on black background.
+* **Color Presets**: Each one has a variant with a light and one with a dark background. Black and white watches show the Light or Dark theme instead.
+  * **Ocean**: Blues and cyans, with coral for heat and warnings.
+  * **Ember**: Glowing coals on black, or dark red ink on cream paper.
+  * **Terminal**: The green phosphor of an old monitor, or the green LCD of an old handheld.
+  * **Neon**: Magenta and cyan on purple, or purple ink on white.
+  * **Prism**: Neutral text, and an own color for each widget.
 * **Custom Theme**: Customize every single color element including background, text, separators, battery states, weather values, and forecast chart gradients. (Refer to [COLORS.md](./COLORS.md) for Pebble's supported color palette).
+
+<img src="/screenshots/theme_presets.png" width="800" alt="All color presets, with a light and a dark background">
 
 ## Engineered for Pebble Hardware (Efficiency)
 

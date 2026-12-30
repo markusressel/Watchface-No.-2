@@ -232,7 +232,8 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
 // Note: src/js-config/configPage.js is the authority for these values, keep them in sync! The only exception is the
 //   theme in emulator builds, see THEME_DEFAULT.
 static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
-    // The colors are only used by the CUSTOM theme, the colors of LIGHT and DARK are defined in theme.c.
+    // The colors are only used by the CUSTOM theme, the colors of LIGHT and DARK are defined in theme.c,
+    // and the ones of the presets in theme_presets.c.
     // TODO: consider different defaults for hardware that doesn't support color. Although I wonder how useful the
     //   weather forecast layer can be on a watch that doesn't support color...
     settings->BackgroundColor = GColorBlack;

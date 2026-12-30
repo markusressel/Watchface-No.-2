@@ -688,10 +688,55 @@ export default [
                         "value": "DARK"
                     },
                     {
+                        "label": "Ocean, Light",
+                        "value": "OCEAN_L"
+                    },
+                    {
+                        "label": "Ocean, Dark",
+                        "value": "OCEAN_D"
+                    },
+                    {
+                        "label": "Ember, Light",
+                        "value": "EMBER_L"
+                    },
+                    {
+                        "label": "Ember, Dark",
+                        "value": "EMBER_D"
+                    },
+                    {
+                        "label": "Terminal, Light",
+                        "value": "TERM_L"
+                    },
+                    {
+                        "label": "Terminal, Dark",
+                        "value": "TERM_D"
+                    },
+                    {
+                        "label": "Neon, Light",
+                        "value": "NEON_L"
+                    },
+                    {
+                        "label": "Neon, Dark",
+                        "value": "NEON_D"
+                    },
+                    {
+                        "label": "Prism, Light",
+                        "value": "PRISM_L"
+                    },
+                    {
+                        "label": "Prism, Dark",
+                        "value": "PRISM_D"
+                    },
+                    {
                         "label": "Custom - see below",
                         "value": "CUSTOM"
                     }
                 ]
+            },
+            {
+                "type": "markdown",
+                "capabilities": ["BW"],
+                "defaultValue": "Your watch is black and white. It shows the <b>Light</b> or <b>Dark</b> theme instead of Ocean, Ember, Terminal, Neon and Prism."
             }
         ]
     },

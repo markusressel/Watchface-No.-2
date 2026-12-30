@@ -35,7 +35,7 @@ static GColor status_layer_determine_segment_color(int i) {
     if (i == STATUS_SEGMENT_PHONE_CONNECTION) {
         bool connected = phone_connection_is_connected();
         if (!connected) {
-            return theme_visible_color(GColorRed);
+            return theme_get_theme()->DisconnectedColor;
         }
     }
 

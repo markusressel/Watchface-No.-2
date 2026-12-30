@@ -7,6 +7,7 @@
 
 #include "../../src/c/ui/theme.h"
 #include "../../src/c/ui/theme.c" // Include the C implementation file directly for testing
+#include "../../src/c/ui/theme_presets.c"
 
 // Unity setup and teardown functions (required even if empty)
 void setUp(void) {
@@ -241,8 +242,106 @@ void test_dark_colors_are_visible_on_black_and_white_watches(void) {
     TEST_ASSERT_EQUAL_HEX(GColorRed.argb, theme_visible_color(GColorRed).argb);
 }
 
+static void apply_theme_value(ClaySettings *settings, const char *value) {
+    strcpy(settings->ThemeValue, value);
+    apply_theme_from_settings(settings, NULL);
+}
+
+// The marker for the missing phone was always red, in all themes that existed before the presets
+void test_disconnected_color(void) {
+    ClaySettings settings;
+    memset(&settings, 0, sizeof(ClaySettings));
+    settings.BatteryLowColor = GColorGreen;
+    const char *themes[] = {THEME_LIGHT_STR, THEME_DARK_STR, THEME_CUSTOM_STR};
+    for (size_t i = 0; i < ARRAY_LENGTH(themes); i++) {
+        apply_theme_value(&settings, themes[i]);
+        const GColor expected = theme_visible_color(GColorRed);
+        TEST_ASSERT_EQUAL_HEX(expected.argb, theme_get_theme()->DisconnectedColor.argb);
+    }
+}
+
+void test_presets_keep_the_custom_colors(void) {
+    ClaySettings settings;
+    memset(&settings, 0, sizeof(ClaySettings));
+    settings.BackgroundColor = GColorRed;
+    settings.TimeTextColor = GColorGreen;
+
+    for (size_t i = 0; i < ARRAY_LENGTH(PRESETS); i++) {
+        ClaySettings expected = settings;
+        strcpy(expected.ThemeValue, PRESETS[i].value);
+        apply_theme_value(&settings, PRESETS[i].value);
+        TEST_ASSERT_EQUAL_MEMORY(&expected, &settings, sizeof(ClaySettings));
+
+        apply_theme_value(&settings, THEME_CUSTOM_STR);
+        TEST_ASSERT_EQUAL_HEX(GColorRed.argb, theme_get_theme()->BackgroundColor.argb);
+        TEST_ASSERT_EQUAL_HEX(GColorGreen.argb, theme_get_theme()->TimeTextColor.argb);
+    }
+}
+
+#if defined(PBL_COLOR)
+// Relative luminance as defined by WCAG
+static double luminance(const GColor color) {
+    static const double LINEAR[] = {0.0, 0.0908, 0.4020, 1.0}; // sRGB 00, 55, AA and FF
+    return 0.2126 * LINEAR[color.r] + 0.7152 * LINEAR[color.g] + 0.0722 * LINEAR[color.b];
+}
+
+static double contrast(const GColor a, const GColor b) {
+    const double x = luminance(a);
+    const double y = luminance(b);
+    return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+}
+
+void test_presets_are_readable(void) {
+    for (size_t i = 0; i < ARRAY_LENGTH(PRESETS); i++) {
+        ClaySettings settings;
+        memset(&settings, 0, sizeof(ClaySettings));
+        apply_theme_value(&settings, PRESETS[i].value);
+        const Theme *theme = theme_get_theme();
+        TEST_ASSERT_EQUAL(PRESET, theme->CurrentThemeEnum);
+        TEST_ASSERT_EQUAL_MEMORY(&PRESETS[i].colors, theme, sizeof(Theme));
+
+        // All fields after the enum are colors
+        const GColor *colors = &theme->BackgroundColor;
+        const size_t color_count = (sizeof(Theme) - offsetof(Theme, BackgroundColor)) / sizeof(GColor);
+        for (size_t k = 1; k < color_count; k++) {
+            const size_t offset = offsetof(Theme, BackgroundColor) + k * sizeof(GColor);
+            const bool is_graph = offset == offsetof(Theme, WeatherAxisTickColor)
+                                  || offset == offsetof(Theme, WeatherIndicatorColor)
+                                  || (offset >= offsetof(Theme, ForecastTempColorM10)
+                                      && offset <= offsetof(Theme, ForecastRainColor100));
+            char message[64];
+            snprintf(message, sizeof(message), "%s, color %d", PRESETS[i].value, (int) k);
+            TEST_ASSERT_EQUAL_MESSAGE(3, colors[k].a, message); // not forgotten
+            TEST_ASSERT_TRUE_MESSAGE(contrast(colors[k], theme->BackgroundColor) >= (is_graph ? 3.0 : 4.5), message);
+        }
+
+        const bool is_dark = luminance(theme->BackgroundColor) < 0.18;
+        TEST_ASSERT_EQUAL(is_dark ? DARK : LIGHT, PRESETS[i].monochrome_theme);
+    }
+}
+#else
+void test_presets_are_light_or_dark_on_black_and_white_watches(void) {
+    for (size_t i = 0; i < ARRAY_LENGTH(PRESETS); i++) {
+        ClaySettings settings;
+        memset(&settings, 0, sizeof(ClaySettings));
+        const bool is_light = strstr(PRESETS[i].value, "_L") != NULL;
+        apply_theme_value(&settings, is_light ? THEME_LIGHT_STR : THEME_DARK_STR);
+        const Theme expected = *theme_get_theme();
+        apply_theme_value(&settings, PRESETS[i].value);
+        TEST_ASSERT_EQUAL_MEMORY(&expected, theme_get_theme(), sizeof(Theme));
+    }
+}
+#endif
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_disconnected_color);
+    RUN_TEST(test_presets_keep_the_custom_colors);
+#if defined(PBL_COLOR)
+    RUN_TEST(test_presets_are_readable);
+#else
+    RUN_TEST(test_presets_are_light_or_dark_on_black_and_white_watches);
+#endif
     RUN_TEST(test_set_theme_dark);
     RUN_TEST(test_set_theme_light);
     RUN_TEST(test_init_custom_theme);
