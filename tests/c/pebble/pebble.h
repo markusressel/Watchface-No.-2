@@ -1006,4 +1006,5 @@ static inline void window_set_window_handlers(Window *window, WindowHandlers han
 // App lifecycle mocks
 static inline void app_event_loop() {}
 static inline void light_enable(bool enable) { (void)enable; }
+static inline void light_enable_interaction(void) {}
 
