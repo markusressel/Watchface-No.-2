@@ -133,6 +133,7 @@ static LayerBuilder builder_for(const int width, const int height) {
 
 void setUp(void) {
     clay_reset_to_default_settings(clay_get_settings());
+    clay_get_settings()->TimeFont = TIME_FONT_DOTS;
     s_frame_count = 0;
     s_row_count = 0;
     s_step_count = 0;

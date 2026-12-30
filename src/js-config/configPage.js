@@ -384,7 +384,7 @@ export default [
             {
                 "type": "select",
                 "messageKey": "TimeFont",
-                "defaultValue": 0,
+                "defaultValue": 2,
                 "label": "Font",
                 "description": "Only for the time, all other rows always use dots. The layout stays the same.",
                 "options": [
