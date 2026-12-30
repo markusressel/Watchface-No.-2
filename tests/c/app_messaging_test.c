@@ -88,6 +88,7 @@ uint32_t MESSAGE_KEY_TimeFont = 906;
 uint32_t MESSAGE_KEY_ThemeContrast = 907;
 uint32_t MESSAGE_KEY_ThemeIntensity = 908;
 uint32_t MESSAGE_KEY_SettingsPreview = 909;
+uint32_t MESSAGE_KEY_PreviewLight = 910;
 uint32_t MESSAGE_KEY_TemperatureUnit = 905;
 
 #include "../../src/c/app_messaging/app_messaging.h"
@@ -126,6 +127,9 @@ static int s_update_weather_forecast_count = 0;
 void update_weather_forecast() {
     s_update_weather_forecast_count++;
 }
+
+static int s_backlight = -1;
+void backlight_keep_on(const bool on) { s_backlight = on; }
 
 static char s_complication_texts[64];
 void complication_set_texts(const char *texts) {
@@ -538,6 +542,17 @@ void test_preview_is_shown_but_not_saved(void) {
     TEST_ASSERT_FALSE(clay_load_settings()->ShowSeconds);
 }
 
+void test_light_is_no_settings_update(void) {
+    s_layout_reload_count = 0;
+    add_mock_int_tuple(MESSAGE_KEY_PreviewLight, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(1, s_backlight);
+    s_mock_tuples[0].value[0].int32 = 0;
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(0, s_backlight);
+    TEST_ASSERT_EQUAL_INT(0, s_layout_reload_count);
+}
+
 void test_inbox_fits_the_largest_message(void) {
     // All settings, or a forecast of 24 hours, need up to about 860 bytes
     app_messaging_initialize();
@@ -849,6 +864,7 @@ int main() {
     RUN_TEST(test_received_weather_is_drawn_and_marked_for_saving);
     RUN_TEST(test_received_settings_are_saved_and_shown);
     RUN_TEST(test_preview_is_shown_but_not_saved);
+    RUN_TEST(test_light_is_no_settings_update);
     RUN_TEST(test_inbox_fits_the_largest_message);
     RUN_TEST(test_clear_message_removes_the_forecast);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);

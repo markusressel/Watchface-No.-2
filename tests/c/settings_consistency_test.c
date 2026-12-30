@@ -31,6 +31,7 @@ static void capture_inbox_received(AppMessageInboxReceived handler) { s_inbox_re
 #define GColorFromHEX(v) ((GColor) {.argb = (uint8_t) (0xC0 | (((v) >> 18) & 0x30) | (((v) >> 12) & 0x0C) | (((v) >> 6) & 0x03))})
 
 #include "../../src/c/settings/clay_settings.c"
+#include "../../src/c/system/backlight.c"
 #include "../../src/c/app_messaging/app_messaging.c"
 #include "../../src/c/ui/theme.c"
 #include "../../src/c/ui/theme_presets.c"

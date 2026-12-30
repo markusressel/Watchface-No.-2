@@ -45,7 +45,7 @@ Pebble.addEventListener('configmessage', function (e) {
     const message = e.data || {};
     try {
         if (message.type === 'preview') {
-            showPreview(message.settings);
+            showPreview(message.settings, message.light);
         } else if (message.type === 'endPreview') {
             endPreview();
         } else if (message.type !== 'hello') {
@@ -60,17 +60,47 @@ Pebble.addEventListener('configmessage', function (e) {
 
 /**
  * Shows settings on the watch without storing them, until endPreview() is called or the page stops repeating them.
- * @param {object} claySettings - The settings, serialized by Clay.
+ * @param {object|null} claySettings - The settings, serialized by Clay, or null without any changes.
+ * @param {boolean} light - Whether to keep the backlight on. Otherwise it behaves like always.
  * @returns {void}
  */
-function showPreview(claySettings) {
-    const settings = config.flattenClaySettings(claySettings);
+function showPreview(claySettings, light) {
+    if (claySettings === undefined) {
+        throw new Error('The settings are missing');
+    }
+    const settings = claySettings && config.flattenClaySettings(claySettings);
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
         logger.info('The config page was closed without saving');
         endPreview();
     }, PREVIEW_TIMEOUT_MS);
     changePreview(settings);
+    keepLightOn(light);
+}
+
+// The watch turns the light off after 60 seconds without a message, in case that the connection is lost
+const LIGHT_REPEAT_INTERVAL_MS = 25 * 1000;
+let lightTimer = null;
+
+/**
+ * Keeps the backlight of the watch on, or returns it to the normal behavior.
+ * @param {boolean} on
+ * @returns {void}
+ */
+function keepLightOn(on) {
+    if (Boolean(on) === (lightTimer !== null)) {
+        return;
+    }
+    const send = () => sendDictToWatch(
+        {PreviewLight: on ? 1 : 0}, 'Backlight changed: ' + on, 'Could not change the backlight'
+    );
+    if (on) {
+        lightTimer = setInterval(send, LIGHT_REPEAT_INTERVAL_MS);
+    } else {
+        clearInterval(lightTimer);
+        lightTimer = null;
+    }
+    send();
 }
 
 /**
@@ -79,6 +109,7 @@ function showPreview(claySettings) {
  */
 function endPreview() {
     clearTimeout(previewTimer);
+    keepLightOn(false);
     changePreview(null);
 }
 
@@ -126,6 +157,7 @@ function applySettings(response) {
     const settings = config.storeKeepingOthers(() => clay.getSettings(response, false));
     const settingsDictionary = Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settings));
     clearTimeout(previewTimer);
+    keepLightOn(false);
     config.setPreview(null);
 
     complications.start();

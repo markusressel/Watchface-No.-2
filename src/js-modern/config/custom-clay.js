@@ -179,6 +179,37 @@ export default function (minified) {
     }
 
     /**
+     * Adds a small round button next to the save button that keeps the backlight of the watch on. It is hidden at first.
+     * @param {function(boolean): void} onChange
+     * @returns {HTMLElement}
+     */
+    function addLightButton(onChange) {
+        var isOn = false;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 2a7 7 0 0 ' +
+            '0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM8 18.5h8V20H8zM10 21h4v1h-4z"/></svg>';
+
+        function update() {
+            button.style.background = isOn ? '#ff4700' : '#767676';
+            button.setAttribute('aria-pressed', String(isOn));
+        }
+
+        button.setAttribute('aria-label', 'Keep the backlight of the watch on');
+        button.style.cssText = 'position: fixed; right: 0.75rem; bottom: 0.75rem; z-index: 11; width: 2.5rem; ' +
+            'min-width: 0; height: 2.5rem; margin: 0; padding: 0; border-radius: 50%; display: none; ' +
+            'align-items: center; justify-content: center;';
+        button.addEventListener('click', function () {
+            isOn = !isOn;
+            update();
+            onChange(isOn);
+        });
+        update();
+        document.body.appendChild(button);
+        return button;
+    }
+
+    /**
      * Shows every change on the watch right away, but only until the page is closed: the settings are stored when they
      * are saved with the button. This needs a Pebble app that connects the page with index.js ("configmessage").
      * @param {object} submitItem - The button that saves the settings and closes the page.
@@ -199,6 +230,12 @@ export default function (minified) {
         var savedSettings = getSettings();
         var shownSettings = savedSettings;
         var hasHistoryEntry = false;
+        var isLightOn = false;
+        var isShownLightOn = false;
+        var lightButton = addLightButton(function (isOn) {
+            isLightOn = isOn;
+            update(false);
+        });
 
         function getSettings() {
             return JSON.stringify(clayConfig.serialize());
@@ -207,18 +244,21 @@ export default function (minified) {
         function stop(error) {
             isConnected = false;
             isSending = false;
+            lightButton.style.display = 'none';
             console.error('The watch does not show a preview: ' + error);
         }
 
         // One message at a time. Changes in the meantime are sent together afterwards.
         function update(repeat) {
             var settings = getSettings();
-            if (!isConnected || isSending || isClosing || (settings === shownSettings && !repeat)) {
+            if (!isConnected || isSending || isClosing ||
+                (settings === shownSettings && isLightOn === isShownLightOn && !repeat)) {
                 return;
             }
             isSending = true;
-            var message = settings === savedSettings ? {type: 'endPreview'}
-                : {type: 'preview', settings: JSON.parse(settings)};
+            var light = isLightOn;
+            var changes = settings === savedSettings ? null : JSON.parse(settings);
+            var message = changes || light ? {type: 'preview', settings: changes, light: light} : {type: 'endPreview'};
             Pebble.sendMessage('pkjs', message).then(function (reply) {
                 if (!reply || !reply.ok) {
                     stop(reply && reply.error);
@@ -226,6 +266,7 @@ export default function (minified) {
                 }
                 isSending = false;
                 shownSettings = settings;
+                isShownLightOn = light;
                 update(false);
             })['catch'](stop);
         }
@@ -272,8 +313,8 @@ export default function (minified) {
         });
 
         setInterval(function () {
-            // While the app is in the background, the watch shows the saved settings
-            if (!document.hidden && getSettings() !== savedSettings) {
+            // While the app is in the background, the watch shows the saved settings and has its normal backlight
+            if (!document.hidden && (isLightOn || getSettings() !== savedSettings)) {
                 update(true);
             }
         }, REPEAT_INTERVAL_MS);
@@ -289,6 +330,7 @@ export default function (minified) {
                     return;
                 }
                 isConnected = true;
+                lightButton.style.display = 'flex';
                 update(false);
             })['catch'](stop);
         });

@@ -3,6 +3,7 @@
 #include <string.h>
 #include "app_messaging.h"
 #include "../main.h"
+#include "../system/backlight.h"
 #include "forecast_series.h"
 #include "../ui/layer/complication.h"
 #include "../ui/layer/weather.h"
@@ -536,6 +537,8 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
 
     if (first->key == MESSAGE_KEY_PhoneReady) {
         handle_phone_ready();
+    } else if (first->key == MESSAGE_KEY_PreviewLight) {
+        backlight_keep_on(tuple_to_int(first) == 1);
     } else if (first->key == MESSAGE_KEY_ComplicationTexts) {
         if (first->type == TUPLE_CSTRING) {
             complication_set_texts(first->value->cstring);

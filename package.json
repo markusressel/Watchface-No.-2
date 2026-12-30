@@ -111,7 +111,8 @@
             "TimeFont",
             "ThemeContrast",
             "ThemeIntensity",
-            "SettingsPreview"
+            "SettingsPreview",
+            "PreviewLight"
         ],
         "projectType": "native",
         "resources": {

@@ -275,6 +275,34 @@ describe('index.js webviewclosed', () => {
             expect(isWeather(await acknowledge())).toBe(true);
         });
 
+        test('keeps the light on until the page is gone', async () => {
+            const light = {type: 'preview', settings: null, light: true};
+            send(light);
+            expect(await acknowledge()).toEqual({PreviewLight: 1});
+            for (let i = 0; i < 13; i++) {
+                jest.advanceTimersByTime(2000);
+                send(light);
+            }
+            // Repeated, because the watch turns it off otherwise
+            expect(await acknowledge()).toEqual({PreviewLight: 1});
+            expect(pendingMessages).toHaveLength(0);
+            jest.advanceTimersByTime(7000);
+            expect(await acknowledge()).toEqual({PreviewLight: 0});
+            jest.runAllTimers();
+            expect(pendingMessages).toHaveLength(0);
+        });
+
+        test('saving turns the light off', async () => {
+            send({type: 'preview', settings: null, light: true});
+            await acknowledge();
+            save(SETTINGS);
+            expect(await acknowledge()).toEqual({PreviewLight: 0});
+            await acknowledge();
+            await flushPromises();
+            await acknowledge();
+            expect(pendingMessages).toHaveLength(0);
+        });
+
         test('does not clear the weather', async () => {
             preview({ClearWeatherCache: {value: true}});
             await acknowledge();

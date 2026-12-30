@@ -123,6 +123,7 @@ Fine-tune the character style:
 
 ### Live Settings
 * Every change on the settings page shows on your watch **right away** as a preview. **Save** keeps the changes, leaving the page without saving brings back your settings.
+* A small button next to **Save** keeps the **backlight** of the watch on while you adjust the colors.
 * The preview needs version 2.0.0 or later of the Pebble app. With older versions, the watch changes when you save.
 
 ### Colors & Themes

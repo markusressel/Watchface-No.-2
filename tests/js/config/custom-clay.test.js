@@ -233,7 +233,9 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             onReady({target: 'pkjs'});
             expect(await reply()).toEqual({type: 'hello'});
         };
-        const dialogButton = label => page.sandbox.document.body.children[0].children[0].children
+        // The button for the light comes first
+        const lightButton = () => page.sandbox.document.body.children[0];
+        const dialogButton = label => page.sandbox.document.body.children[1].children[0].children
             .find(child => child.textContent === label);
 
         test('keeps the button visible, and works without the API of the app', () => {
@@ -256,6 +258,32 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             page.sandbox.document.hidden = true;
             repeat();
             expect(sent).toHaveLength(0);
+        });
+
+        test('keeps the light on, also without any changes', async () => {
+            await connect();
+            expect(lightButton().style.display).toBe('flex');
+            lightButton().click();
+            expect(await reply()).toEqual({type: 'preview', settings: null, light: true});
+            repeat();
+            expect(await reply()).toEqual({type: 'preview', settings: null, light: true});
+            items.Theme.change('DARK');
+            expect(await reply()).toMatchObject({settings: {Theme: {value: 'DARK'}}, light: true});
+            lightButton().click();
+            expect(await reply()).toMatchObject({settings: {Theme: {value: 'DARK'}}, light: false});
+            items.Theme.change('LIGHT');
+            expect(await reply()).toEqual({type: 'endPreview'});
+            expect(sent).toHaveLength(0);
+        });
+
+        test('hides the button for the light without a connection', async () => {
+            open();
+            expect(lightButton().style.display).not.toBe('flex');
+            onReady({target: 'pkjs'});
+            await reply();
+            items.Theme.change('DARK');
+            await reply({error: 'did not answer'});
+            expect(lightButton().style.display).toBe('none');
         });
 
         test('ends when all changes are undone', async () => {
@@ -313,7 +341,7 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             items.Theme.change('LIGHT');
             items.ShowYear.change(false);
             onBack();
-            expect(page.sandbox.document.body.children).toHaveLength(0);
+            expect(page.sandbox.document.body.children).toHaveLength(1);
             expect(page.sandbox.location.href).toBe('pebblejs://close#');
         });
 
@@ -343,7 +371,7 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             items.Theme.change('DARK');
             onBack();
             dialogButton('Continue editing').click();
-            expect(page.sandbox.document.body.children).toHaveLength(0);
+            expect(page.sandbox.document.body.children).toHaveLength(1);
             expect(page.sandbox.history.pushState).toHaveBeenCalledTimes(2);
             onBack();
             expect(dialogButton('Save')).toBeTruthy();
