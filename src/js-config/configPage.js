@@ -393,11 +393,16 @@ export default [
                 ]
             },
             {
-                "type": "toggle",
+                "type": "select",
                 "messageKey": "ShowSeconds",
-                "label": "Show Seconds",
-                "description": "(Discouraged: will cause battery drain)",
-                "defaultValue": false
+                "defaultValue": 0,
+                "label": "Seconds",
+                "description": "A line of dots below the time that fills up every minute. Always showing it drains the battery faster.",
+                "options": [
+                    {"label": "Off", "value": 0},
+                    {"label": "When moving the wrist or tapping", "value": 2},
+                    {"label": "Always", "value": 1},
+                ]
             },
             {
                 "type": "toggle",

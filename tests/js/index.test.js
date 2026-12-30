@@ -25,7 +25,7 @@ describe('index.js settings sync', () => {
                 if (key === 'clay-settings') {
                     return JSON.stringify({
                         Theme: 'LIGHT',
-                        ShowSeconds: true,
+                        ShowYear: true,
                         BackgroundColor: '0xFF0000',
                         LayoutRowCount: 5
                     });
@@ -89,7 +89,7 @@ describe('index.js settings sync', () => {
         expect(Clay.prepareSettingsForAppMessage).toHaveBeenCalled();
         const calledArg = Clay.prepareSettingsForAppMessage.mock.calls[0][0];
         expect(calledArg.Theme).toBe('LIGHT');
-        expect(calledArg.ShowSeconds).toBe(true);
+        expect(calledArg.ShowYear).toBe(true);
         expect(calledArg.BackgroundColor).toBe('0xFF0000');
         expect(calledArg.LayoutRowCount).toBe(5);
 

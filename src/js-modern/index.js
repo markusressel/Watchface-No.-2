@@ -17,6 +17,7 @@ Pebble.addEventListener('showConfiguration', function () {
     // Clay only reads it at launch, when the watch may not be connected yet. The page needs it for the capabilities.
     clay.meta.activeWatchInfo = config.getWatchInfo();
     config.applyPlatformDefaults(clay.config);
+    config.migrateStoredSettings();
     addReadingOptions(clay.config, config.getClaySettings());
     clay.meta.userData = {is24hClock: Persistence.getJson(StorageKeys.IS_24H_CLOCK_KEY) === true};
     Pebble.openURL(clay.generateUrl());

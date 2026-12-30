@@ -434,6 +434,7 @@ static const SettingField SETTING_FIELDS[] = {
     {&MESSAGE_KEY_StepGoal, SETTING_UINT16, offsetof(ClaySettings, StepGoal)},
     {&MESSAGE_KEY_DateFormat, SETTING_UINT8, offsetof(ClaySettings, DateFormat)},
     {&MESSAGE_KEY_TemperatureUnit, SETTING_UINT8, offsetof(ClaySettings, TemperatureUnit)},
+    {&MESSAGE_KEY_ShowSeconds, SETTING_UINT8, offsetof(ClaySettings, ShowSeconds)},
     {&MESSAGE_KEY_TimeFont, SETTING_UINT8, offsetof(ClaySettings, TimeFont)},
     {&MESSAGE_KEY_ThemeContrast, SETTING_UINT8, offsetof(ClaySettings, ThemeContrast)},
     {&MESSAGE_KEY_ThemeIntensity, SETTING_UINT8, offsetof(ClaySettings, ThemeIntensity)},
@@ -482,8 +483,6 @@ static bool apply_bool_setting(ClaySettings *settings, const Tuple *tuple) {
         settings->DotAutoScale = value;
     } else if (key == MESSAGE_KEY_ShowYear) {
         settings->ShowYear = value;
-    } else if (key == MESSAGE_KEY_ShowSeconds) {
-        settings->ShowSeconds = value;
     } else if (key == MESSAGE_KEY_ShowWeekdayAbbreviation) {
         settings->ShowWeekdayAbbreviation = value;
     } else if (key == MESSAGE_KEY_WeekdayAbbreviationUppercase) {

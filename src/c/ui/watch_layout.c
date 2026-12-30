@@ -6,6 +6,7 @@
 static WatchLayout s_layout;
 
 static int s_standard_row_height = 0;
+static int s_seconds_height = 0;
 
 #if defined(PBL_ROUND)
 // The circle is too narrow for a row at the very top and bottom
@@ -69,6 +70,11 @@ static int pixel_row_height_for_scale(WidgetId widget, float scale_factor) {
     int dot_height = scaled_dimension(base_dot_height, scale_factor);
     int gap_size_vertical = scaled_dimension(base_gap_vertical, scale_factor);
     return (5 * dot_height) + (4 * gap_size_vertical);
+}
+
+// The dots of the line have the height of those in the standard rows
+static void set_seconds_height(const int dot_height) {
+    s_seconds_height = clay_get_settings()->ShowSeconds != SECONDS_OFF ? SECONDS_LINE_GAP + dot_height : 0;
 }
 
 static int layout_row_gap_count(const WatchLayout *layout) {
@@ -173,6 +179,7 @@ static void set_heights(const WatchLayout *layout, const int time_height, RowMet
     for (int i = 0; i < layout->row_count; i++) {
         const bool is_time = !has_time && layout->rows[i].widget == WIDGET_TIME;
         metrics->heights[i] = is_time ? time_height : s_standard_row_height;
+        if (layout->rows[i].widget == WIDGET_TIME) metrics->heights[i] += s_seconds_height;
         has_time = has_time || is_time;
     }
 }
@@ -194,6 +201,7 @@ static void compute_auto_rows(const WatchLayout *layout, const int screen_height
     for (float budget = max_budget; ; budget -= 1.0f) {
         int dot_gap;
         s_standard_row_height = standard_height_for_budget(budget, &dot_gap);
+        set_seconds_height((s_standard_row_height - 4 * dot_gap) / 5);
 
         // The time has no gaps between its dots, so whole dots need a multiple of their number
         int max_time_height = (int) (max_budget * time_ratio + 0.5f) / 5 * 5;
@@ -224,8 +232,10 @@ static void compute_auto_rows(const WatchLayout *layout, const int screen_height
 static void compute_manual_rows(const WatchLayout *layout, const int screen_height, RowMetrics *metrics) {
     const ClaySettings *settings = clay_get_settings();
     const float pixel_scale = settings->DotScaleFactor > 0.0f ? settings->DotScaleFactor : 1.0f;
+    set_seconds_height(scaled_dimension(settings->DotHeight, pixel_scale));
     for (int i = 0; i < layout->row_count; i++) {
         metrics->heights[i] = pixel_row_height_for_scale(layout->rows[i].widget, pixel_scale);
+        if (layout->rows[i].widget == WIDGET_TIME) metrics->heights[i] += s_seconds_height;
     }
     s_standard_row_height = pixel_row_height_for_scale(WIDGET_DATE, pixel_scale);
     distribute_gaps(layout, screen_height, EDGE_MARGIN, ROW_GAP, metrics);
@@ -258,6 +268,10 @@ LayerBuilder watch_layout_make_builder(
 #endif
     // APP_LOG(APP_LOG_LEVEL_DEBUG, "watch_layout: building row %d, widget %d, bounds=(%d,%d,%d,%d)", row_index, layout->rows[row_index].widget, bounds.origin.x, bounds.origin.y, bounds.size.w, bounds.size.h);
     return layer_builder_from_rect(window_layer, bounds);
+}
+
+int watch_layout_get_seconds_height() {
+    return s_seconds_height;
 }
 
 int watch_layout_get_standard_row_height() {

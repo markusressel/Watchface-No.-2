@@ -179,6 +179,19 @@ function loadSettingsFromPersistence() {
 }
 
 /**
+ * Converts stored settings of older versions, which the config page can't show.
+ * @returns {void}
+ */
+export function migrateStoredSettings() {
+    const settings = loadSettingsFromPersistence();
+    // It was a toggle, now it is a select with the same values for on and off
+    if (typeof settings.ShowSeconds === 'boolean') {
+        settings.ShowSeconds = settings.ShowSeconds ? '1' : '0';
+        Persistence.putJson(StorageKeys.CLAY_SETTINGS_KEY, settings);
+    }
+}
+
+/**
  * Stores the settings of the config page. It only contains the settings that the connected watch has, so all others keep
  * their stored value, for example the forecast colors while a black and white watch is connected.
  * @param {function(): object} storeSettings - Stores the settings of the page, without all others.
