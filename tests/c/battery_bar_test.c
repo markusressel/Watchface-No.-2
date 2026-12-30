@@ -37,6 +37,7 @@ Layer* layer_factory_create_custom_layer(LayerBuilder builder, LayerUpdateProc u
 }
 
 #include "../../src/c/ui/graphics/dot_metrics.c"
+#include "launch_animation_mock.h"
 #include "../../src/c/ui/layer/battery_bar.c"
 
 void setUp(void) {
@@ -109,6 +110,24 @@ void test_battery_bar_no_animation_without_layer(void) {
     s_battery_charging = true;
     update_battery_bar();
     TEST_ASSERT_FALSE(s_mock_animation_exists);
+}
+
+// Only the dots of the level glow, from the side where the bar starts to fill
+void test_battery_level_glows(void) {
+    Layer *layer = create_battery_bar_layer((LayerBuilder) {.bounds = GRect(0, 0, 144, 30)});
+    s_current_battery_level = 100;
+    battery_update_proc(layer, NULL);
+    const GRect full = s_mock_glow_area;
+    const GRect last_dot = get_graphics_fill_rect_calls()[get_graphics_fill_rect_call_count() - 1].rect;
+    TEST_ASSERT_TRUE(s_mock_glow_to_left);
+    TEST_ASSERT_EQUAL_INT(last_dot.origin.x, full.origin.x);
+    TEST_ASSERT_EQUAL_INT(last_dot.origin.y, full.origin.y);
+    TEST_ASSERT_EQUAL_INT(last_dot.size.h, full.size.h);
+    s_current_battery_level = 50;
+    battery_update_proc(layer, NULL);
+    TEST_ASSERT_INT_WITHIN(5, full.size.w / 2, s_mock_glow_area.size.w);
+    TEST_ASSERT_EQUAL_INT(full.origin.x + full.size.w, s_mock_glow_area.origin.x + s_mock_glow_area.size.w);
+    destroy_battery_bar_layer(layer);
 }
 
 static int count_drawn_rects(Layer *layer) {
@@ -197,6 +216,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_battery_bar_layer_create_destroy);
     RUN_TEST(test_battery_bar_update_proc_full);
+    RUN_TEST(test_battery_level_glows);
     RUN_TEST(test_battery_bar_animation_state);
     RUN_TEST(test_battery_bar_no_animation_without_layer);
     RUN_TEST(test_battery_bar_shows_real_level_after_animation);

@@ -5,6 +5,7 @@
 #include "../graphics/rim.h"
 #include "../layer_factory.h"
 #include "../theme.h"
+#include "../launch_animation.h"
 #include "../../settings/dot_rings.h"
 #include "../../system/battery_listener.h"
 #include "../../system/health_listener.h"
@@ -56,6 +57,13 @@ static void draw_ring(GContext *ctx, const GRect bounds, const int ring, const D
     // The remaining dots are smaller, which is visible with every theme
     const int dot_size = rim_dot_size(settings->DotWidth, settings->DotAutoScale, settings->DotScaleFactor);
     const int small_dot_size = dot_size > 2 ? dot_size / 3 : 1;
+    for (int i = 0; i < lit_dots; i++) {
+        const int glow_level = launch_animation_glow_level(i, lit_dots);
+        if (glow_level > 0) {
+            const GColor glow_color = launch_animation_glow_color(color, glow_level);
+            rim_draw_dots(ctx, bounds, ring, i, 1, dot_size + 2, dot_size, glow_color);
+        }
+    }
     rim_draw_dots(ctx, bounds, ring, 0, lit_dots, dot_size, dot_size, color);
     rim_draw_dots(ctx, bounds, ring, lit_dots, RIM_DOT_COUNT - lit_dots, small_dot_size, dot_size, color);
 }

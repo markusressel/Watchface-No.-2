@@ -28,6 +28,7 @@ Layer *layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUp
 }
 
 #include "../../src/c/ui/graphics/graph_utils.c"
+#include "launch_animation_mock.h"
 #include "../../src/c/ui/layer/weather_forecast.c"
 
 // The mocked layer is 168px high, minus 3px for the axis ticks and 1px for the dot size

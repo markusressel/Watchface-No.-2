@@ -104,6 +104,7 @@ int watch_layout_get_seconds_height() { return clay_get_settings()->ShowSeconds 
 #include "../../src/c/ui/layer/time_font.c"
 
 #define time mock_time
+#include "launch_animation_mock.h"
 #include "../../src/c/ui/layer/date.c"
 #include "../../src/c/ui/layer/time.c"
 #undef time

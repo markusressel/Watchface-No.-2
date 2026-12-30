@@ -9,6 +9,7 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../launch_animation.h"
 
 #define FORECAST_POINTS_PER_HOUR 4
 #define NUM_GRAPH_SERIES 2
@@ -101,6 +102,7 @@ static void update_proc(Layer *layer, GContext *ctx) {
     }
 
     graph_instance_draw(&data->forecast_graph, ctx, bounds);
+    launch_animation_draw_glow(ctx, layer, bounds, false);
 }
 
 void update_weather_forecast() {

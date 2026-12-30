@@ -15,9 +15,9 @@ from utils import print_color
 
 # Memory that code and global variables take on the watch. Basalt, diorite and flint have 64 KB per app, and the rest is
 # the heap for the layers and the weather data. Raise the limit on purpose, in the PR that needs it.
-MAX_STATIC_RAM_BYTES = 30 * 1024
-# Gabbro has 128 KB, and the code of the rings in addition
-MAX_STATIC_RAM_BYTES_OF_PLATFORM = {"gabbro": 36 * 1024}
+MAX_STATIC_RAM_BYTES = 32 * 1024
+# Emery and gabbro have 128 KB
+MAX_STATIC_RAM_BYTES_OF_PLATFORM = {"emery": 36 * 1024, "gabbro": 36 * 1024}
 
 MAX_JS_BYTES = 420 * 1000
 

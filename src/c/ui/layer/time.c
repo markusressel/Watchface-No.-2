@@ -7,6 +7,7 @@
 #include "../../system/tick_listener.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../launch_animation.h"
 #include "../watch_layout.h"
 #include "../graphics/dot_metrics.h"
 #include "../graphics/pixel_matrix_drawer.h"
@@ -134,9 +135,11 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
     if (seconds_height > 0 && tick_listener_shows_seconds()) {
         // Right below the digits, which can be smaller than the row
         const int digits_bottom = time_font_centered_y(bounds.size.h, digit_height) + digit_height;
-        draw_seconds(ctx, data->seconds, GRect(
+        const GRect line = GRect(
             text_x, digits_bottom + SECONDS_LINE_GAP, text_width, seconds_height - SECONDS_LINE_GAP
-        ));
+        );
+        draw_seconds(ctx, data->seconds, line);
+        launch_animation_draw_glow(ctx, layer, line, false);
     }
     if (!has_marker()) {
         return;

@@ -7,6 +7,7 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../launch_animation.h"
 
 // Row of the dot matrix that contains the fill level and the tip pole
 #define BATTERY_FILL_ROW 2
@@ -90,6 +91,9 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
         const GRect dot = GRect(right_x - (i + 2) * step_x, BATTERY_FILL_ROW * step_y, dot_width, dot_height);
         graphics_fill_rect(ctx, dot, 0, GCornerNone);
     }
+    const int level_x = right_x - (fill_dots + 1) * step_x;
+    const int level_width = fill_dots * step_x - (int) dots.gap_horizontal;
+    launch_animation_draw_glow(ctx, layer, GRect(level_x, BATTERY_FILL_ROW * step_y, level_width, dot_height), true);
 }
 
 static void destroy_battery_charging_animation() {

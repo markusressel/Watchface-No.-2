@@ -937,8 +937,11 @@ typedef enum {
 
 typedef void (*AnimationUpdateImplementation)(Animation *animation, const AnimationProgress progress);
 
+typedef void (*AnimationTeardownImplementation)(Animation *animation);
+
 typedef struct {
     AnimationUpdateImplementation update;
+    AnimationTeardownImplementation teardown;
 } AnimationImplementation;
 
 // Like in the SDK, animations are handles: unscheduling an animation destroys it automatically, and destroying one
@@ -946,6 +949,8 @@ typedef struct {
 static uintptr_t s_mock_animation_last_handle = 0;
 static bool s_mock_animation_exists = false;
 static uint32_t s_mock_animation_play_count = 1;
+static uint32_t s_mock_animation_delay_ms = 0;
+static const AnimationImplementation *s_mock_animation_implementation = NULL;
 static int s_mock_animation_invalid_destroy_count = 0;
 
 static inline bool mock_animation_is_valid(const Animation *animation) {
@@ -961,6 +966,8 @@ static inline void mock_animation_reset() {
 static inline Animation *animation_create() {
     s_mock_animation_exists = true;
     s_mock_animation_play_count = 1;
+    s_mock_animation_delay_ms = 0;
+    s_mock_animation_implementation = NULL;
     return (Animation *) ++s_mock_animation_last_handle;
 }
 
@@ -974,16 +981,29 @@ static inline bool animation_destroy(Animation *animation) {
 }
 
 static inline void animation_set_duration(Animation *animation, uint32_t duration_ms) { (void)animation; (void)duration_ms; }
-static inline void animation_set_delay(Animation *animation, uint32_t delay_ms) { (void)animation; (void)delay_ms; }
+static inline void animation_set_delay(Animation *animation, uint32_t delay_ms) { (void)animation; s_mock_animation_delay_ms = delay_ms; }
 static inline void animation_set_curve(Animation *animation, AnimationCurve curve) { (void)animation; (void)curve; }
-static inline void animation_set_implementation(Animation *animation, AnimationImplementation *implementation) { (void)animation; (void)implementation; }
+static inline void animation_set_implementation(Animation *animation, const AnimationImplementation *implementation) { (void)animation; s_mock_animation_implementation = implementation; }
 static inline void animation_set_play_count(Animation *animation, uint32_t play_count) { (void)animation; s_mock_animation_play_count = play_count; }
 static inline void animation_schedule(Animation *animation) { (void)animation; }
 static inline bool animation_unschedule(Animation *animation) {
     if (!mock_animation_is_valid(animation)) return false;
     s_mock_animation_exists = false;
+    if (s_mock_animation_implementation && s_mock_animation_implementation->teardown) {
+        s_mock_animation_implementation->teardown(animation);
+    }
     return true;
 }
+
+// AppFocusService mocks
+typedef void (*AppFocusHandler)(bool in_focus);
+typedef struct {
+    AppFocusHandler will_focus;
+    AppFocusHandler did_focus;
+} AppFocusHandlers;
+static AppFocusHandlers s_mock_focus_handlers;
+static inline void app_focus_service_subscribe_handlers(AppFocusHandlers handlers) { s_mock_focus_handlers = handlers; }
+static inline void app_focus_service_unsubscribe() { s_mock_focus_handlers = (AppFocusHandlers) {0}; }
 
 // Clock mocks
 static bool s_clock_is_24h_style = true;
@@ -1008,3 +1028,46 @@ static inline void app_event_loop() {}
 static inline void light_enable(bool enable) { (void)enable; }
 static inline void light_enable_interaction(void) {}
 
+// Frame buffer mocks: a small screen, whose first and last row can have no pixels at the sides like on round watches
+typedef void GBitmap;
+typedef struct {
+    uint8_t *data;
+    int16_t min_x;
+    int16_t max_x;
+} GBitmapDataRowInfo;
+
+static uint8_t s_mock_frame_buffer[32][32];
+static GSize s_mock_frame_size = {32, 32};
+static int s_mock_frame_corner = 0;
+
+static inline GBitmap *graphics_capture_frame_buffer(GContext *ctx) { (void)ctx; return s_mock_frame_buffer; }
+static inline bool graphics_release_frame_buffer(GContext *ctx, GBitmap *buffer) { (void)ctx; (void)buffer; return true; }
+static inline GRect gbitmap_get_bounds(const GBitmap *bitmap) {
+    (void)bitmap;
+    return (GRect){.origin = {0, 0}, .size = s_mock_frame_size};
+}
+static inline GBitmapDataRowInfo gbitmap_get_data_row_info(const GBitmap *bitmap, uint16_t y) {
+    (void)bitmap;
+    const int corner = y == 0 || y == s_mock_frame_size.h - 1 ? s_mock_frame_corner : 0;
+    return (GBitmapDataRowInfo){
+        .data = s_mock_frame_buffer[y], .min_x = corner, .max_x = s_mock_frame_size.w - 1 - corner
+    };
+}
+
+// One byte per pixel on color watches, one bit on the others
+static inline void mock_frame_buffer_set(int x, int y) {
+#if defined(PBL_COLOR)
+    s_mock_frame_buffer[y][x] = 0xFF;
+#else
+    s_mock_frame_buffer[y][x / 8] |= 1 << (x % 8);
+#endif
+}
+static inline bool mock_frame_buffer_get(int x, int y) {
+#if defined(PBL_COLOR)
+    return s_mock_frame_buffer[y][x] != 0;
+#else
+    return s_mock_frame_buffer[y][x / 8] & (1 << (x % 8));
+#endif
+}
+
+static inline GRect layer_convert_rect_to_screen(const Layer *layer, GRect rect) { (void)layer; return rect; }
