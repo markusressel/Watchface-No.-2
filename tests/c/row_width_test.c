@@ -301,13 +301,29 @@ void test_time_fits(void) {
     }
 }
 
-// The "1" is narrow. The time must not change its size when it appears.
+// The "1" is narrow. The time must not change its size or its width when it appears.
 void test_time_size_does_not_depend_on_the_digits(void) {
     Layer *container = create_time_layer(builder_for(SMALL.width, SMALL.time_height));
     DottedTextLayer *layer = time_text(container);
     const float dot_width = dotted_text_layer_get_dot_width(layer);
     dotted_text_layer_set_text(layer, "11:11");
     TEST_ASSERT_EQUAL_FLOAT(dot_width, dotted_text_layer_get_dot_width(layer));
+    const int narrow_width = dotted_text_layer_get_content_width(layer);
+    dotted_text_layer_set_text(layer, "20:48");
+    TEST_ASSERT_EQUAL_INT(narrow_width, dotted_text_layer_get_content_width(layer));
+
+    // The "1" is in the middle of its space
+    dotted_text_layer_set_text(layer, "1");
+    layer_set_frame(layer, GRect(0, 0, dotted_text_layer_get_content_width(layer), SMALL.time_height));
+    reset_graphics_fill_rect_calls();
+    update_proc(layer, NULL);
+    int left = SMALL.width, right = 0;
+    for (int i = 0; i < get_graphics_fill_rect_call_count(); i++) {
+        const GRect dot = get_graphics_fill_rect_calls()[i].rect;
+        if (dot.origin.x < left) left = dot.origin.x;
+        if (dot.origin.x + dot.size.w > right) right = dot.origin.x + dot.size.w;
+    }
+    TEST_ASSERT_INT_WITHIN(1, left, dotted_text_layer_get_content_width(layer) - right);
     destroy_time_layer(container);
 }
 

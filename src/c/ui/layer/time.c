@@ -224,6 +224,9 @@ static void create_dotted_text(Layer *container, TimeLayerData *data, const GSiz
         8, DOTTED_TEXT_OFFSET_UNIT_PIXELS
     );
 
+    // The time and the line of the seconds would move otherwise
+    dotted_text_layer_set_equal_digit_widths(time_layer, true);
+
     if (clay_get_settings()->DotAutoScale) {
         dotted_text_layer_set_auto_scale(time_layer, true);
     } else {

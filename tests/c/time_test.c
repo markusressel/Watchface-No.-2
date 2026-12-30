@@ -29,6 +29,7 @@ void dotted_text_layer_set_scale_factor(DottedTextLayer *dotted_text_layer, floa
 void dotted_text_layer_set_custom_metrics(DottedTextLayer *dotted_text_layer, int w, int h, int gh, int gv) {}
 void dotted_text_layer_set_character_offset(DottedTextLayer *dotted_text_layer, int val, DottedTextOffsetUnit unit) {}
 bool dotted_text_layer_fit_width(DottedTextLayer *dotted_text_layer) { return true; }
+void dotted_text_layer_set_equal_digit_widths(DottedTextLayer *dotted_text_layer, bool enabled) {}
 float dotted_text_layer_get_dot_width(const DottedTextLayer *dotted_text_layer) { return 7; }
 int dotted_text_layer_get_content_width(DottedTextLayer *dotted_text_layer) { return 100; }
 void dotted_text_layer_destroy(DottedTextLayer *dotted_text_layer) { free(dotted_text_layer); }

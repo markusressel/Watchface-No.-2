@@ -55,6 +55,17 @@ static int narrowest_character_offset(const DottedTextLayerData *data, const Dot
     return (int) dots->gap_horizontal + (dot_width + 2) / 3;
 }
 
+// Space that a character takes, which can be wider than its dots
+static int character_cell_width(
+    const DottedTextLayerData *data, const char character, const int digit_width, const DotMetrics *dots
+) {
+    const bool is_digit = character >= '0' && character <= '9';
+    return pixel_matrix_drawer_char_pixel_width(
+        data->equal_digit_widths && is_digit ? '0' : character, digit_width,
+        (int) dots->dot_width, (int) dots->gap_horizontal
+    );
+}
+
 static TextMetrics measure_text(const DottedTextLayerData *data, const int available_height) {
     TextMetrics metrics = {
         .dots = scale_dots(data, available_height),
@@ -75,10 +86,7 @@ static TextMetrics measure_text(const DottedTextLayerData *data, const int avail
 
     const unsigned int length = data->text ? strlen(data->text) : 0;
     for (unsigned int i = 0; i < length; i++) {
-        metrics.text_width += (float) pixel_matrix_drawer_char_pixel_width(
-            data->text[i], metrics.digit_width,
-            (int) metrics.dots.dot_width, (int) metrics.dots.gap_horizontal
-        );
+        metrics.text_width += (float) character_cell_width(data, data->text[i], metrics.digit_width, &metrics.dots);
         if (i + 1 < length) {
             metrics.text_width += metrics.character_offset;
         }
@@ -125,9 +133,13 @@ static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
     for (unsigned int i = 0; i < length; i++) {
         char current_character = data->text[i];
 
-        current_start_x += (float) pixel_matrix_drawer_draw_char(
+        const int cell_width = character_cell_width(data, current_character, metrics.digit_width, dots);
+        const int width = pixel_matrix_drawer_char_pixel_width(
+            current_character, metrics.digit_width, (int) dots->dot_width, (int) dots->gap_horizontal
+        );
+        pixel_matrix_drawer_draw_char(
             ctx,
-            current_start_x, start_y,
+            current_start_x + (float) ((cell_width - width) / 2), start_y,
             current_character,
             data->text_color,
             dots->dot_width, dots->dot_height,
@@ -135,6 +147,7 @@ static void update_proc(DottedTextLayer *dotted_text_layer, GContext *ctx) {
             false,
             metrics.digit_width
         );
+        current_start_x += (float) cell_width;
         if (i + 1 < length) {
             current_start_x += metrics.character_offset;
         }
@@ -158,6 +171,7 @@ DottedTextLayer *dotted_text_layer_create(GRect bounds) {
     data->fit_character_offset = 0;
     data->auto_scale = true;
     data->use_custom_metrics = false;
+    data->equal_digit_widths = false;
     data->custom_dot_width = 0;
     data->custom_dot_height = 0;
     data->custom_gap_horizontal = 0;
@@ -345,6 +359,16 @@ void dotted_text_layer_set_custom_metrics(
     data->custom_dot_height = dot_height;
     data->custom_gap_horizontal = gap_horizontal;
     data->custom_gap_vertical = gap_vertical;
+    layer_mark_dirty(dotted_text_layer);
+}
+
+void dotted_text_layer_set_equal_digit_widths(DottedTextLayer *dotted_text_layer, const bool enabled) {
+    if (!dotted_text_layer) {
+        APP_LOG(APP_LOG_LEVEL_ERROR, "DottedTextLayer is NULL!");
+        return;
+    }
+
+    get_layer_data(dotted_text_layer)->equal_digit_widths = enabled;
     layer_mark_dirty(dotted_text_layer);
 }
 

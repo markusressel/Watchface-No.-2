@@ -54,6 +54,7 @@ typedef struct DottedTextLayerData {
     bool character_offset_overridden: 1;
     bool auto_scale: 1;
     bool use_custom_metrics: 1;
+    bool equal_digit_widths: 1;
 } __attribute__((__packed__)) DottedTextLayerData;
 
 
@@ -117,6 +118,9 @@ void dotted_text_layer_set_custom_metrics(
     int gap_horizontal,
     int gap_vertical
 );
+
+// Gives the narrow "1" as much space as the other digits, so that the text doesn't move when its digits change.
+void dotted_text_layer_set_equal_digit_widths(DottedTextLayer *dotted_text_layer, bool enabled);
 
 // Calculate the total width of the current text content in pixels,
 // considering current scale and metrics.
