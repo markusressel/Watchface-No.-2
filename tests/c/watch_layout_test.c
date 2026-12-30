@@ -251,10 +251,16 @@ void test_seconds_line_is_grouped_with_the_time(void) {
             build_layout_from_settings(&s_settings);
             compute_auto_rows(watch_layout_get_layout(), screen_height, &metrics);
             TEST_ASSERT_EQUAL_INT(0, watch_layout_get_seconds_height());
+            const int graph_height = metrics.heights[0];
 
             s_settings.ShowSeconds = true;
             build_layout_from_settings(&s_settings);
             compute_auto_rows(watch_layout_get_layout(), screen_height, &metrics);
+            TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(graph_height, metrics.heights[0], "the graph is higher with the seconds");
+#if defined(PBL_ROUND) || defined(PBL_PLATFORM_EMERY)
+            const bool is_default = rows == (screen_height == 260 ? 5 : 6) && percent == (screen_height == 260 ? 120 : 130);
+            if (is_default) TEST_ASSERT_EQUAL_INT(graph_height, metrics.heights[0]);
+#endif
             const int line_height = watch_layout_get_seconds_height() - SECONDS_LINE_GAP;
             TEST_ASSERT_GREATER_THAN_INT(0, line_height);
             TEST_ASSERT_EQUAL_INT(0, (metrics.heights[2] - watch_layout_get_seconds_height()) % 5);
