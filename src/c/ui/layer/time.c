@@ -131,7 +131,7 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
     } else {
         layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
     }
-    if (tick_listener_shows_seconds()) {
+    if (seconds_height > 0 && tick_listener_shows_seconds()) {
         // Right below the digits, which can be smaller than the row
         const int digits_bottom = time_font_centered_y(bounds.size.h, digit_height) + digit_height;
         draw_seconds(ctx, data->seconds, GRect(

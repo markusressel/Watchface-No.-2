@@ -129,6 +129,25 @@ export default function (minified) {
         showIf(messageKey, function (current) { return current !== value; }, items);
     }
 
+    // Only while one of the rings shows the step goal
+    function showStepGoal() {
+        var stepGoal = clayConfig.getItemByMessageKey('StepGoal');
+        var rings = ['DotRing', 'DotRing2', 'DotRing3'].map(function (messageKey) {
+            return clayConfig.getItemByMessageKey(messageKey);
+        }).filter(Boolean);
+        if (!stepGoal || rings.length === 0) {
+            return;
+        }
+
+        function update() {
+            var isUsed = rings.some(function (ring) { return String(ring.get()) === '2'; });
+            stepGoal[isUsed ? 'show' : 'hide']();
+        }
+
+        rings.forEach(function (ring) { ring.on('change', update); });
+        update();
+    }
+
     // The page is long, so the button stays visible at the bottom of the screen. It reaches a bit below it, as browsers
     // round the position and would show a line of the content there.
     function keepVisible(item) {
@@ -345,7 +364,7 @@ export default function (minified) {
             clayConfig.getItemByMessageKey('ThemeContrast'),
             clayConfig.getItemByMessageKey('ThemeIntensity')
         ]);
-        showOnlyFor('DotRing', '2', [clayConfig.getItemByMessageKey('StepGoal')]);
+        showStepGoal();
         showOnlyFor('ShowWeekdayAbbreviation', 'true', [
             clayConfig.getItemByMessageKey('WeekdayAbbreviationUppercase')
         ]);

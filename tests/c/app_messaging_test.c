@@ -81,6 +81,8 @@ uint32_t MESSAGE_KEY_WEATHER_TEMP_FORECAST_ENCODED = 106;
 uint32_t MESSAGE_KEY_WEATHER_RAIN_FORECAST_MM_X10_ENCODED = 107;
 uint32_t MESSAGE_KEY_WEATHER_FORECAST_START_TS = 108;
 uint32_t MESSAGE_KEY_DotRing = 901;
+uint32_t MESSAGE_KEY_DotRing2 = 921;
+uint32_t MESSAGE_KEY_DotRing3 = 922;
 uint32_t MESSAGE_KEY_StepGoal = 902;
 uint32_t MESSAGE_KEY_ShowAmPm = 903;
 uint32_t MESSAGE_KEY_DateFormat = 904;
@@ -356,6 +358,8 @@ static const struct {
     CONFIG_KEY(ComplicationTextColor),
     CONFIG_KEY(WeatherUseSimulation),
     CONFIG_KEY(DotRing),
+    CONFIG_KEY(DotRing2),
+    CONFIG_KEY(DotRing3),
     CONFIG_KEY(StepGoal),
     CONFIG_KEY(ShowAmPm),
     CONFIG_KEY(DateFormat),

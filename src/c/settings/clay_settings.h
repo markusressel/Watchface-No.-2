@@ -8,7 +8,7 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 35
+#define SETTINGS_VERSION 36
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
@@ -20,7 +20,11 @@ typedef enum DotRingContent {
     DOT_RING_OFF = 0,
     DOT_RING_BATTERY = 1,
     DOT_RING_STEPS = 2, // progress to the step goal
+    DOT_RING_SECONDS = 3,
 } DotRingContent;
+
+// Part of the stored settings: bump SETTINGS_VERSION when changing it.
+#define DOT_RING_MAX_COUNT 3
 
 // Order of the day and the month
 typedef enum DateFormat {
@@ -104,7 +108,7 @@ typedef struct ClaySettings {
     uint8_t SliderWeatherForecastPreviewHoursCount;
     uint8_t WeatherUpdateIntervalMinutes;
     char ThemeValue[10];
-    uint8_t DotRing; // DotRingContent
+    uint8_t DotRings[DOT_RING_MAX_COUNT]; // DotRingContent of each ring, from the rim to the center
     uint16_t StepGoal;
     uint8_t DateFormat; // DateFormat
     uint8_t TemperatureUnit; // TemperatureUnit
