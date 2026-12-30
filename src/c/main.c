@@ -11,6 +11,7 @@
 #include "system/backlight.h"
 #include "weather/weather_data.h"
 #include "ui/window.h"
+#include "ui/launch_animation.h"
 
 // Main Window
 static Window *s_main_window;
@@ -48,11 +49,13 @@ static void init() {
 
     // Show the Window on the watch, with animated=true
     window_stack_push(s_main_window, true);
+    launch_animation_init(s_main_window);
 }
 
 // deinitializes the watchface
 static void deinit() {
     backlight_keep_on(false);
+    launch_animation_deinit();
     deinit_weather_data();
 
     ui_state_deinit();

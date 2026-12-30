@@ -7,6 +7,7 @@
 #include "../../system/tick_listener.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../launch_animation.h"
 #include "../watch_layout.h"
 #include "../graphics/dot_metrics.h"
 #include "../graphics/pixel_matrix_drawer.h"
@@ -87,7 +88,7 @@ static void draw_seconds(GContext *ctx, const int seconds, const GRect line) {
     const int count = (line.size.w + 1) / (dot_width + 1);
     // Whole dots rarely add up to the width of the time. The first ones are a pixel wider then, which is hard to see.
     const int wider_dots = line.size.w + 1 - count * (dot_width + 1);
-    const int filled_right = line.origin.x + line.size.w * seconds / 59;
+    const int filled_right = line.origin.x + launch_animation_fill(line.size.w * seconds / 59);
 
     int x = line.origin.x;
     for (int i = 0; i < count; i++) {

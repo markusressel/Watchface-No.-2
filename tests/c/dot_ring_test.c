@@ -37,6 +37,7 @@ bool tick_listener_shows_seconds() { return s_shows_seconds; }
 static time_t mock_time(time_t *t) { return 1798483533; } // 33 seconds after a full minute
 #define time mock_time
 #endif
+#include "launch_animation_mock.h"
 #include "../../src/c/ui/layer/dot_ring.c"
 #undef time
 

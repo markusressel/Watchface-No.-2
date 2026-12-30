@@ -9,6 +9,7 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../launch_animation.h"
 
 #define FORECAST_POINTS_PER_HOUR 4
 #define NUM_GRAPH_SERIES 2
@@ -101,6 +102,13 @@ static void update_proc(Layer *layer, GContext *ctx) {
     }
 
     graph_instance_draw(&data->forecast_graph, ctx, bounds);
+
+    // The graph appears along its time axis
+    const int visible_width = launch_animation_fill(bounds.size.w);
+    if (visible_width < bounds.size.w) {
+        graphics_context_set_fill_color(ctx, theme_get_theme()->BackgroundColor);
+        graphics_fill_rect(ctx, GRect(visible_width, 0, bounds.size.w - visible_width, bounds.size.h), 0, GCornerNone);
+    }
 }
 
 void update_weather_forecast() {

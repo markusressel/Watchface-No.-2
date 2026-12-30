@@ -35,6 +35,7 @@ Layer* layer_factory_create_custom_layer_with_data(LayerBuilder builder, LayerUp
 #include "../../src/c/ui/graphics/graph_utils.h"
 #include "../../src/c/ui/graphics/graph_utils.c"
 
+#include "launch_animation_mock.h"
 #include "../../src/c/ui/layer/weather_forecast.c"
 
 void setUp(void) {
@@ -73,6 +74,19 @@ void test_weather_forecast_update_proc_with_data(void) {
     
     // Verified it doesn't crash
     
+    destroy_weather_forecast_layer(layer);
+}
+
+void test_weather_forecast_appears_from_the_left(void) {
+    Layer *layer = create_weather_forecast_layer((LayerBuilder) {.bounds = GRect(0, 0, 144, 40)});
+    s_mock_filled_percent = 25;
+    update_proc(layer, NULL);
+    s_mock_filled_percent = 100;
+    // The layer has the bounds of the mock
+    const GRect cover = get_graphics_fill_rect_calls()[get_graphics_fill_rect_call_count() - 1].rect;
+    TEST_ASSERT_EQUAL_INT(36, cover.origin.x);
+    TEST_ASSERT_EQUAL_INT(108, cover.size.w);
+    TEST_ASSERT_EQUAL_INT(168, cover.size.h);
     destroy_weather_forecast_layer(layer);
 }
 
@@ -169,6 +183,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_weather_forecast_layer_create_destroy);
     RUN_TEST(test_weather_forecast_update_proc_with_data);
+    RUN_TEST(test_weather_forecast_appears_from_the_left);
     RUN_TEST(test_weather_forecast_tick_update);
     RUN_TEST(test_weather_forecast_destroy_null);
     RUN_TEST(test_weather_forecast_layer_create_fail);

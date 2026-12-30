@@ -37,6 +37,7 @@ Layer* layer_factory_create_custom_layer(LayerBuilder builder, LayerUpdateProc u
 }
 
 #include "../../src/c/ui/graphics/dot_metrics.c"
+#include "launch_animation_mock.h"
 #include "../../src/c/ui/layer/battery_bar.c"
 
 void setUp(void) {
@@ -109,6 +110,19 @@ void test_battery_bar_no_animation_without_layer(void) {
     s_battery_charging = true;
     update_battery_bar();
     TEST_ASSERT_FALSE(s_mock_animation_exists);
+}
+
+static int count_drawn_rects(Layer *layer);
+
+void test_battery_bar_fills_up(void) {
+    Layer *layer = create_battery_bar_layer((LayerBuilder) {.bounds = GRect(0, 0, 144, 30)});
+    s_current_battery_level = 100;
+    const int full = count_drawn_rects(layer);
+    s_mock_filled_percent = 0;
+    const int empty = count_drawn_rects(layer);
+    s_mock_filled_percent = 100;
+    TEST_ASSERT_LESS_THAN_INT(full, empty);
+    destroy_battery_bar_layer(layer);
 }
 
 static int count_drawn_rects(Layer *layer) {
@@ -197,6 +211,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_battery_bar_layer_create_destroy);
     RUN_TEST(test_battery_bar_update_proc_full);
+    RUN_TEST(test_battery_bar_fills_up);
     RUN_TEST(test_battery_bar_animation_state);
     RUN_TEST(test_battery_bar_no_animation_without_layer);
     RUN_TEST(test_battery_bar_shows_real_level_after_animation);

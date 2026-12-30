@@ -7,6 +7,7 @@
 #include "../../settings/clay_settings.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
+#include "../launch_animation.h"
 
 // Row of the dot matrix that contains the fill level and the tip pole
 #define BATTERY_FILL_ROW 2
@@ -85,7 +86,7 @@ static void battery_update_proc(Layer *layer, GContext *ctx) {
 
     const bool is_low = s_current_battery_level <= settings->LowBatteryThreshold;
     graphics_context_set_fill_color(ctx, is_low ? theme->BatteryLowColor : theme->BatteryFillColor);
-    const int fill_dots = (s_current_battery_level * (column_count - 5)) / 100;
+    const int fill_dots = launch_animation_fill(s_current_battery_level * (column_count - 5) / 100);
     for (int i = 0; i < fill_dots; i++) {
         const GRect dot = GRect(right_x - (i + 2) * step_x, BATTERY_FILL_ROW * step_y, dot_width, dot_height);
         graphics_fill_rect(ctx, dot, 0, GCornerNone);

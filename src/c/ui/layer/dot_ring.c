@@ -5,6 +5,7 @@
 #include "../graphics/rim.h"
 #include "../layer_factory.h"
 #include "../theme.h"
+#include "../launch_animation.h"
 #include "../../settings/dot_rings.h"
 #include "../../system/battery_listener.h"
 #include "../../system/health_listener.h"
@@ -52,6 +53,8 @@ static void draw_ring(GContext *ctx, const GRect bounds, const int ring, const D
         lit_dots = lit_dot_count(level, 100);
         color = level <= settings->LowBatteryThreshold ? theme->BatteryLowColor : theme->BatteryFillColor;
     }
+
+    lit_dots = launch_animation_fill(lit_dots);
 
     // The remaining dots are smaller, which is visible with every theme
     const int dot_size = rim_dot_size(settings->DotWidth, settings->DotAutoScale, settings->DotScaleFactor);
