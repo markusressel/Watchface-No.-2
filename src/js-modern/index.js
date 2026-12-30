@@ -28,29 +28,80 @@ Pebble.addEventListener('webviewclosed', function (e) {
         return;
     }
 
-    let settingsDictionary;
     try {
-        // This also stores the settings in localStorage
-        const settings = config.storeKeepingOthers(() => clay.getSettings(e.response, false));
-        settingsDictionary = Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settings));
+        applySettings(e.response);
     } catch (error) {
         logger.error('Could not read the settings of the config page: ' + error);
-        return;
+    }
+});
+
+// The config page sends every change while it is open, see startLiveUpdates() in custom-clay.js. Older versions of the
+// Pebble app never call this.
+Pebble.addEventListener('configmessage', function (e) {
+    const message = e.data || {};
+    if (message.type === 'hello') {
+        e.respond({ok: true});
+    } else if (message.type === 'settings') {
+        try {
+            applySettings(JSON.stringify(message.settings), true);
+            e.respond({ok: true});
+        } catch (error) {
+            logger.error('Could not apply the change of the config page: ' + error);
+            e.respond({error: String(error)});
+        }
+    } else {
+        e.respond({error: 'Unknown message type: ' + message.type});
+    }
+});
+
+/**
+ * Stores the settings of the config page, sends them to the watch and refreshes what depends on them.
+ * @param {string} response - The settings as JSON, serialized by Clay.
+ * @param {boolean} [onlyChanges] - Whether to leave the weather and the complications alone if no setting of them has
+ * changed. Otherwise every single change on the page would download the weather.
+ * @returns {void}
+ */
+function applySettings(response, onlyChanges = false) {
+    const previousSettings = config.getClaySettings().toJSON();
+    // This also stores the settings in localStorage
+    const settings = config.storeKeepingOthers(() => clay.getSettings(response, false));
+    const settingsDictionary = Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settings));
+    const clearWeather = config.consumeClearWeatherCacheRequest();
+    const changedKeys = config.getChangedKeys(previousSettings, config.getClaySettings().toJSON());
+
+    if (!onlyChanges || changedKeys.some(config.isComplicationSetting)) {
+        complications.start();
     }
 
-    complications.start();
-
-    const clearWeather = config.consumeClearWeatherCacheRequest();
-
-    sendSettingsToWatch(settingsDictionary, function () {
+    const refreshWeather = !onlyChanges || changedKeys.some(config.isWeatherSetting);
+    sendLatestSettingsToWatch(settingsDictionary, function () {
         if (clearWeather) {
             logger.info("ClearWeatherCache flag detected, clearing weather data.");
             weather.clearWeatherData(() => weather.getWeather());
-        } else {
+        } else if (refreshWeather) {
             weather.getWeather();
         }
     });
-});
+}
+
+// The settings that wait until the watch has received the previous ones
+let nextSettings = null;
+
+/**
+ * Sends settings to the watch. While it is still busy with earlier ones, only the latest settings are kept for later:
+ * changes on the config page can come faster than the watch receives them.
+ * @param {object} settingsDictionary - The message with the settings.
+ * @param {function(): void} onDone - Called after the message, or a later one that replaced it, was received or failed.
+ * @returns {void}
+ */
+function sendLatestSettingsToWatch(settingsDictionary, onDone) {
+    if (isSendingSettings) {
+        const callbacks = nextSettings ? nextSettings.callbacks : [];
+        nextSettings = {settingsDictionary, callbacks: callbacks.concat(onDone)};
+        return;
+    }
+    sendSettingsToWatch(settingsDictionary, onDone);
+}
 
 // Whether settings have been sent since the launch, so the ones of an earlier launch don't have to be sent again
 let hasSentSettings = false;
@@ -74,6 +125,11 @@ function sendSettingsToWatch(settingsDictionary, onDone = () => {}) {
             isSendingSettings = false;
             Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, !received);
             onDone();
+            if (nextSettings) {
+                const {settingsDictionary: latestSettings, callbacks} = nextSettings;
+                nextSettings = null;
+                sendSettingsToWatch(latestSettings, () => callbacks.forEach(callback => callback()));
+            }
         }
     );
 }

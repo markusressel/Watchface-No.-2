@@ -121,6 +121,9 @@ Fine-tune the character style:
 * **Dot Dimension**: Customizable dot width and dot height (1 to 5 pixels).
 * **Gap Spacing**: Configurable vertical and horizontal gaps between dots.
 
+### Live Settings
+* Every change on the settings page shows on your watch **right away**, without saving. This needs version 2.0.0 or later of the Pebble app, older versions apply all changes when you save.
+
 ### Colors & Themes
 * **Light Theme**: Black dots on white background.
 * **Dark Theme**: White dots on black background.

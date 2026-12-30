@@ -176,6 +176,69 @@ describe('index.js webviewclosed', () => {
         expect(pendingMessages).toHaveLength(0);
     });
 
+    describe('configmessage', () => {
+        const send = data => {
+            const respond = jest.fn();
+            trigger('configmessage', {data, respond});
+            expect(respond).toHaveBeenCalledTimes(1);
+            return respond.mock.calls[0][0];
+        };
+        const change = changes => send({type: 'settings', settings: {...SETTINGS, ...changes}});
+
+        beforeEach(() => {
+            store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        });
+
+        test('tells the page that changes are sent right away', () => {
+            expect(send({type: 'hello'})).toEqual({ok: true});
+            expect(pendingMessages).toHaveLength(0);
+        });
+
+        test('stores a change and sends it, without downloading the weather', async () => {
+            expect(change({Theme: {value: 'LIGHT'}})).toEqual({ok: true});
+            expect(JSON.parse(store[SETTINGS_KEY])).toEqual({...STORED_SETTINGS, Theme: 'LIGHT'});
+            expect((await acknowledge())['Theme:0']).toBe('LIGHT');
+            expect(pendingMessages).toHaveLength(0);
+            expect(requestedUrls).toHaveLength(0);
+        });
+
+        test('only sends the latest of several fast changes', async () => {
+            ['LIGHT', 'OCEAN_L', 'OCEAN_D', 'NEON_D'].forEach(theme => change({Theme: {value: theme}}));
+            expect(pendingMessages).toHaveLength(1);
+            expect((await acknowledge())['Theme:0']).toBe('LIGHT');
+            expect(pendingMessages).toHaveLength(1);
+            expect((await acknowledge())['Theme:0']).toBe('NEON_D');
+            expect(pendingMessages).toHaveLength(0);
+            expect(store['settings-undelivered']).toBe('false');
+        });
+
+        test('refreshes the weather if a setting of it changed, also for a replaced change', async () => {
+            change({Theme: {value: 'LIGHT'}});
+            change({SliderWeatherForecastPreviewHoursCount: {value: 6}});
+            change({SliderWeatherForecastPreviewHoursCount: {value: 6}, Theme: {value: 'LIGHT'}});
+            await acknowledge();
+            await acknowledge();
+            expect(requestedUrls).toHaveLength(1);
+            expect(isWeather(await acknowledge())).toBe(true);
+        });
+
+        test('clears the weather only once', async () => {
+            change({ClearWeatherCache: {value: true}});
+            await acknowledge();
+            expect((await acknowledge()).WEATHER_FORECAST_START_TS).toBe(0);
+            expect(isWeather(await acknowledge())).toBe(true);
+            change({ClearWeatherCache: {value: false}});
+            expect(isWeather(await acknowledge())).toBe(false);
+            expect(pendingMessages).toHaveLength(0);
+        });
+
+        test.each([[undefined], [null], [{type: 'other'}], [{type: 'settings'}]])('rejects %p', data => {
+            expect(send(data).error).toBeTruthy();
+            expect(JSON.parse(store[SETTINGS_KEY])).toEqual(STORED_SETTINGS);
+            expect(pendingMessages).toHaveLength(0);
+        });
+    });
+
     test('refreshes the weather even if the watch rejects the settings', async () => {
         save(SETTINGS);
         await flushPromises();

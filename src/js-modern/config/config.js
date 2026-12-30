@@ -99,6 +99,35 @@ export function withoutPhoneOnlySettings(settings) {
 }
 
 /**
+ * Returns the settings that differ.
+ * @param {object} previousSettings - All settings by message key.
+ * @param {object} settings - All settings by message key.
+ * @returns {string[]} The message keys.
+ */
+export function getChangedKeys(previousSettings, settings) {
+    return Object.keys(settings).filter(key => String(settings[key]) !== String(previousSettings[key]));
+}
+
+/**
+ * Tells whether the phone has to subscribe to other readings when the setting changes.
+ * @param {string} key - The message key.
+ * @returns {boolean}
+ */
+export function isComplicationSetting(key) {
+    return /^(Row\d|LayoutRowCount$)/.test(key);
+}
+
+/**
+ * Tells whether the weather sent to the watch depends on the setting. The watch requests missing weather itself when a
+ * row starts to show it.
+ * @param {string} key - The message key.
+ * @returns {boolean}
+ */
+export function isWeatherSetting(key) {
+    return ['WeatherUseSimulation', 'WeatherUseApparentTemp', 'SliderWeatherForecastPreviewHoursCount'].includes(key);
+}
+
+/**
  * Loads the raw dictionary data from the persistence.
  * Use getClaySettings() to get a wrapper object that exposes all available settings.
  *

@@ -30,10 +30,11 @@ function getSerializedFunction(minify) {
  * Runs the serialized function in an empty global scope, like the webview does.
  * @param {string} source
  * @param {object} items - The config page items by id.
+ * @param {object} [Pebble] - The API that the Pebble app gives to the page.
  * @returns {{sandbox: object, components: string[]}}
  */
-function runInWebview(source, items) {
-    const sandbox = {alert: jest.fn(), console: {error: jest.fn()}};
+function runInWebview(source, items, Pebble) {
+    const sandbox = {alert: jest.fn(), console: {error: jest.fn()}, ...(Pebble && {Pebble})};
     const components = [];
     const clayConfig = {
         EVENTS: {AFTER_BUILD: 'AFTER_BUILD'},
@@ -42,6 +43,11 @@ function runInWebview(source, items) {
         getItemById: id => items[id],
         getItemByMessageKey: key => items[key],
         getItemsByGroup: group => items[group] || [],
+        getItemsByType: type => [items[type] || createItem('')],
+        getAllItems: () => Object.values(items),
+        serialize: () => Object.fromEntries(
+            Object.values(items).filter(item => item.messageKey).map(item => [item.messageKey, {value: item.get()}])
+        ),
     };
     const customFn = vm.runInNewContext('(' + source + ')', sandbox);
     customFn.call(clayConfig, {_: {}, $: {}, HTML: {}});
@@ -54,10 +60,11 @@ function runInWebview(source, items) {
  * @returns {object}
  */
 const createItem = value => {
-    const item = {value, visible: true, listeners: []};
+    const item = {value, visible: true, listeners: [], $element: {set: jest.fn()}};
     item.get = () => item.value;
     item.show = () => { item.visible = true; };
     item.hide = () => { item.visible = false; };
+    item.set = newValue => item.change(newValue);
     item.on = (event, callback) => item.listeners.push(callback);
     item.change = newValue => {
         item.value = newValue;
@@ -172,6 +179,125 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
 
         expect(sandbox.console.error).toHaveBeenCalledTimes(1);
         expect(sandbox.alert).toHaveBeenCalledWith('Failed to queue cache clear: broken');
+    });
+
+    describe('live updates', () => {
+        const flushPromises = () => new Promise(resolve => setImmediate(resolve));
+        let items, sent, page, onReady;
+
+        beforeEach(() => {
+            sent = [];
+            const withKey = (messageKey, value) => Object.assign(createItem(value), {messageKey});
+            items = {
+                Theme: withKey('Theme', 'LIGHT'),
+                ShowYear: withKey('ShowYear', false),
+                hidden_clear_cache: withKey('ClearWeatherCache', false),
+                clear_weather_cache_button: createItem('Clear'),
+                submit: createItem('Save Settings'),
+            };
+        });
+
+        const open = () => {
+            page = runInWebview(source, items, {
+                addEventListener: (type, callback) => { onReady = callback; },
+                sendMessage: (target, message) => new Promise((resolve, reject) => {
+                    sent.push({target, message: JSON.parse(JSON.stringify(message)), resolve, reject});
+                }),
+            });
+        };
+        const reply = async (answer = {ok: true}) => {
+            const {target, message, resolve} = sent.shift();
+            expect(target).toBe('pkjs');
+            resolve(answer);
+            await flushPromises();
+            return message;
+        };
+        const connect = async () => {
+            open();
+            onReady({target: 'plugin'});
+            expect(sent).toHaveLength(0);
+            onReady({target: 'pkjs'});
+            expect(await reply()).toEqual({type: 'hello'});
+        };
+
+        test('keeps the button visible, and works without the API of the app', () => {
+            runInWebview(source, items);
+            expect(items.submit.$element.set).toHaveBeenCalledWith(expect.objectContaining({$position: 'sticky'}));
+            items.Theme.change('DARK');
+            expect(items.submit.value).toBe('Save Settings');
+        });
+
+        test('sends a change right away', async () => {
+            await connect();
+            expect(items.submit.value).toBe('Done');
+            expect(sent).toHaveLength(0);
+            items.Theme.change('DARK');
+            const {type, settings} = await reply();
+            expect(type).toBe('settings');
+            expect(settings.Theme).toEqual({value: 'DARK'});
+            expect(sent).toHaveLength(0);
+        });
+
+        test('sends changes made before the connection', async () => {
+            open();
+            items.Theme.change('DARK');
+            expect(sent).toHaveLength(0);
+            onReady({target: 'pkjs'});
+            await reply();
+            expect((await reply()).settings.Theme.value).toBe('DARK');
+        });
+
+        test('sends one message at a time, with all changes in the meantime', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            items.Theme.change('OCEAN_D');
+            items.ShowYear.change(true);
+            expect(sent).toHaveLength(1);
+            await reply();
+            expect(sent).toHaveLength(1);
+            const {settings} = await reply();
+            expect(settings.Theme.value).toBe('OCEAN_D');
+            expect(settings.ShowYear.value).toBe(true);
+            expect(sent).toHaveLength(0);
+        });
+
+        test('sends nothing if the value is the same again', async () => {
+            await connect();
+            items.Theme.change('LIGHT');
+            expect(sent).toHaveLength(0);
+        });
+
+        test('clears the weather once', async () => {
+            await connect();
+            items.clear_weather_cache_button.change();
+            expect((await reply()).settings.ClearWeatherCache.value).toBe(true);
+            expect(items.hidden_clear_cache.value).toBe(false);
+            expect((await reply()).settings.ClearWeatherCache.value).toBe(false);
+            expect(sent).toHaveLength(0);
+        });
+
+        test('offers the save button again after an error, until the connection is back', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            await reply({error: 'did not answer'});
+            expect(items.submit.value).toBe('Save Settings');
+            items.ShowYear.change(true);
+            expect(sent).toHaveLength(0);
+
+            onReady({target: 'pkjs'});
+            await reply();
+            expect(items.submit.value).toBe('Done');
+            const {settings} = await reply();
+            expect([settings.Theme.value, settings.ShowYear.value]).toEqual(['DARK', true]);
+        });
+
+        test('stays with the save button if index.js does not know the message', async () => {
+            open();
+            onReady({target: 'pkjs'});
+            await reply({error: 'no configmessage listener registered'});
+            expect(items.submit.value).toBe('Save Settings');
+            expect(page.sandbox.console.error).toHaveBeenCalledTimes(1);
+        });
     });
 
     test('survives being inserted with String.replace()', () => {
