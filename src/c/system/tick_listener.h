@@ -6,3 +6,6 @@ void register_tick_listener();
 
 // unregister the tick listener
 void unregister_tick_listener();
+
+// Whether the seconds are visible at the moment, see ClaySettings.ShowSeconds
+bool tick_listener_shows_seconds();

@@ -25,6 +25,9 @@ void weather_forecast_tick_update() { s_weather_forecast_tick_count++; }
 #include "../../src/c/system/tick_listener.c"
 
 void setUp(void) {
+    s_shows_seconds = false;
+    s_hide_seconds_timer = NULL;
+    s_mock_tap_handler = NULL;
     registered = false;
     s_tick_handler = NULL;
     s_tick_units = 0;
@@ -39,7 +42,7 @@ void tearDown(void) {
 }
 
 void test_register_tick_listener_minutes(void) {
-    s_settings.ShowSeconds = false;
+    s_settings.ShowSeconds = SECONDS_OFF;
     register_tick_listener();
 
     TEST_ASSERT_TRUE(registered);
@@ -48,12 +51,42 @@ void test_register_tick_listener_minutes(void) {
 }
 
 void test_register_tick_listener_seconds(void) {
-    s_settings.ShowSeconds = true;
+    s_settings.ShowSeconds = SECONDS_ALWAYS;
     register_tick_listener();
 
     TEST_ASSERT_TRUE(registered);
     TEST_ASSERT_NOT_NULL(s_tick_handler);
     TEST_ASSERT_EQUAL(SECOND_UNIT, s_tick_units);
+    TEST_ASSERT_TRUE(tick_listener_shows_seconds());
+    TEST_ASSERT_NULL(s_mock_tap_handler);
+}
+
+void test_seconds_are_shown_for_a_while_after_a_movement(void) {
+    s_settings.ShowSeconds = SECONDS_ON_MOVEMENT;
+    register_tick_listener();
+    TEST_ASSERT_TRUE(tick_listener_shows_seconds()); // after the launch
+    TEST_ASSERT_EQUAL(SECOND_UNIT, s_tick_units);
+    TEST_ASSERT_EQUAL_UINT32(SECONDS_DURATION_MS, s_mock_timer_timeout_ms);
+
+    s_update_time_count = 0;
+    mock_timer_fire();
+    TEST_ASSERT_FALSE(tick_listener_shows_seconds());
+    TEST_ASSERT_EQUAL(MINUTE_UNIT, s_tick_units);
+    TEST_ASSERT_EQUAL_INT(1, s_update_time_count);
+
+    s_mock_tap_handler(ACCEL_AXIS_X, 1);
+    TEST_ASSERT_TRUE(tick_listener_shows_seconds());
+    TEST_ASSERT_EQUAL(SECOND_UNIT, s_tick_units);
+    TEST_ASSERT_EQUAL_INT(2, s_update_time_count);
+
+    s_mock_tap_handler(ACCEL_AXIS_X, 1); // only extends the time
+    TEST_ASSERT_EQUAL_INT(2, s_update_time_count);
+    TEST_ASSERT_NOT_NULL(s_hide_seconds_timer);
+
+    unregister_tick_listener();
+    TEST_ASSERT_FALSE(tick_listener_shows_seconds());
+    TEST_ASSERT_NULL(s_hide_seconds_timer);
+    TEST_ASSERT_NULL(s_mock_tap_handler);
 }
 
 void test_unregister_tick_listener(void) {
@@ -78,7 +111,7 @@ void test_tick_handler_callback_minute(void) {
 }
 
 void test_tick_handler_updates_weather_only_when_the_minute_changes(void) {
-    s_settings.ShowSeconds = true;
+    s_settings.ShowSeconds = SECONDS_ALWAYS;
     register_tick_listener();
 
     struct tm dummy_time = {0};
@@ -118,6 +151,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_register_tick_listener_minutes);
     RUN_TEST(test_register_tick_listener_seconds);
+    RUN_TEST(test_seconds_are_shown_for_a_while_after_a_movement);
     RUN_TEST(test_unregister_tick_listener);
     RUN_TEST(test_tick_handler_callback_minute);
     RUN_TEST(test_tick_handler_updates_weather_only_when_the_minute_changes);

@@ -74,7 +74,7 @@ static int pixel_row_height_for_scale(WidgetId widget, float scale_factor) {
 
 // The dots of the line have the height of those in the standard rows
 static void set_seconds_height(const int dot_height) {
-    s_seconds_height = clay_get_settings()->ShowSeconds ? SECONDS_LINE_GAP + dot_height : 0;
+    s_seconds_height = clay_get_settings()->ShowSeconds != SECONDS_OFF ? SECONDS_LINE_GAP + dot_height : 0;
 }
 
 static int layout_row_gap_count(const WatchLayout *layout) {

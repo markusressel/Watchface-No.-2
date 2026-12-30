@@ -829,6 +829,13 @@ static inline void mock_timer_fire() {
     s_mock_timer_callback(NULL);
 }
 
+// AccelTapService mocks
+typedef enum { ACCEL_AXIS_X = 0, ACCEL_AXIS_Y = 1, ACCEL_AXIS_Z = 2 } AccelAxisType;
+typedef void (*AccelTapHandler)(AccelAxisType axis, int32_t direction);
+static AccelTapHandler s_mock_tap_handler = NULL;
+static inline void accel_tap_service_subscribe(AccelTapHandler handler) { s_mock_tap_handler = handler; }
+static inline void accel_tap_service_unsubscribe(void) { s_mock_tap_handler = NULL; }
+
 // Graphics mocks for pixel_matrix_drawer and graph_utils
 typedef uint8_t GCorners;
 #define GCornerNone 0

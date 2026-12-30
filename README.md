@@ -55,7 +55,7 @@ Every widget is highly configurable to suit your information needs:
 
 ### 🕒 Time Widget
 * Supports standard `12h` or `24h` time formatting, with an optional **AM/PM** marker (an `A` or a `P`).
-* **Show Seconds** adds a line of dots below the time that fills up every minute (discouraged to preserve battery).
+* **Seconds** adds a line of dots below the time that fills up every minute: always (drains the battery faster), or only for 10 seconds after you move your wrist or tap the watch.
 
 ### 📅 Date Widget
 * Shows the day and month, and optionally the year and weekday.

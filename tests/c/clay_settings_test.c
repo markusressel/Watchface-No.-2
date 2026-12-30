@@ -293,8 +293,8 @@ void test_stored_settings_layout_is_unchanged(void) {
 #else
     const int forecast_colors = 0;
 #endif
-    TEST_ASSERT_EQUAL_INT(34, SETTINGS_VERSION);
-    TEST_ASSERT_EQUAL_INT(66 + forecast_colors, sizeof(ClaySettings));
+    TEST_ASSERT_EQUAL_INT(35, SETTINGS_VERSION);
+    TEST_ASSERT_EQUAL_INT(67 + forecast_colors, sizeof(ClaySettings));
     TEST_ASSERT_EQUAL_INT(18 + forecast_colors, offsetof(ClaySettings, DotScaleFactor));
     TEST_ASSERT_EQUAL_INT(36 + forecast_colors, offsetof(ClaySettings, LayoutRowCount));
     TEST_ASSERT_EQUAL_INT(37 + forecast_colors, offsetof(ClaySettings, RowWidgets[0]));
@@ -306,12 +306,13 @@ void test_stored_settings_layout_is_unchanged(void) {
     TEST_ASSERT_EQUAL_INT(59 + forecast_colors, offsetof(ClaySettings, DateFormat));
     TEST_ASSERT_EQUAL_INT(60 + forecast_colors, offsetof(ClaySettings, TemperatureUnit));
     TEST_ASSERT_EQUAL_INT(61 + forecast_colors, offsetof(ClaySettings, TimeFont));
-    TEST_ASSERT_EQUAL_INT(62 + forecast_colors, offsetof(ClaySettings, ThemeContrast));
-    TEST_ASSERT_EQUAL_INT(63 + forecast_colors, offsetof(ClaySettings, ThemeIntensity));
+    TEST_ASSERT_EQUAL_INT(62 + forecast_colors, offsetof(ClaySettings, ShowSeconds));
+    TEST_ASSERT_EQUAL_INT(63 + forecast_colors, offsetof(ClaySettings, ThemeContrast));
+    TEST_ASSERT_EQUAL_INT(64 + forecast_colors, offsetof(ClaySettings, ThemeIntensity));
 
     ClaySettings settings = {.ShowYear = true, .InitialSyncDone = true};
-    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[64 + forecast_colors]);
-    TEST_ASSERT_EQUAL_HEX8(0x02, ((const uint8_t *) &settings)[65 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[65 + forecast_colors]);
+    TEST_ASSERT_EQUAL_HEX8(0x01, ((const uint8_t *) &settings)[66 + forecast_colors]);
 }
 
 int main() {

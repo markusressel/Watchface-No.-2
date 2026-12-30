@@ -414,6 +414,14 @@ describe('index.js webviewclosed', () => {
         expect(pendingMessages).toHaveLength(0);
     });
 
+    test('converts the seconds toggle of older versions before the config page opens', () => {
+        [[true, '1'], [false, '0'], ['2', '2']].forEach(([stored, expected]) => {
+            localStorage.setItem('clay-settings', JSON.stringify({ShowSeconds: stored, ShowYear: true}));
+            trigger('showConfiguration', {});
+            expect(JSON.parse(localStorage.getItem('clay-settings'))).toEqual({ShowSeconds: expected, ShowYear: true});
+        });
+    });
+
     test('opens the config page with the watch info', () => {
         trigger('ready', {});
         trigger('showConfiguration', {});

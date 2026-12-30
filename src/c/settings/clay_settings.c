@@ -221,6 +221,7 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
     if (settings->StepGoal < 1000 || settings->StepGoal > 30000) settings->StepGoal = 10000;
     if (settings->DateFormat > DATE_FORMAT_DAY_MONTH) settings->DateFormat = DATE_FORMAT_DAY_MONTH_DOTS;
     if (settings->TemperatureUnit > TEMPERATURE_UNIT_FAHRENHEIT) settings->TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
+    if (settings->ShowSeconds > SECONDS_ON_MOVEMENT) settings->ShowSeconds = SECONDS_OFF;
     if (settings->TimeFont > TIME_FONT_JETBRAINS_MONO) settings->TimeFont = TIME_FONT_DOTS;
     if (settings->ThemeContrast < 1 || settings->ThemeContrast > 3) settings->ThemeContrast = 1;
     if (settings->ThemeIntensity < 1 || settings->ThemeIntensity > 5) settings->ThemeIntensity = 3;
@@ -293,7 +294,7 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
     settings->ComplicationTextColor = GColorCeleste;
 
     settings->ShowYear = false;
-    settings->ShowSeconds = false;
+    settings->ShowSeconds = SECONDS_OFF;
     settings->ShowWeekdayAbbreviation = false;
     settings->WeekdayAbbreviationUppercase = false;
     settings->DateZeroPadding = true;

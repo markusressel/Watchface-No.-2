@@ -4,6 +4,7 @@
 #include "time_font.h"
 #include "../../ui/theme.h"
 #include "../../settings/clay_settings.h"
+#include "../../system/tick_listener.h"
 #include "../../ui/layer_factory.h"
 #include "../ui_state.h"
 #include "../watch_layout.h"
@@ -130,7 +131,7 @@ static void time_layer_update_proc(Layer *layer, GContext *ctx) {
     } else {
         layer_set_frame(data->text, GRect(text_x, 0, text_width, bounds.size.h));
     }
-    if (seconds_height > 0) {
+    if (tick_listener_shows_seconds()) {
         // Right below the digits, which can be smaller than the row
         const int digits_bottom = (bounds.size.h - digit_height + 1) / 2 + digit_height;
         draw_seconds(ctx, data->seconds, GRect(

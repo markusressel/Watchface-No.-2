@@ -8,7 +8,7 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 34
+#define SETTINGS_VERSION 35
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
@@ -39,6 +39,13 @@ typedef enum TimeFont {
     TIME_FONT_DOTS = 0,
     TIME_FONT_JETBRAINS_MONO = 1, // ExtraBold, its strokes are about as thick as the dots
 } TimeFont;
+
+// When the seconds are shown. 0 and 1 are the values of the former on/off setting.
+typedef enum SecondsMode {
+    SECONDS_OFF = 0,
+    SECONDS_ALWAYS = 1,
+    SECONDS_ON_MOVEMENT = 2, // for a few seconds after moving the wrist or tapping the watch
+} SecondsMode;
 
 // Minimum number of rows supported.
 #define WATCH_LAYOUT_MIN_ROWS 5
@@ -101,10 +108,10 @@ typedef struct ClaySettings {
     uint8_t DateFormat; // DateFormat
     uint8_t TemperatureUnit; // TemperatureUnit
     uint8_t TimeFont; // TimeFont
+    uint8_t ShowSeconds; // SecondsMode
     uint8_t ThemeContrast; // 1 to 3, 1 shows the colors of the theme. Not used by the CUSTOM theme.
     uint8_t ThemeIntensity; // 1 to 5, 3 shows the colors of the theme. Not used by the CUSTOM theme.
     bool ShowYear: 1;
-    bool ShowSeconds: 1;
     bool ShowWeekdayAbbreviation: 1;
     bool WeekdayAbbreviationUppercase: 1;
     bool DateZeroPadding: 1;
