@@ -34,6 +34,7 @@ static void capture_inbox_received(AppMessageInboxReceived handler) { s_inbox_re
 #include "../../src/c/app_messaging/app_messaging.c"
 #include "../../src/c/ui/theme.c"
 #include "../../src/c/ui/theme_presets.c"
+#include "../../src/c/ui/color_adjustment.c"
 
 // --- Mocks ---
 static WeatherData s_weather;

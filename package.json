@@ -108,7 +108,9 @@
             "ShowAmPm",
             "DateFormat",
             "TemperatureUnit",
-            "TimeFont"
+            "TimeFont",
+            "ThemeContrast",
+            "ThemeIntensity"
         ],
         "projectType": "native",
         "resources": {

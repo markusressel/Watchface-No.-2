@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "theme.h"
 #include "theme_presets.h"
+#include "color_adjustment.h"
 #include <string.h>
 
 static Theme s_theme;
@@ -176,6 +177,18 @@ void apply_theme_from_settings(ClaySettings *settings, Window *window) {
     } else {
         set_theme(theme);
     }
+
+#if defined(PBL_COLOR)
+    // The custom colors are shown as they were picked
+    if (theme != CUSTOM) {
+        // All fields after the background are colors
+        const size_t color_count = (sizeof(Theme) - offsetof(Theme, BackgroundColor)) / sizeof(GColor) - 1;
+        color_adjust(
+            &s_theme.BackgroundColor, &s_theme.BackgroundColor + 1, color_count,
+            settings->ThemeIntensity, settings->ThemeContrast
+        );
+    }
+#endif
 
     ensure_colors_are_visible(&s_theme);
 

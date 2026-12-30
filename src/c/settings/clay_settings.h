@@ -8,7 +8,7 @@
 // Persistent storage key
 #define SETTINGS_KEY PERSIST_KEY_SETTINGS
 #define SETTINGS_VERSION_KEY PERSIST_KEY_SETTINGS_VERSION
-#define SETTINGS_VERSION 33
+#define SETTINGS_VERSION 34
 
 // Theme Values
 #define THEME_LIGHT_STR "LIGHT"
@@ -101,6 +101,8 @@ typedef struct ClaySettings {
     uint8_t DateFormat; // DateFormat
     uint8_t TemperatureUnit; // TemperatureUnit
     uint8_t TimeFont; // TimeFont
+    uint8_t ThemeContrast; // 1 to 3, 1 shows the colors of the theme. Not used by the CUSTOM theme.
+    uint8_t ThemeIntensity; // 1 to 5, 3 shows the colors of the theme. Not used by the CUSTOM theme.
     bool ShowYear: 1;
     bool ShowSeconds: 1;
     bool ShowWeekdayAbbreviation: 1;

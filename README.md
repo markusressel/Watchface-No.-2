@@ -130,9 +130,12 @@ Fine-tune the character style:
   * **Terminal**: The green phosphor of an old monitor, or the green LCD of an old handheld.
   * **Neon**: Magenta and cyan on purple, or purple ink on white.
   * **Prism**: Neutral text, and an own color for each widget.
+* **Contrast & Color Intensity**: Adjust the colors of any theme to your taste and to the display of your watch, from gray to vivid. The text stays readable at every setting.
 * **Custom Theme**: Customize every single color element including background, text, separators, battery states, weather values, and forecast chart gradients. (Refer to [COLORS.md](./COLORS.md) for Pebble's supported color palette).
 
 <img src="/screenshots/theme_presets.png" width="800" alt="All color presets, with a light and a dark background">
+
+<img src="/screenshots/color_adjustment.png" width="800" alt="The Ocean preset at every color intensity and contrast">
 
 ## Engineered for Pebble Hardware (Efficiency)
 

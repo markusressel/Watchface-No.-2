@@ -121,6 +121,17 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         expect(colors.map(item => item.visible)).toEqual([true, true]);
     });
 
+    test('hides the adjustments of the theme for the custom theme', () => {
+        const theme = createItem('CUSTOM');
+        const contrast = createItem(1);
+        const intensity = createItem(3);
+        runInWebview(source, {Theme: theme, ThemeContrast: contrast, ThemeIntensity: intensity});
+
+        expect([contrast.visible, intensity.visible]).toEqual([false, false]);
+        theme.change('LIGHT');
+        expect([contrast.visible, intensity.visible]).toEqual([true, true]);
+    });
+
     test.each([
         ['DotRing', '1', '2', 'StepGoal'],
         ['ShowWeekdayAbbreviation', false, true, 'WeekdayAbbreviationUppercase'],
