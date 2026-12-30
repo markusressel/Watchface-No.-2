@@ -155,6 +155,18 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         expect(dependentItem.visible).toBe(true);
     });
 
+    test('shows the step goal while any ring shows it', () => {
+        const rings = [createItem('1'), createItem('0'), createItem('2')];
+        const stepGoal = createItem(10000);
+        runInWebview(source, {DotRing: rings[0], DotRing2: rings[1], DotRing3: rings[2], StepGoal: stepGoal});
+
+        expect(stepGoal.visible).toBe(true);
+        rings[2].change('3');
+        expect(stepGoal.visible).toBe(false);
+        rings[1].change('2');
+        expect(stepGoal.visible).toBe(true);
+    });
+
     test.each([[true, false], [false, true]])('AM/PM with the 24-hour clock: %p, visible: %p', (is24hClock, visible) => {
         const item = createItem(false);
         runInWebview(source, {ShowAmPm: item}, undefined, {userData: {is24hClock}});

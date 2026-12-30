@@ -28,8 +28,17 @@ LayerBuilder layer_builder_from_rect(Layer *parent, GRect bounds) {
 #endif
 
 #include "../../src/c/settings/clay_settings.c"
+#include "../../src/c/settings/dot_rings.c"
 #include "../../src/c/ui/graphics/rim.c"
+
+static bool s_shows_seconds = false;
+bool tick_listener_shows_seconds() { return s_shows_seconds; }
+#if defined(PBL_ROUND)
+static time_t mock_time(time_t *t) { return 1798483533; } // 33 seconds after a full minute
+#define time mock_time
+#endif
 #include "../../src/c/ui/layer/dot_ring.c"
+#undef time
 
 void setUp(void) {
     clay_reset_to_default_settings(clay_get_settings());
@@ -77,7 +86,7 @@ void test_ring_shows_the_battery(void) {
 }
 
 void test_ring_shows_the_step_goal(void) {
-    clay_get_settings()->DotRing = DOT_RING_STEPS;
+    clay_get_settings()->DotRings[0] = DOT_RING_STEPS;
     clay_get_settings()->StepGoal = 8000;
     TEST_ASSERT_EQUAL_INT(0, count_lit_dots(GColorBlue));
     s_steps = 10;
@@ -116,13 +125,39 @@ void test_large_dots_stay_between_the_rows_and_the_rim(void) {
     }
 }
 
+void test_ring_shows_the_seconds(void) {
+    clay_get_settings()->DotRings[0] = DOT_RING_SECONDS;
+    s_theme.TimeTextColor = GColorWhite;
+    TEST_ASSERT_EQUAL_INT(0, count_lit_dots(GColorWhite));
+    s_shows_seconds = true;
+    TEST_ASSERT_EQUAL_INT(34, count_lit_dots(GColorWhite));
+    s_shows_seconds = false;
+}
+
+// Rings that are turned off leave no gap, and the rings don't touch each other
+void test_several_rings(void) {
+    clay_get_settings()->DotRings[0] = DOT_RING_OFF;
+    clay_get_settings()->DotRings[1] = DOT_RING_BATTERY;
+    clay_get_settings()->DotRings[2] = DOT_RING_STEPS;
+    s_steps = 100000;
+    reset_graphics_fill_rect_calls();
+    ring_update_proc((Layer *) 1, NULL);
+    TEST_ASSERT_EQUAL_INT(120, get_graphics_fill_rect_call_count());
+    const GraphicsFillRectCall *outer = &get_graphics_fill_rect_calls()[0];
+    const GraphicsFillRectCall *inner = &get_graphics_fill_rect_calls()[60];
+    TEST_ASSERT_TRUE(gcolor_equal(GColorGreen, outer->fill_color));
+    TEST_ASSERT_TRUE(gcolor_equal(GColorBlue, inner->fill_color));
+    TEST_ASSERT_LESS_THAN_INT(8, outer->rect.origin.y);
+    TEST_ASSERT_GREATER_THAN_INT(outer->rect.origin.y + outer->rect.size.h, inner->rect.origin.y);
+}
+
 void test_ring_can_be_turned_off(void) {
     dot_ring_create((Layer *) 1);
     TEST_ASSERT_EQUAL_INT(1, s_layer_count);
     dot_ring_update();
     dot_ring_destroy();
 
-    clay_get_settings()->DotRing = DOT_RING_OFF;
+    clay_get_settings()->DotRings[0] = DOT_RING_OFF;
     dot_ring_create((Layer *) 1);
     TEST_ASSERT_EQUAL_INT(1, s_layer_count);
     dot_ring_update();
@@ -135,6 +170,8 @@ int main() {
     RUN_TEST(test_ring_shows_the_step_goal);
     RUN_TEST(test_ring_starts_at_the_top_and_runs_clockwise);
     RUN_TEST(test_large_dots_stay_between_the_rows_and_the_rim);
+    RUN_TEST(test_ring_shows_the_seconds);
+    RUN_TEST(test_several_rings);
     RUN_TEST(test_ring_can_be_turned_off);
     return UNITY_END();
 }

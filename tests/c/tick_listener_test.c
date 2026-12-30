@@ -22,6 +22,10 @@ void weather_tick_update() { s_weather_tick_count++; }
 static int s_weather_forecast_tick_count = 0;
 void weather_forecast_tick_update() { s_weather_forecast_tick_count++; }
 
+static int s_ring_update_count = 0;
+void dot_ring_update() { s_ring_update_count++; }
+
+#include "../../src/c/settings/dot_rings.c"
 #include "../../src/c/system/tick_listener.c"
 
 void setUp(void) {
@@ -89,6 +93,27 @@ void test_seconds_are_shown_for_a_while_after_a_movement(void) {
     TEST_ASSERT_NULL(s_mock_tap_handler);
 }
 
+void test_ring_for_the_seconds(void) {
+    register_tick_listener();
+    struct tm dummy_time = {0};
+    s_ring_update_count = 0;
+    s_tick_handler(&dummy_time, MINUTE_UNIT);
+    TEST_ASSERT_EQUAL_INT(0, s_ring_update_count);
+    unregister_tick_listener();
+
+    s_settings.DotRings[2] = DOT_RING_SECONDS;
+    register_tick_listener();
+#if defined(PBL_ROUND)
+    TEST_ASSERT_TRUE(tick_listener_shows_seconds()); // although they are turned off otherwise
+    s_ring_update_count = 0;
+    s_tick_handler(&dummy_time, SECOND_UNIT);
+    TEST_ASSERT_EQUAL_INT(1, s_ring_update_count);
+#else
+    TEST_ASSERT_FALSE(tick_listener_shows_seconds());
+#endif
+    unregister_tick_listener();
+}
+
 void test_unregister_tick_listener(void) {
     register_tick_listener();
     TEST_ASSERT_TRUE(registered);
@@ -152,6 +177,7 @@ int main() {
     RUN_TEST(test_register_tick_listener_minutes);
     RUN_TEST(test_register_tick_listener_seconds);
     RUN_TEST(test_seconds_are_shown_for_a_while_after_a_movement);
+    RUN_TEST(test_ring_for_the_seconds);
     RUN_TEST(test_unregister_tick_listener);
     RUN_TEST(test_tick_handler_callback_minute);
     RUN_TEST(test_tick_handler_updates_weather_only_when_the_minute_changes);

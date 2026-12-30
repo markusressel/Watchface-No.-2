@@ -82,9 +82,11 @@ Every widget is highly configurable to suit your information needs:
 * On color watches, features **color-coded gradient stops** for both temperature (from -10°C to 40°C) and rain levels (0mm to 10mm+) which interpolate dynamically.
 * Indicates the current hour with a customizable vertical marker line.
 
-### ⭕ Dot Ring (Pebble Round 2)
-* 60 dots along the edge of the round screen show the **battery level** or the progress to your **step goal**, or can be turned off.
+### ⭕ Dot Rings (Pebble Round 2)
+* Up to three rings of 60 dots along the edge of the round screen show the **battery level**, the progress to your **step goal** or the **seconds**. Every additional ring makes the rows narrower.
 * The default 5th row shows the steps instead of the battery bar there.
+
+<img src="/screenshots/dot_rings.png" width="800" alt="One, two and three rings on the Pebble Round 2">
 
 ### 👟 Step Count Widget
 * Displays your daily steps tracked directly through Pebble Health.

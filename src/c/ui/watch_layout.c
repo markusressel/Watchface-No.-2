@@ -1,5 +1,6 @@
 #include "watch_layout.h"
-#include "../settings/clay_settings.h"
+#include "../settings/dot_rings.h"
+#include "graphics/rim.h"
 #include "widget_table.h"
 
 // Layout is built at runtime from settings (see build_layout_from_settings).
@@ -10,10 +11,10 @@ static int s_seconds_height = 0;
 
 #if defined(PBL_ROUND)
 // The circle is too narrow for a row at the very top and bottom
-#define EDGE_MARGIN 26
-#define MIN_EDGE_MARGIN 26
-// Space between the rows and the rim, used by the disconnect marker
-#define RIM_MARGIN 8
+#define EDGE_MARGIN (26 + inner_rings_width() * 2 / 3)
+#define MIN_EDGE_MARGIN EDGE_MARGIN
+// Space between the rows and the rim, used by the rings and the disconnect marker
+#define RIM_MARGIN (8 + inner_rings_width())
 #else
 #define EDGE_MARGIN 5
 #define MIN_EDGE_MARGIN 3 // if the rows need the space
@@ -31,6 +32,14 @@ static int s_seconds_height = 0;
 #define GRAPH_SAVING_DIVISOR 5
 
 #if defined(PBL_ROUND)
+// Space that all rings but the one at the rim take
+static int inner_rings_width() {
+    const ClaySettings *settings = clay_get_settings();
+    const int ring_count = dot_rings_count();
+    const int dot_size = rim_dot_size(settings->DotWidth, settings->DotAutoScale, settings->DotScaleFactor);
+    return ring_count > 1 ? (ring_count - 1) * rim_ring_distance(dot_size) : 0;
+}
+
 static int integer_sqrt(const int value) {
     int root = 0;
     while ((root + 1) * (root + 1) <= value) {
@@ -70,6 +79,10 @@ static int pixel_row_height_for_scale(WidgetId widget, float scale_factor) {
     int dot_height = scaled_dimension(base_dot_height, scale_factor);
     int gap_size_vertical = scaled_dimension(base_gap_vertical, scale_factor);
     return (5 * dot_height) + (4 * gap_size_vertical);
+}
+
+static bool has_seconds_line() {
+    return clay_get_settings()->ShowSeconds != SECONDS_OFF && !dot_rings_contain(DOT_RING_SECONDS);
 }
 
 // The dots of the line have the height of those in the standard rows
@@ -243,7 +256,7 @@ static void fit_auto_rows(
 
 static void compute_auto_rows(const WatchLayout *layout, const int screen_height, RowMetrics *metrics) {
     fit_auto_rows(layout, screen_height, false, screen_height, metrics);
-    if (clay_get_settings()->ShowSeconds == SECONDS_OFF) return;
+    if (!has_seconds_line()) return;
 
     // The time can get smaller to make space for the line of the seconds. The graph would use what is left of that, but
     // it should not change with the seconds, so the gaps get it.
@@ -257,7 +270,7 @@ static void compute_auto_rows(const WatchLayout *layout, const int screen_height
 static void compute_manual_rows(const WatchLayout *layout, const int screen_height, RowMetrics *metrics) {
     const ClaySettings *settings = clay_get_settings();
     const float pixel_scale = settings->DotScaleFactor > 0.0f ? settings->DotScaleFactor : 1.0f;
-    set_seconds_height(settings->ShowSeconds != SECONDS_OFF, scaled_dimension(settings->DotHeight, pixel_scale));
+    set_seconds_height(has_seconds_line(), scaled_dimension(settings->DotHeight, pixel_scale));
     for (int i = 0; i < layout->row_count; i++) {
         metrics->heights[i] = pixel_row_height_for_scale(layout->rows[i].widget, pixel_scale);
         if (layout->rows[i].widget == WIDGET_TIME) metrics->heights[i] += s_seconds_height;

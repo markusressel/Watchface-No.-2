@@ -6,6 +6,7 @@
 #include "../../src/c/settings/clay_settings.h"
 #include "../../src/c/settings/widget_id.h"
 #include "../../src/c/settings/clay_settings.c"
+#include "../../src/c/settings/dot_rings.c"
 
 // Mock dependencies
 static int s_displayed_step_count;
@@ -181,7 +182,7 @@ void test_health_listener_not_registered_if_inactive(void) {
 
 void test_health_listener_is_registered_for_the_step_goal_ring(void) {
     s_settings.RowWidgets[0] = WIDGET_WEATHER;
-    s_settings.DotRing = DOT_RING_STEPS;
+    s_settings.DotRings[1] = DOT_RING_STEPS;
     register_health_event_listener();
 #if defined(PBL_ROUND)
     TEST_ASSERT_TRUE(registered);

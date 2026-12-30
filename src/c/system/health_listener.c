@@ -1,6 +1,7 @@
 #include <pebble.h>
 #include "health_listener.h"
 #include "../ui/layer/dot_ring.h"
+#include "../settings/dot_rings.h"
 #include "../ui/layer/stepcount.h"
 #include "../ui/layer/heartrate.h"
 #include "../ui/layer/steps_or_heartrate.h"
@@ -101,11 +102,9 @@ static void health_handler(HealthEventType event, void *context) {
 #endif
 
 static bool is_health_widget_active() {
-#if defined(PBL_ROUND)
-    if (clay_get_settings()->DotRing == DOT_RING_STEPS) {
+    if (dot_rings_contain(DOT_RING_STEPS)) {
         return true;
     }
-#endif
     return clay_layout_contains(WIDGET_STEPCOUNT) || clay_layout_contains(WIDGET_HEARTRATE)
            || clay_layout_contains(WIDGET_STEPS_OR_HEARTRATE);
 }

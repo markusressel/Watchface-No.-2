@@ -1,11 +1,12 @@
 #include <pebble.h>
 #include "tick_listener.h"
+#include "../ui/layer/dot_ring.h"
 #include "../ui/layer/time.h"
 #include "../ui/layer/date.h"
 #include "../ui/layer/steps_or_heartrate.h"
 #include "../ui/layer/weather_forecast.h"
 #include "../weather/weather_data.h"
-#include "../settings/clay_settings.h"
+#include "../settings/dot_rings.h"
 
 // How long the seconds are shown after a movement
 #define SECONDS_DURATION_MS 10000
@@ -13,6 +14,11 @@
 static bool registered = false;
 static bool s_shows_seconds = false;
 static AppTimer *s_hide_seconds_timer = NULL;
+
+static void update_time_and_seconds() {
+    update_time_layer();
+    if (dot_rings_contain(DOT_RING_SECONDS)) dot_ring_update();
+}
 
 // Method to react to tickHandler events (time changes)
 static void tick_handler(tm *tick_time, TimeUnits units_changed) {
@@ -24,7 +30,7 @@ static void tick_handler(tm *tick_time, TimeUnits units_changed) {
         update_date();
     }
 
-    update_time_layer();
+    update_time_and_seconds();
 
     // With the seconds this is called every second, but the weather only changes with the minute
     if (units_changed & MINUTE_UNIT) {
@@ -47,7 +53,7 @@ static void hide_seconds(void *data) {
     (void) data;
     s_hide_seconds_timer = NULL;
     subscribe(false);
-    update_time_layer();
+    update_time_and_seconds();
 }
 
 static void show_seconds_for_a_while() {
@@ -55,7 +61,7 @@ static void show_seconds_for_a_while() {
         app_timer_cancel(s_hide_seconds_timer);
     } else {
         subscribe(true);
-        update_time_layer();
+        update_time_and_seconds();
     }
     s_hide_seconds_timer = app_timer_register(SECONDS_DURATION_MS, hide_seconds, NULL);
 }
@@ -74,7 +80,7 @@ void register_tick_listener() {
     }
 
     APP_LOG(APP_LOG_LEVEL_DEBUG, "registering tick listener");
-    const SecondsMode mode = clay_get_settings()->ShowSeconds;
+    const SecondsMode mode = dot_rings_get_seconds_mode();
     subscribe(mode == SECONDS_ALWAYS);
     if (mode == SECONDS_ON_MOVEMENT) {
         accel_tap_service_subscribe(movement_handler);

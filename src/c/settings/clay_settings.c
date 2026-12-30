@@ -142,13 +142,15 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,
-        "%s weather_simulation=%d apparent_temp=%d forecast_preview_hours=%d update_interval_mins=%d dot_ring=%d step_goal=%d temperature_unit=%d time_ratio=%.2f",
+        "%s weather_simulation=%d apparent_temp=%d forecast_preview_hours=%d update_interval_mins=%d dot_rings=%d,%d,%d step_goal=%d temperature_unit=%d time_ratio=%.2f",
         label,
         settings->WeatherUseSimulation,
         settings->WeatherUseApparentTemp,
         settings->SliderWeatherForecastPreviewHoursCount,
         settings->WeatherUpdateIntervalMinutes,
-        settings->DotRing,
+        settings->DotRings[0],
+        settings->DotRings[1],
+        settings->DotRings[2],
         settings->StepGoal,
         settings->TemperatureUnit,
         (double) settings->TimeRowRatio
@@ -217,7 +219,9 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
     if (settings->WeatherSlot2 > 3) settings->WeatherSlot2 = 1;
     if (settings->WeatherSlot3 > 3) settings->WeatherSlot3 = 3;
 
-    if (settings->DotRing > DOT_RING_STEPS) settings->DotRing = DOT_RING_BATTERY;
+    for (int i = 0; i < DOT_RING_MAX_COUNT; i++) {
+        if (settings->DotRings[i] > DOT_RING_SECONDS) settings->DotRings[i] = DOT_RING_OFF;
+    }
     if (settings->StepGoal < 1000 || settings->StepGoal > 30000) settings->StepGoal = 10000;
     if (settings->DateFormat > DATE_FORMAT_DAY_MONTH) settings->DateFormat = DATE_FORMAT_DAY_MONTH_DOTS;
     if (settings->TemperatureUnit > TEMPERATURE_UNIT_FAHRENHEIT) settings->TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
@@ -320,7 +324,9 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
     settings->SliderWeatherForecastPreviewHoursCount = 6;
     settings->WeatherUpdateIntervalMinutes = 60;
 
-    settings->DotRing = DOT_RING_BATTERY;
+    settings->DotRings[0] = DOT_RING_BATTERY;
+    settings->DotRings[1] = DOT_RING_OFF;
+    settings->DotRings[2] = DOT_RING_OFF;
     settings->StepGoal = 10000;
 
     settings->ShowAmPm = false;

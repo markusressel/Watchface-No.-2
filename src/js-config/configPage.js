@@ -338,19 +338,46 @@ export default [
             {
                 "type": "subheader",
                 "capabilities": ["ROUND"],
-                "defaultValue": "Dot Ring"
+                "defaultValue": "Dot Rings"
             },
             {
                 "type": "select",
                 "capabilities": ["ROUND"],
                 "messageKey": "DotRing",
                 "defaultValue": 1,
-                "label": "Dot Ring",
-                "description": "What the 60 dots along the edge of the screen show",
+                "label": "Outer Ring",
                 "options": [
                     {"label": "Off", "value": 0},
                     {"label": "Battery", "value": 1},
                     {"label": "Step Goal", "value": 2},
+                    {"label": "Seconds", "value": 3},
+                ]
+            },
+            {
+                "type": "select",
+                "capabilities": ["ROUND"],
+                "messageKey": "DotRing2",
+                "defaultValue": 0,
+                "label": "Second Ring",
+                "options": [
+                    {"label": "Off", "value": 0},
+                    {"label": "Battery", "value": 1},
+                    {"label": "Step Goal", "value": 2},
+                    {"label": "Seconds", "value": 3},
+                ]
+            },
+            {
+                "type": "select",
+                "capabilities": ["ROUND"],
+                "messageKey": "DotRing3",
+                "defaultValue": 0,
+                "label": "Third Ring",
+                "description": "Rings of 60 dots along the edge of the screen. Every additional ring makes the rows narrower. A ring for the seconds replaces the line below the time, and follows the setting \"Seconds\". If that is off, it shows them when you move your wrist.",
+                "options": [
+                    {"label": "Off", "value": 0},
+                    {"label": "Battery", "value": 1},
+                    {"label": "Step Goal", "value": 2},
+                    {"label": "Seconds", "value": 3},
                 ]
             },
             {
@@ -359,7 +386,7 @@ export default [
                 "messageKey": "StepGoal",
                 "defaultValue": 10000,
                 "label": "Step Goal",
-                "description": "Steps per day that fill the ring, if it shows the step goal",
+                "description": "Steps per day that fill a ring that shows the step goal",
                 "min": 1000,
                 "max": 30000,
                 "step": 500

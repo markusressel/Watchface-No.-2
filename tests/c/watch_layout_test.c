@@ -4,8 +4,7 @@
 #include "pebble/pebble.h"
 
 #if defined(PBL_ROUND)
-static GRect round_layer_get_bounds(const Layer *layer) { return GRect(0, 0, 260, 260); }
-#define layer_get_bounds round_layer_get_bounds
+#include "round_mock.h"
 #endif
 
 // Mock dependencies
@@ -32,6 +31,8 @@ const WidgetDescriptor WIDGET_TABLE[WIDGET_COUNT] = {
     [WIDGET_BATTERY_BAR] = {.x = 7, .width_margin = 10},
 };
 
+#include "../../src/c/settings/dot_rings.c"
+#include "../../src/c/ui/graphics/rim.c"
 #include "../../src/c/ui/watch_layout.c"
 #include "../../src/c/ui/graphics/dot_metrics.c"
 
@@ -63,7 +64,7 @@ void test_build_layout_from_settings(void) {
 }
 
 #if defined(PBL_ROUND)
-static void assert_rows_are_inside_of_the_circle(void) {
+static void assert_rows_are_inside_of_circle(const int radius, const int min_width) {
     build_layout_from_settings(&s_settings);
     int previous_bottom = 0;
     for (int i = 0; i < 5; i++) {
@@ -71,12 +72,12 @@ static void assert_rows_are_inside_of_the_circle(void) {
         TEST_ASSERT_GREATER_OR_EQUAL_INT(previous_bottom, row.origin.y);
         previous_bottom = row.origin.y + row.size.h;
         TEST_ASSERT_EQUAL_INT_MESSAGE(260, 2 * row.origin.x + row.size.w, "not centered");
-        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(100, row.size.w, "too narrow");
+        TEST_ASSERT_GREATER_THAN_INT_MESSAGE(min_width, row.size.w, "too narrow");
 
         const int x = row.size.w / 2;
         const int ys[] = {row.origin.y - 130, previous_bottom - 130};
         for (int corner = 0; corner < 2; corner++) {
-            TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(122 * 122, x * x + ys[corner] * ys[corner], "outside of the circle");
+            TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(radius * radius, x * x + ys[corner] * ys[corner], "outside of the circle");
         }
     }
 }
@@ -84,11 +85,29 @@ static void assert_rows_are_inside_of_the_circle(void) {
 void test_rows_are_inside_of_the_circle(void) {
     s_settings.TimeRowRatio = 1.2f;
     s_settings.DotAutoScale = true;
-    assert_rows_are_inside_of_the_circle();
+    assert_rows_are_inside_of_circle(122, 100);
     s_settings.TimeRowRatio = 3.0f;
-    assert_rows_are_inside_of_the_circle();
+    assert_rows_are_inside_of_circle(122, 100);
     s_settings.DotAutoScale = false;
-    assert_rows_are_inside_of_the_circle();
+    assert_rows_are_inside_of_circle(122, 100);
+}
+
+// The rows make space for every additional ring
+void test_rows_are_inside_of_the_rings(void) {
+    s_settings.TimeRowRatio = 1.2f;
+    s_settings.DotAutoScale = true;
+    s_settings.DotWidth = 3;
+    s_settings.DotRings[0] = DOT_RING_BATTERY;
+    assert_rows_are_inside_of_circle(122, 100);
+    s_settings.DotRings[2] = DOT_RING_STEPS;
+    assert_rows_are_inside_of_circle(116, 80);
+    s_settings.DotRings[1] = DOT_RING_SECONDS;
+    assert_rows_are_inside_of_circle(110, 60);
+
+    // The ring replaces the line below the time
+    s_settings.ShowSeconds = SECONDS_ALWAYS;
+    assert_rows_are_inside_of_circle(110, 60);
+    TEST_ASSERT_EQUAL_INT(0, watch_layout_get_seconds_height());
 }
 #else
 void test_watch_layout_make_builder_manual_scale(void) {
@@ -283,6 +302,7 @@ int main() {
     RUN_TEST(test_build_layout_from_settings);
 #if defined(PBL_ROUND)
     RUN_TEST(test_rows_are_inside_of_the_circle);
+    RUN_TEST(test_rows_are_inside_of_the_rings);
 #else
     RUN_TEST(test_watch_layout_make_builder_manual_scale);
 #endif

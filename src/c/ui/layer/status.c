@@ -60,7 +60,7 @@ static void status_layer_update_proc(Layer *layer, GContext *ctx) {
     if (!gcolor_equal(color, GColorClear)) {
         const ClaySettings *settings = clay_get_settings();
         const int dot_size = rim_dot_size(settings->DotWidth, settings->DotAutoScale, settings->DotScaleFactor);
-        rim_draw_dots(ctx, bounds, MARKER_FIRST_DOT, MARKER_DOT_COUNT, dot_size, dot_size, color);
+        rim_draw_dots(ctx, bounds, 0, MARKER_FIRST_DOT, MARKER_DOT_COUNT, dot_size, dot_size, color);
     }
 #else
     const int dot_width = status_layer_dot_width();

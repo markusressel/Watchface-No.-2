@@ -16,6 +16,8 @@ from utils import print_color
 # Memory that code and global variables take on the watch. Basalt, diorite and flint have 64 KB per app, and the rest is
 # the heap for the layers and the weather data. Raise the limit on purpose, in the PR that needs it.
 MAX_STATIC_RAM_BYTES = 30 * 1024
+# Gabbro has 128 KB, and the code of the rings in addition
+MAX_STATIC_RAM_BYTES_OF_PLATFORM = {"gabbro": 36 * 1024}
 
 MAX_JS_BYTES = 420 * 1000
 
@@ -96,7 +98,7 @@ def check_bundle(path):
             problems.append(f"{platform}/pebble-app.bin is not a Pebble app")
             continue
         ram = struct.unpack_from("<H", binary, VIRTUAL_SIZE_OFFSET)[0]
-        rows.append((f"{platform}: code and variables in RAM", ram, MAX_STATIC_RAM_BYTES))
+        rows.append((f"{platform}: code and variables in RAM", ram, MAX_STATIC_RAM_BYTES_OF_PLATFORM.get(platform, MAX_STATIC_RAM_BYTES)))
         if b"-debug-" in binary:
             problems.append(f"{platform}/pebble-app.bin is a debug build")
 
