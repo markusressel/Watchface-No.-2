@@ -34,20 +34,27 @@ SETTLE_SECONDS = 5
 SCREENSHOT_ATTEMPTS = 3
 INSTALL_ATTEMPTS = 3
 
+# Every pebble command rewrites a file with the ports of all emulators when it connects, without any locking. Two at once
+# break the file for good. So only one of them connects at a time, the installed apps still run at the same time.
+CONNECT_LOCK = threading.Lock()
+# Printed by "pebble install" once it is connected
+CONNECTED_LOG = "Installing app"
+
 TOOL_STOPPED = "the pebble tool stopped early"
 
 
-def wait_for_app(process, lines):
+def read_output(process, output, connected):
+    """Puts all lines of the process into the queue, and None at the end."""
+    for line in process.stdout:
+        if CONNECTED_LOG in line:
+            connected.set()
+        output.put(line.rstrip())
+    output.put(None)
+    connected.set()
+
+
+def wait_for_app(output, lines):
     """Returns None if the app started, otherwise the reason why it didn't."""
-    output = queue.Queue()
-
-    def read_output():
-        for line in process.stdout:
-            output.put(line.rstrip())
-        output.put(None)
-
-    threading.Thread(target=read_output, daemon=True).start()
-
     missing = set(EXPECTED_LOGS)
     deadline = time.monotonic() + TIMEOUT_SECONDS
     while (remaining := deadline - time.monotonic()) > 0:
@@ -74,10 +81,11 @@ def take_screenshot(platform, lines):
         if attempt > 0:
             time.sleep(2)
         try:
-            subprocess.run(
-                ["pebble", "screenshot", "--no-open", "--emulator", platform, screenshot],
-                check=True, capture_output=True, text=True, timeout=60,
-            )
+            with CONNECT_LOCK:
+                subprocess.run(
+                    ["pebble", "screenshot", "--no-open", "--emulator", platform, screenshot],
+                    check=True, capture_output=True, text=True, timeout=60,
+                )
             return True
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
             lines.append(f"Screenshot failed (attempt {attempt + 1}): {e} {e.stderr or ''}")
@@ -86,13 +94,18 @@ def take_screenshot(platform, lines):
 
 def install_and_wait(platform, bundle, lines):
     """Returns None if the app started, otherwise the reason why it didn't."""
-    process = subprocess.Popen(
-        ["pebble", "install", "--emulator", platform, "--logs", bundle],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-        env={**os.environ, "PYTHONUNBUFFERED": "1"},
-    )
+    output = queue.Queue()
+    connected = threading.Event()
+    with CONNECT_LOCK:
+        process = subprocess.Popen(
+            ["pebble", "install", "--emulator", platform, "--logs", bundle],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+            env={**os.environ, "PYTHONUNBUFFERED": "1"},
+        )
+        threading.Thread(target=read_output, args=(process, output, connected), daemon=True).start()
+        connected.wait(TIMEOUT_SECONDS)
     try:
-        return wait_for_app(process, lines)
+        return wait_for_app(output, lines)
     finally:
         process.terminate()
         process.wait()
