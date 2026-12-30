@@ -73,8 +73,8 @@ static int pixel_row_height_for_scale(WidgetId widget, float scale_factor) {
 }
 
 // The dots of the line have the height of those in the standard rows
-static void set_seconds_height(const int dot_height) {
-    s_seconds_height = clay_get_settings()->ShowSeconds != SECONDS_OFF ? SECONDS_LINE_GAP + dot_height : 0;
+static void set_seconds_height(const bool show_seconds, const int dot_height) {
+    s_seconds_height = show_seconds ? SECONDS_LINE_GAP + dot_height : 0;
 }
 
 static int layout_row_gap_count(const WatchLayout *layout) {
@@ -184,9 +184,20 @@ static void set_heights(const WatchLayout *layout, const int time_height, RowMet
     }
 }
 
+static void limit_graph_height(const WatchLayout *layout, const int max_height, RowMetrics *metrics) {
+    for (int i = 0; i < layout->row_count; i++) {
+        if (layout->rows[i].widget == WIDGET_WEATHER_FORECAST && metrics->heights[i] > max_height) {
+            metrics->heights[i] = max_height;
+        }
+    }
+}
+
 // Finds the largest rows with whole dots that leave enough space between them. If there isn't enough, the outer margin
 // and the graph get smaller first, then the time, and then all rows.
-static void compute_auto_rows(const WatchLayout *layout, const int screen_height, RowMetrics *metrics) {
+static void fit_auto_rows(
+    const WatchLayout *layout, const int screen_height, const bool show_seconds, const int max_graph_height,
+    RowMetrics *metrics
+) {
     const ClaySettings *settings = clay_get_settings();
     const float time_ratio = settings->TimeRowRatio > 0.01f ? settings->TimeRowRatio : 1.2f;
     const int gap_count = layout_row_gap_count(layout);
@@ -201,7 +212,7 @@ static void compute_auto_rows(const WatchLayout *layout, const int screen_height
     for (float budget = max_budget; ; budget -= 1.0f) {
         int dot_gap;
         s_standard_row_height = standard_height_for_budget(budget, &dot_gap);
-        set_seconds_height((s_standard_row_height - 4 * dot_gap) / 5);
+        set_seconds_height(show_seconds, (s_standard_row_height - 4 * dot_gap) / 5);
 
         // The time has no gaps between its dots, so whole dots need a multiple of their number
         int max_time_height = (int) (max_budget * time_ratio + 0.5f) / 5 * 5;
@@ -217,6 +228,7 @@ static void compute_auto_rows(const WatchLayout *layout, const int screen_height
                 set_heights(layout, time_height, metrics);
                 const int space = screen_height - 2 * edge_margin - sum_of_heights(layout, metrics);
                 if (save_height(layout, required - space, &edge_margin, metrics)) {
+                    limit_graph_height(layout, max_graph_height, metrics);
                     distribute_gaps(layout, screen_height, edge_margin, min_gap, metrics);
                     return;
                 }
@@ -229,10 +241,23 @@ static void compute_auto_rows(const WatchLayout *layout, const int screen_height
     distribute_gaps(layout, screen_height, MIN_EDGE_MARGIN, 0, metrics);
 }
 
+static void compute_auto_rows(const WatchLayout *layout, const int screen_height, RowMetrics *metrics) {
+    fit_auto_rows(layout, screen_height, false, screen_height, metrics);
+    if (clay_get_settings()->ShowSeconds == SECONDS_OFF) return;
+
+    // The time can get smaller to make space for the line of the seconds. The graph would use what is left of that, but
+    // it should not change with the seconds, so the gaps get it.
+    int graph_height = screen_height;
+    for (int i = 0; i < layout->row_count; i++) {
+        if (layout->rows[i].widget == WIDGET_WEATHER_FORECAST) graph_height = metrics->heights[i];
+    }
+    fit_auto_rows(layout, screen_height, true, graph_height, metrics);
+}
+
 static void compute_manual_rows(const WatchLayout *layout, const int screen_height, RowMetrics *metrics) {
     const ClaySettings *settings = clay_get_settings();
     const float pixel_scale = settings->DotScaleFactor > 0.0f ? settings->DotScaleFactor : 1.0f;
-    set_seconds_height(scaled_dimension(settings->DotHeight, pixel_scale));
+    set_seconds_height(settings->ShowSeconds != SECONDS_OFF, scaled_dimension(settings->DotHeight, pixel_scale));
     for (int i = 0; i < layout->row_count; i++) {
         metrics->heights[i] = pixel_row_height_for_scale(layout->rows[i].widget, pixel_scale);
         if (layout->rows[i].widget == WIDGET_TIME) metrics->heights[i] += s_seconds_height;
