@@ -30,11 +30,47 @@ export const WidgetId = Object.freeze({
     StepsOrHeartrate: 8,
 })
 
+// The settings that the watch shows while the config page is open, by message key. Never stored.
+let previewSettings = null;
+
+/**
+ * Returns the current settings: the stored ones, with the changes of the preview if there is one.
+ * @returns {Settings}
+ */
 export function getClaySettings() {
     return new Settings(
-        loadSettingsFromPersistence(),
+        {...loadSettingsFromPersistence(), ...previewSettings},
         getWatchInfo().platform
     )
+}
+
+/**
+ * Starts, changes or ends the preview.
+ * @param {object|null} settings - The settings by message key, null to use the stored ones again.
+ * @returns {void}
+ */
+export function setPreview(settings) {
+    previewSettings = settings;
+}
+
+/**
+ * @returns {boolean} Whether the current settings are a preview.
+ */
+export function isPreview() {
+    return previewSettings !== null;
+}
+
+/**
+ * Converts the settings of the config page to the format in which they are stored.
+ * @param {object} claySettings - The settings, serialized by Clay: {key: {value: ...}}.
+ * @returns {object} The values by message key.
+ */
+export function flattenClaySettings(claySettings) {
+    const settings = {};
+    Object.keys(claySettings).forEach(key => {
+        settings[key] = claySettings[key].value;
+    });
+    return settings;
 }
 
 /**
@@ -96,6 +132,35 @@ export function withoutPhoneOnlySettings(settings) {
             watchSettings[key] = settings[key];
         });
     return watchSettings;
+}
+
+/**
+ * Returns the settings that differ.
+ * @param {object} previousSettings - All settings by message key.
+ * @param {object} settings - All settings by message key.
+ * @returns {string[]} The message keys.
+ */
+export function getChangedKeys(previousSettings, settings) {
+    return Object.keys(settings).filter(key => String(settings[key]) !== String(previousSettings[key]));
+}
+
+/**
+ * Tells whether the phone has to subscribe to other readings when the setting changes.
+ * @param {string} key - The message key.
+ * @returns {boolean}
+ */
+export function isComplicationSetting(key) {
+    return /^(Row\d|LayoutRowCount$)/.test(key);
+}
+
+/**
+ * Tells whether the weather sent to the watch depends on the setting. The watch requests missing weather itself when a
+ * row starts to show it.
+ * @param {string} key - The message key.
+ * @returns {boolean}
+ */
+export function isWeatherSetting(key) {
+    return ['WeatherUseSimulation', 'WeatherUseApparentTemp', 'SliderWeatherForecastPreviewHoursCount'].includes(key);
 }
 
 /**

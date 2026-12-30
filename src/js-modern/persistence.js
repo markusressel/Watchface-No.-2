@@ -7,6 +7,8 @@ export const StorageKeys = Object.freeze({
     CLAY_SETTINGS_KEY: 'clay-settings',
     // true while the watch has not received the latest settings
     SETTINGS_UNDELIVERED_KEY: 'settings-undelivered',
+    // whether the watch uses the 24-hour clock, as of its last launch
+    IS_24H_CLOCK_KEY: 'is-24h-clock',
 })
 
 class Persistence {

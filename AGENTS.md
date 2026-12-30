@@ -195,6 +195,11 @@ that needs it, with a `reason` for the user. `just check-bundle` fails if one is
   the watch has. The emulator has sample data for the built-in plugins.
 - **Weather**: All temperatures are sent and stored in tenths of a degree Celsius. The watch converts and rounds them.
   The phone doesn't cache weather data. The watch stores it and only requests it when it is outdated.
+- **Preview of the settings**: The config page sends its changes with `Pebble.sendMessage('pkjs', ...)` (`startPreview()`
+  in `custom-clay.js`), `index.js` receives them as `configmessage` and shows them on the watch. Neither the phone nor the
+  watch (`SettingsPreview`) stores them. The app doesn't tell when the page is closed, so the page repeats its message and
+  the preview ends without it. Older versions of the Pebble app and the emulator don't have this. New settings that the
+  phone uses for the weather belong into `isWeatherSetting()` in `config.js`.
 - **Config page code**: Clay serializes the function in `src/js-modern/config/custom-clay.js` to source text and runs it
   in the config page's webview. It also hides the items that have no effect because of another setting. It must be
   self-contained: imports and module variables don't exist there. `tests/js/config/custom-clay.test.js` checks that,

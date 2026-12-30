@@ -110,7 +110,10 @@
             "TemperatureUnit",
             "TimeFont",
             "ThemeContrast",
-            "ThemeIntensity"
+            "ThemeIntensity",
+            "SettingsPreview",
+            "PreviewLight",
+            "Is24hClock"
         ],
         "projectType": "native",
         "resources": {

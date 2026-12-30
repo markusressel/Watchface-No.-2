@@ -3,6 +3,7 @@
 #include <string.h>
 #include "app_messaging.h"
 #include "../main.h"
+#include "../system/backlight.h"
 #include "forecast_series.h"
 #include "../ui/layer/complication.h"
 #include "../ui/layer/weather.h"
@@ -99,6 +100,8 @@ static void send_pending_requests() {
 
     if (s_pending_requests & PHONE_REQUEST_APP_READY) {
         dict_write_uint8(iter, MESSAGE_KEY_AppReady, 1);
+        // The settings page only offers AM/PM for the 12-hour clock
+        dict_write_uint8(iter, MESSAGE_KEY_Is24hClock, clock_is_24h_style());
     }
     if (s_pending_requests & PHONE_REQUEST_SETTINGS) {
         dict_write_uint8(iter, MESSAGE_KEY_RequestSettings, 1);
@@ -520,7 +523,10 @@ static void handle_settings_message(DictionaryIterator *iterator) {
         clay_sanitize_settings(settings);
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
-        clay_save_settings(settings);
+        // The phone sends the stored settings again when the preview ends
+        if (dict_find(iterator, MESSAGE_KEY_SettingsPreview) == NULL) {
+            clay_save_settings(settings);
+        }
         window_reload_layout(settings, main_get_window());
     }
 }
@@ -533,6 +539,8 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
 
     if (first->key == MESSAGE_KEY_PhoneReady) {
         handle_phone_ready();
+    } else if (first->key == MESSAGE_KEY_PreviewLight) {
+        backlight_keep_on(tuple_to_int(first) == 1);
     } else if (first->key == MESSAGE_KEY_ComplicationTexts) {
         if (first->type == TUPLE_CSTRING) {
             complication_set_texts(first->value->cstring);

@@ -30,18 +30,26 @@ function getSerializedFunction(minify) {
  * Runs the serialized function in an empty global scope, like the webview does.
  * @param {string} source
  * @param {object} items - The config page items by id.
+ * @param {object} [Pebble] - The API that the Pebble app gives to the page.
+ * @param {object} [browser] - More global objects.
  * @returns {{sandbox: object, components: string[]}}
  */
-function runInWebview(source, items) {
-    const sandbox = {alert: jest.fn(), console: {error: jest.fn()}};
+function runInWebview(source, items, Pebble, browser = {}) {
+    const sandbox = {alert: jest.fn(), console: {error: jest.fn()}, ...(Pebble && {Pebble}), ...browser};
     const components = [];
     const clayConfig = {
+        meta: {userData: browser.userData},
         EVENTS: {AFTER_BUILD: 'AFTER_BUILD'},
         registerComponent: component => components.push(component.name),
         on: (event, callback) => callback(),
         getItemById: id => items[id],
         getItemByMessageKey: key => items[key],
         getItemsByGroup: group => items[group] || [],
+        getItemsByType: type => [items[type] || createItem('')],
+        getAllItems: () => Object.values(items),
+        serialize: () => Object.fromEntries(
+            Object.values(items).filter(item => item.messageKey).map(item => [item.messageKey, {value: item.get()}])
+        ),
     };
     const customFn = vm.runInNewContext('(' + source + ')', sandbox);
     customFn.call(clayConfig, {_: {}, $: {}, HTML: {}});
@@ -54,10 +62,11 @@ function runInWebview(source, items) {
  * @returns {object}
  */
 const createItem = value => {
-    const item = {value, visible: true, listeners: []};
+    const item = {value, visible: true, listeners: [], $element: {set: jest.fn()}};
     item.get = () => item.value;
     item.show = () => { item.visible = true; };
     item.hide = () => { item.visible = false; };
+    item.set = newValue => item.change(newValue);
     item.on = (event, callback) => item.listeners.push(callback);
     item.change = newValue => {
         item.value = newValue;
@@ -146,6 +155,12 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         expect(dependentItem.visible).toBe(true);
     });
 
+    test.each([[true, false], [false, true]])('AM/PM with the 24-hour clock: %p, visible: %p', (is24hClock, visible) => {
+        const item = createItem(false);
+        runInWebview(source, {ShowAmPm: item}, undefined, {userData: {is24hClock}});
+        expect(item.visible).toBe(visible);
+    });
+
     test('queues clearing the weather cache on click', () => {
         const button = {on: jest.fn()};
         const toggle = {hide: jest.fn(), set: jest.fn()};
@@ -172,6 +187,202 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
 
         expect(sandbox.console.error).toHaveBeenCalledTimes(1);
         expect(sandbox.alert).toHaveBeenCalledWith('Failed to queue cache clear: broken');
+    });
+
+    describe('preview', () => {
+        const flushPromises = () => new Promise(resolve => setImmediate(resolve));
+        let items, sent, page, onReady, onBack, repeat;
+
+        beforeEach(() => {
+            sent = [];
+            const withKey = (messageKey, value) => Object.assign(createItem(value), {messageKey});
+            items = {
+                Theme: withKey('Theme', 'LIGHT'),
+                ShowYear: withKey('ShowYear', false),
+                hidden_clear_cache: withKey('ClearWeatherCache', false),
+                clear_weather_cache_button: createItem('Clear'),
+                submit: Object.assign(createItem('Save Settings'), {$manipulatorTarget: [{click: jest.fn()}]}),
+            };
+        });
+
+        const createElement = () => {
+            const element = {style: {}, children: [], setAttribute: () => {}};
+            element.appendChild = child => element.children.push(child);
+            element.removeChild = child => element.children.splice(element.children.indexOf(child), 1);
+            element.addEventListener = (type, callback) => { element.click = callback; };
+            return element;
+        };
+        const open = () => {
+            page = runInWebview(source, items, {
+                addEventListener: (type, callback) => { onReady = callback; },
+                sendMessage: (target, message) => new Promise((resolve, reject) => {
+                    sent.push({target, message: JSON.parse(JSON.stringify(message)), resolve, reject});
+                }),
+            }, {
+                window: {addEventListener: (type, callback) => { onBack = callback; }},
+                document: {hidden: false, body: createElement(), createElement},
+                history: {pushState: jest.fn()},
+                location: {href: ''},
+                setInterval: callback => { repeat = callback; },
+            });
+        };
+        const reply = async (answer = {ok: true}) => {
+            const {target, message, resolve} = sent.shift();
+            expect(target).toBe('pkjs');
+            resolve(answer);
+            await flushPromises();
+            return message;
+        };
+        const connect = async () => {
+            open();
+            onReady({target: 'plugin'});
+            expect(sent).toHaveLength(0);
+            onReady({target: 'pkjs'});
+            expect(await reply()).toEqual({type: 'hello'});
+        };
+        // The button for the light comes first
+        const lightButton = () => page.sandbox.document.body.children[0];
+        const dialogButton = label => page.sandbox.document.body.children[1].children[0].children
+            .find(child => child.textContent === label);
+
+        test('keeps the button visible, and works without the API of the app', () => {
+            runInWebview(source, items);
+            expect(items.submit.$element.set).toHaveBeenCalledWith(expect.objectContaining({$position: 'sticky'}));
+            items.Theme.change('DARK');
+        });
+
+        test('shows a change right away, and repeats it', async () => {
+            await connect();
+            repeat();
+            expect(sent).toHaveLength(0);
+            items.Theme.change('DARK');
+            const message = await reply();
+            expect(message.type).toBe('preview');
+            expect(message.settings.Theme).toEqual({value: 'DARK'});
+            expect(sent).toHaveLength(0);
+            repeat();
+            expect(await reply()).toEqual(message);
+            page.sandbox.document.hidden = true;
+            repeat();
+            expect(sent).toHaveLength(0);
+        });
+
+        test('keeps the light on, also without any changes', async () => {
+            await connect();
+            expect(lightButton().style.display).toBe('flex');
+            lightButton().click();
+            expect(await reply()).toEqual({type: 'preview', settings: null, light: true});
+            repeat();
+            expect(await reply()).toEqual({type: 'preview', settings: null, light: true});
+            items.Theme.change('DARK');
+            expect(await reply()).toMatchObject({settings: {Theme: {value: 'DARK'}}, light: true});
+            lightButton().click();
+            expect(await reply()).toMatchObject({settings: {Theme: {value: 'DARK'}}, light: false});
+            items.Theme.change('LIGHT');
+            expect(await reply()).toEqual({type: 'endPreview'});
+            expect(sent).toHaveLength(0);
+        });
+
+        test('hides the button for the light without a connection', async () => {
+            open();
+            expect(lightButton().style.display).not.toBe('flex');
+            onReady({target: 'pkjs'});
+            await reply();
+            items.Theme.change('DARK');
+            await reply({error: 'did not answer'});
+            expect(lightButton().style.display).toBe('none');
+        });
+
+        test('ends when all changes are undone', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            await reply();
+            items.Theme.change('LIGHT');
+            expect(await reply()).toEqual({type: 'endPreview'});
+            repeat();
+            expect(sent).toHaveLength(0);
+        });
+
+        test('shows changes made before the connection', async () => {
+            open();
+            items.Theme.change('DARK');
+            expect(sent).toHaveLength(0);
+            onReady({target: 'pkjs'});
+            await reply();
+            expect((await reply()).settings.Theme.value).toBe('DARK');
+        });
+
+        test('sends one message at a time, with all changes in the meantime', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            items.Theme.change('OCEAN_D');
+            items.ShowYear.change(true);
+            repeat();
+            expect(sent).toHaveLength(1);
+            await reply();
+            expect(sent).toHaveLength(1);
+            const {settings} = await reply();
+            expect(settings.Theme.value).toBe('OCEAN_D');
+            expect(settings.ShowYear.value).toBe(true);
+            expect(sent).toHaveLength(0);
+        });
+
+        test('continues after an error once the connection is back', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            await reply({error: 'did not answer'});
+            expect(page.sandbox.console.error).toHaveBeenCalledTimes(1);
+            repeat();
+            expect(sent).toHaveLength(0);
+            onReady({target: 'pkjs'});
+            await reply();
+            expect((await reply()).settings.Theme.value).toBe('DARK');
+        });
+
+        test('going back asks only if there are changes', async () => {
+            await connect();
+            expect(page.sandbox.history.pushState).not.toHaveBeenCalled();
+            items.Theme.change('DARK');
+            items.ShowYear.change(true);
+            expect(page.sandbox.history.pushState).toHaveBeenCalledTimes(1);
+            items.Theme.change('LIGHT');
+            items.ShowYear.change(false);
+            onBack();
+            expect(page.sandbox.document.body.children).toHaveLength(1);
+            expect(page.sandbox.location.href).toBe('pebblejs://close#');
+        });
+
+        test('going back can save', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            onBack();
+            dialogButton('Save').click();
+            expect(items.submit.$manipulatorTarget[0].click).toHaveBeenCalledTimes(1);
+            expect(page.sandbox.location.href).toBe('');
+        });
+
+        test('going back can discard', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            await reply();
+            onBack();
+            dialogButton('Discard').click();
+            expect(await reply()).toEqual({type: 'endPreview'});
+            expect(page.sandbox.location.href).toBe('pebblejs://close#');
+            repeat();
+            expect(sent).toHaveLength(0);
+        });
+
+        test('going back can continue, and asks again the next time', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            onBack();
+            dialogButton('Continue editing').click();
+            expect(page.sandbox.document.body.children).toHaveLength(1);
+            expect(page.sandbox.history.pushState).toHaveBeenCalledTimes(2);
+            onBack();
+            expect(dialogButton('Save')).toBeTruthy();
+        });
     });
 
     test('survives being inserted with String.replace()', () => {

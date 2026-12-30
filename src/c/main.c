@@ -8,6 +8,7 @@
 #include "ui/watch_layout.h"
 #include "app_messaging/app_messaging.h"
 #include "ui/ui_state.h"
+#include "system/backlight.h"
 #include "weather/weather_data.h"
 #include "ui/window.h"
 
@@ -51,6 +52,7 @@ static void init() {
 
 // deinitializes the watchface
 static void deinit() {
+    backlight_keep_on(false);
     deinit_weather_data();
 
     ui_state_deinit();

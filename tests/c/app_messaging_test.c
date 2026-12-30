@@ -87,6 +87,9 @@ uint32_t MESSAGE_KEY_DateFormat = 904;
 uint32_t MESSAGE_KEY_TimeFont = 906;
 uint32_t MESSAGE_KEY_ThemeContrast = 907;
 uint32_t MESSAGE_KEY_ThemeIntensity = 908;
+uint32_t MESSAGE_KEY_SettingsPreview = 909;
+uint32_t MESSAGE_KEY_PreviewLight = 910;
+uint32_t MESSAGE_KEY_Is24hClock = 911;
 uint32_t MESSAGE_KEY_TemperatureUnit = 905;
 
 #include "../../src/c/app_messaging/app_messaging.h"
@@ -125,6 +128,9 @@ static int s_update_weather_forecast_count = 0;
 void update_weather_forecast() {
     s_update_weather_forecast_count++;
 }
+
+static int s_backlight = -1;
+void backlight_keep_on(const bool on) { s_backlight = on; }
 
 static char s_complication_texts[64];
 void complication_set_texts(const char *texts) {
@@ -525,6 +531,29 @@ void test_received_settings_are_saved_and_shown(void) {
     TEST_ASSERT_TRUE(clay_load_settings()->ShowSeconds);
 }
 
+void test_preview_is_shown_but_not_saved(void) {
+    clay_save_settings(clay_reset_to_default_settings(clay_get_settings()));
+    s_layout_reload_count = 0;
+    add_mock_int_tuple(MESSAGE_KEY_ShowSeconds, 1);
+    add_mock_int_tuple(MESSAGE_KEY_SettingsPreview, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(1, s_layout_reload_count);
+    TEST_ASSERT_TRUE(s_test_settings.ShowSeconds);
+
+    TEST_ASSERT_FALSE(clay_load_settings()->ShowSeconds);
+}
+
+void test_light_is_no_settings_update(void) {
+    s_layout_reload_count = 0;
+    add_mock_int_tuple(MESSAGE_KEY_PreviewLight, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(1, s_backlight);
+    s_mock_tuples[0].value[0].int32 = 0;
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(0, s_backlight);
+    TEST_ASSERT_EQUAL_INT(0, s_layout_reload_count);
+}
+
 void test_inbox_fits_the_largest_message(void) {
     // All settings, or a forecast of 24 hours, need up to about 860 bytes
     app_messaging_initialize();
@@ -589,6 +618,7 @@ void test_failed_settings_request_is_retried_after_a_delay(void) {
     mock_timer_fire();
     TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_AppReady));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_Is24hClock));
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 
     mock_outbox_complete(APP_MSG_OK);
@@ -715,7 +745,7 @@ void test_pending_requests_are_sent_once_on_reconnect(void) {
     app_messaging_request_weather();
     app_messaging_connection_changed(true);
     TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
-    TEST_ASSERT_EQUAL_INT(3, s_mock_outbox_key_count);
+    TEST_ASSERT_EQUAL_INT(4, s_mock_outbox_key_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
 
@@ -835,6 +865,8 @@ int main() {
     RUN_TEST(test_weather_data_does_not_use_the_heap);
     RUN_TEST(test_received_weather_is_drawn_and_marked_for_saving);
     RUN_TEST(test_received_settings_are_saved_and_shown);
+    RUN_TEST(test_preview_is_shown_but_not_saved);
+    RUN_TEST(test_light_is_no_settings_update);
     RUN_TEST(test_inbox_fits_the_largest_message);
     RUN_TEST(test_clear_message_removes_the_forecast);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);
