@@ -8,6 +8,7 @@
 #include "../../src/c/ui/theme.h"
 #include "../../src/c/ui/theme.c" // Include the C implementation file directly for testing
 #include "../../src/c/ui/theme_presets.c"
+#include "../../src/c/ui/color_adjustment.c"
 
 // Unity setup and teardown functions (required even if empty)
 void setUp(void) {
@@ -319,6 +320,105 @@ void test_presets_are_readable(void) {
         TEST_ASSERT_EQUAL(is_dark ? DARK : LIGHT, PRESETS[i].monochrome_theme);
     }
 }
+
+#define COLOR_COUNT ((sizeof(Theme) - offsetof(Theme, BackgroundColor)) / sizeof(GColor))
+
+static Theme adjusted_theme(const char *value, const int intensity, const int contrast_level) {
+    ClaySettings settings;
+    memset(&settings, 0, sizeof(ClaySettings));
+    settings.ThemeIntensity = intensity;
+    settings.ThemeContrast = contrast_level;
+    apply_theme_value(&settings, value);
+    return *theme_get_theme();
+}
+
+static double average_contrast(const Theme *theme) {
+    double sum = 0;
+    for (size_t k = 1; k < COLOR_COUNT; k++) {
+        sum += contrast((&theme->BackgroundColor)[k], theme->BackgroundColor);
+    }
+    return sum / (COLOR_COUNT - 1);
+}
+
+// How far the levels are from gray
+static int total_intensity(const Theme *theme) {
+    int sum = 0;
+    for (size_t k = 1; k < COLOR_COUNT; k++) {
+        const GColor color = (&theme->BackgroundColor)[k];
+        const int max = color.r > color.g ? (color.r > color.b ? color.r : color.b) : (color.g > color.b ? color.g : color.b);
+        const int min = color.r < color.g ? (color.r < color.b ? color.r : color.b) : (color.g < color.b ? color.g : color.b);
+        sum += max - min;
+    }
+    return sum;
+}
+
+static const char *adjustable_theme(const size_t index) {
+    return index < ARRAY_LENGTH(PRESETS) ? PRESETS[index].value
+                                         : (index == ARRAY_LENGTH(PRESETS) ? THEME_LIGHT_STR : THEME_DARK_STR);
+}
+#define ADJUSTABLE_THEME_COUNT (ARRAY_LENGTH(PRESETS) + 2)
+
+void test_adjusted_themes_stay_readable(void) {
+    for (size_t i = 0; i < ADJUSTABLE_THEME_COUNT; i++) {
+        const Theme original = adjusted_theme(adjustable_theme(i), COLOR_INTENSITY_NORMAL, COLOR_CONTRAST_NORMAL);
+        for (int intensity = COLOR_INTENSITY_MIN; intensity <= COLOR_INTENSITY_MAX; intensity++) {
+            for (int level = COLOR_CONTRAST_NORMAL; level <= COLOR_CONTRAST_MAX; level++) {
+                const Theme theme = adjusted_theme(adjustable_theme(i), intensity, level);
+                for (size_t k = 1; k < COLOR_COUNT; k++) {
+                    const double before = contrast((&original.BackgroundColor)[k], original.BackgroundColor);
+                    const double after = contrast((&theme.BackgroundColor)[k], theme.BackgroundColor);
+                    char message[80];
+                    snprintf(message, sizeof(message), "%s, intensity %d, contrast %d, color %d: %.2f, before %.2f",
+                             adjustable_theme(i), intensity, level, (int) k, after, before);
+                    TEST_ASSERT_EQUAL_MESSAGE(3, (&theme.BackgroundColor)[k].a, message);
+                    // The watch calculates in hundredths
+                    TEST_ASSERT_TRUE_MESSAGE(after >= (before < 4.5 ? before : 4.5) - 0.02, message);
+                }
+            }
+        }
+    }
+}
+
+void test_every_contrast_step_has_an_effect(void) {
+    for (size_t i = 0; i < ADJUSTABLE_THEME_COUNT; i++) {
+        double previous = 0;
+        for (int level = COLOR_CONTRAST_NORMAL; level <= COLOR_CONTRAST_MAX; level++) {
+            const Theme theme = adjusted_theme(adjustable_theme(i), COLOR_INTENSITY_NORMAL, level);
+            const double current = average_contrast(&theme);
+            TEST_ASSERT_TRUE_MESSAGE(current > previous, adjustable_theme(i));
+            previous = current;
+        }
+    }
+}
+
+void test_every_intensity_step_has_an_effect(void) {
+    // Only the presets: the colors of LIGHT and DARK are mostly black, white and already vivid
+    for (size_t i = 0; i < ARRAY_LENGTH(PRESETS); i++) {
+        Theme previous = adjusted_theme(PRESETS[i].value, COLOR_INTENSITY_MIN, COLOR_CONTRAST_NORMAL);
+        TEST_ASSERT_EQUAL_MESSAGE(0, total_intensity(&previous), PRESETS[i].value);
+        for (int intensity = COLOR_INTENSITY_MIN + 1; intensity <= COLOR_INTENSITY_MAX; intensity++) {
+            const Theme theme = adjusted_theme(PRESETS[i].value, intensity, COLOR_CONTRAST_NORMAL);
+            char message[80];
+            snprintf(message, sizeof(message), "%s, intensity %d: %d, before %d", PRESETS[i].value, intensity,
+                     total_intensity(&theme), total_intensity(&previous));
+            TEST_ASSERT_TRUE_MESSAGE(memcmp(&theme, &previous, sizeof(Theme)) != 0, message);
+            TEST_ASSERT_TRUE_MESSAGE(total_intensity(&theme) >= total_intensity(&previous), message);
+            previous = theme;
+        }
+    }
+}
+
+void test_custom_theme_is_not_adjusted(void) {
+    ClaySettings settings;
+    memset(&settings, 0, sizeof(ClaySettings));
+    settings.BackgroundColor = GColorBlue;
+    settings.TimeTextColor = GColorPictonBlue;
+    settings.ThemeIntensity = COLOR_INTENSITY_MIN;
+    settings.ThemeContrast = COLOR_CONTRAST_MAX;
+    apply_theme_value(&settings, THEME_CUSTOM_STR);
+    TEST_ASSERT_EQUAL_HEX(GColorBlue.argb, theme_get_theme()->BackgroundColor.argb);
+    TEST_ASSERT_EQUAL_HEX(GColorPictonBlue.argb, theme_get_theme()->TimeTextColor.argb);
+}
 #else
 void test_presets_are_light_or_dark_on_black_and_white_watches(void) {
     for (size_t i = 0; i < ARRAY_LENGTH(PRESETS); i++) {
@@ -339,6 +439,10 @@ int main() {
     RUN_TEST(test_presets_keep_the_custom_colors);
 #if defined(PBL_COLOR)
     RUN_TEST(test_presets_are_readable);
+    RUN_TEST(test_adjusted_themes_stay_readable);
+    RUN_TEST(test_every_contrast_step_has_an_effect);
+    RUN_TEST(test_every_intensity_step_has_an_effect);
+    RUN_TEST(test_custom_theme_is_not_adjusted);
 #else
     RUN_TEST(test_presets_are_light_or_dark_on_black_and_white_watches);
 #endif

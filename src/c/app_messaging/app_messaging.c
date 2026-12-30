@@ -432,6 +432,8 @@ static const SettingField SETTING_FIELDS[] = {
     {&MESSAGE_KEY_DateFormat, SETTING_UINT8, offsetof(ClaySettings, DateFormat)},
     {&MESSAGE_KEY_TemperatureUnit, SETTING_UINT8, offsetof(ClaySettings, TemperatureUnit)},
     {&MESSAGE_KEY_TimeFont, SETTING_UINT8, offsetof(ClaySettings, TimeFont)},
+    {&MESSAGE_KEY_ThemeContrast, SETTING_UINT8, offsetof(ClaySettings, ThemeContrast)},
+    {&MESSAGE_KEY_ThemeIntensity, SETTING_UINT8, offsetof(ClaySettings, ThemeIntensity)},
     {&MESSAGE_KEY_SliderTimeRowRatioPercent, SETTING_PERCENT, offsetof(ClaySettings, TimeRowRatio)},
 };
 

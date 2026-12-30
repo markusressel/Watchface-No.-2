@@ -40,7 +40,7 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
 
     APP_LOG(
         APP_LOG_LEVEL_DEBUG,
-        "%s theme=%s show_seconds=%d show_year=%d show_weekday=%d weekday_upper=%d date_zero_padding=%d date_format=%d am_pm=%d time_font=%d",
+        "%s theme=%s show_seconds=%d show_year=%d show_weekday=%d weekday_upper=%d date_zero_padding=%d date_format=%d am_pm=%d time_font=%d contrast=%d intensity=%d",
         label,
         settings->ThemeValue,
         settings->ShowSeconds,
@@ -50,7 +50,9 @@ void clay_log_settings_debug(const char *context_label, ClaySettings *settings) 
         settings->DateZeroPadding,
         settings->DateFormat,
         settings->ShowAmPm,
-        settings->TimeFont
+        settings->TimeFont,
+        settings->ThemeContrast,
+        settings->ThemeIntensity
     );
 
     APP_LOG(
@@ -220,6 +222,8 @@ ClaySettings *clay_sanitize_settings(ClaySettings *settings) {
     if (settings->DateFormat > DATE_FORMAT_DAY_MONTH) settings->DateFormat = DATE_FORMAT_DAY_MONTH_DOTS;
     if (settings->TemperatureUnit > TEMPERATURE_UNIT_FAHRENHEIT) settings->TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
     if (settings->TimeFont > TIME_FONT_JETBRAINS_MONO) settings->TimeFont = TIME_FONT_DOTS;
+    if (settings->ThemeContrast < 1 || settings->ThemeContrast > 3) settings->ThemeContrast = 1;
+    if (settings->ThemeIntensity < 1 || settings->ThemeIntensity > 5) settings->ThemeIntensity = 3;
 
     if (settings->TimeRowRatio < 0.5f || settings->TimeRowRatio > 3.0f) {
         settings->TimeRowRatio = DEFAULT_TIME_ROW_RATIO;
@@ -322,6 +326,8 @@ static ClaySettings *clay_reset_to_default_settings(ClaySettings *settings) {
     settings->DateFormat = DATE_FORMAT_DAY_MONTH_DOTS;
     settings->TemperatureUnit = TEMPERATURE_UNIT_CELSIUS;
     settings->TimeFont = TIME_FONT_DOTS;
+    settings->ThemeContrast = 1;
+    settings->ThemeIntensity = 3;
 
     settings->InitialSyncDone = false;
     settings->TimeRowRatio = DEFAULT_TIME_ROW_RATIO;

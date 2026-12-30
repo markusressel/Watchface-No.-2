@@ -85,6 +85,8 @@ uint32_t MESSAGE_KEY_StepGoal = 902;
 uint32_t MESSAGE_KEY_ShowAmPm = 903;
 uint32_t MESSAGE_KEY_DateFormat = 904;
 uint32_t MESSAGE_KEY_TimeFont = 906;
+uint32_t MESSAGE_KEY_ThemeContrast = 907;
+uint32_t MESSAGE_KEY_ThemeIntensity = 908;
 uint32_t MESSAGE_KEY_TemperatureUnit = 905;
 
 #include "../../src/c/app_messaging/app_messaging.h"
@@ -353,6 +355,8 @@ static const struct {
     CONFIG_KEY(DateFormat),
     CONFIG_KEY(TemperatureUnit),
     CONFIG_KEY(TimeFont),
+    CONFIG_KEY(ThemeContrast),
+    CONFIG_KEY(ThemeIntensity),
 };
 #define SETTINGS_KEY_COUNT ((int) (sizeof(s_settings_keys) / sizeof(s_settings_keys[0])))
 

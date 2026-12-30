@@ -737,6 +737,28 @@ export default [
                 "type": "markdown",
                 "capabilities": ["BW"],
                 "defaultValue": "Your watch is black and white. It shows the <b>Light</b> or <b>Dark</b> theme instead of Ocean, Ember, Terminal, Neon and Prism."
+            },
+            {
+                "type": "slider",
+                "capabilities": ["COLOR"],
+                "messageKey": "ThemeContrast",
+                "defaultValue": 1,
+                "label": "Contrast",
+                "description": "1 shows the colors of the theme. Higher values make the background and the text differ more, which helps in dim light.",
+                "min": 1,
+                "max": 3,
+                "step": 1
+            },
+            {
+                "type": "slider",
+                "capabilities": ["COLOR"],
+                "messageKey": "ThemeIntensity",
+                "defaultValue": 3,
+                "label": "Color Intensity",
+                "description": "3 shows the colors of the theme. Lower values are paler, down to gray at 1. Higher values are more vivid.",
+                "min": 1,
+                "max": 5,
+                "step": 1
             }
         ]
     },

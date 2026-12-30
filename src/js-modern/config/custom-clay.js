@@ -102,14 +102,14 @@ export default function (minified) {
 
     // Hides items that have no effect because of the value of another setting. Items that the watch doesn't have are
     // missing on the page.
-    function showOnlyFor(messageKey, value, items) {
+    function showIf(messageKey, isVisibleFor, items) {
         var item = clayConfig.getItemByMessageKey(messageKey);
         if (!item) {
             return;
         }
 
         function update() {
-            var isVisible = String(item.get()) === value;
+            var isVisible = isVisibleFor(String(item.get()));
             items.forEach(function (dependentItem) {
                 if (dependentItem) {
                     dependentItem[isVisible ? 'show' : 'hide']();
@@ -121,11 +121,23 @@ export default function (minified) {
         update();
     }
 
+    function showOnlyFor(messageKey, value, items) {
+        showIf(messageKey, function (current) { return current === value; }, items);
+    }
+
+    function hideFor(messageKey, value, items) {
+        showIf(messageKey, function (current) { return current !== value; }, items);
+    }
+
     clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
         for (var row = 0; row < 7; row++) {
             showItemsOfRow(row);
         }
         showOnlyFor('Theme', 'CUSTOM', clayConfig.getItemsByGroup('colors'));
+        hideFor('Theme', 'CUSTOM', [
+            clayConfig.getItemByMessageKey('ThemeContrast'),
+            clayConfig.getItemByMessageKey('ThemeIntensity')
+        ]);
         showOnlyFor('DotRing', '2', [clayConfig.getItemByMessageKey('StepGoal')]);
         showOnlyFor('ShowWeekdayAbbreviation', 'true', [
             clayConfig.getItemByMessageKey('WeekdayAbbreviationUppercase')
