@@ -133,6 +133,7 @@ static LayerBuilder builder_for(const int width, const int height) {
 
 void setUp(void) {
     clay_reset_to_default_settings(clay_get_settings());
+    clay_get_settings()->TimeFont = TIME_FONT_DOTS;
     s_frame_count = 0;
     s_row_count = 0;
     s_step_count = 0;
@@ -434,7 +435,7 @@ void test_seconds_line(void) {
 // The line stays inside of the row, right below the digits
 void test_seconds_line_is_below_the_time(void) {
     clay_get_settings()->ShowSeconds = true;
-    for (int font = TIME_FONT_DOTS; font <= TIME_FONT_JETBRAINS_MONO; font++) {
+    for (int font = TIME_FONT_DOTS; font <= TIME_FONT_LECO; font++) {
         clay_get_settings()->TimeFont = font;
         for (int height = 35; height <= 60; height++) {
             Layer *layer = create_time_layer(builder_for(LARGE.width, height));
@@ -445,9 +446,10 @@ void test_seconds_line_is_below_the_time(void) {
             const GRect line = get_graphics_fill_rect_calls()[0].rect;
             const int digit_height = data->font_size
                 ? data->font_size->digit_height : 5 * (int) dotted_text_layer_get_dot_width(data->text);
-            const int digits_bottom = (height - 5 - digit_height + 1) / 2 + digit_height;
+            const int digits_bottom = time_font_centered_y(height - 5, digit_height) + digit_height;
             TEST_ASSERT_INT_WITHIN(1, digits_bottom + SECONDS_LINE_GAP, line.origin.y); // black and white: a centered dot
-            TEST_ASSERT_LESS_OR_EQUAL_INT(height, line.origin.y + line.size.h);
+            const int extra_height = font == TIME_FONT_LECO ? SYSTEM_FONT_EXTRA_HEIGHT / 2 : 0;
+            TEST_ASSERT_LESS_OR_EQUAL_INT(height + extra_height, line.origin.y + line.size.h);
             if (!data->font_size) {
                 const GRect text = *frame_of(data->text);
                 TEST_ASSERT_INT_WITHIN(1, text.origin.x, line.origin.x);
@@ -488,7 +490,8 @@ static void check_marker(Layer *layer, const GRect digits, const int row_height)
     const int bottom = dots[count - 1].rect.origin.y + size;
     if (row_height >= watch_layout_get_standard_row_height()) {
         TEST_ASSERT_GREATER_OR_EQUAL_INT(0, top);
-        TEST_ASSERT_LESS_OR_EQUAL_INT(row_height, bottom);
+        const int extra_height = clay_get_settings()->TimeFont == TIME_FONT_LECO ? SYSTEM_FONT_EXTRA_HEIGHT / 2 : 0;
+        TEST_ASSERT_LESS_OR_EQUAL_INT(row_height + extra_height, bottom);
     }
     if (bottom - top <= digits.size.h) {
         TEST_ASSERT_EQUAL_INT_MESSAGE(digits.origin.y + digits.size.h, bottom, "bottom of the marker");
@@ -525,9 +528,10 @@ void test_all_dots_of_the_time_have_the_same_size(void) {
 
 // The digits have to stay inside of the row, next to the marker, and aligned like all other rows
 void test_time_with_a_font_fits(void) {
-    for (int font = TIME_FONT_JETBRAINS_MONO; font <= TIME_FONT_JETBRAINS_MONO; font++) {
+    for (int font = TIME_FONT_JETBRAINS_MONO; font <= TIME_FONT_LECO; font++) {
         for (int width = 130; width <= 236; width += 3) {
-            for (int height = 25; height <= 90; height++) {
+            // The time is never lower than the other rows, so rows below 30 pixels only exist with smaller dots
+            for (int height = 30; height <= 90; height++) {
                 for (int options = 0; options < 4; options++) {
                     clay_get_settings()->TimeFont = font;
                     clay_get_settings()->ShowSeconds = options & 1;
@@ -550,8 +554,9 @@ void test_time_with_a_font_fits(void) {
                         const int right = last.origin.x + size->digit_left + size->digit_width
                             + (has_marker() ? marker_spacing(&dots) + marker_width(&dots) : 0);
                         TEST_ASSERT_GREATER_OR_EQUAL_INT(0, left);
-                        TEST_ASSERT_GREATER_OR_EQUAL_INT(0, top);
-                        TEST_ASSERT_LESS_OR_EQUAL_INT(height, top + size->digit_height);
+                        const int extra_height = font == TIME_FONT_LECO ? SYSTEM_FONT_EXTRA_HEIGHT / 2 : 0;
+                        TEST_ASSERT_GREATER_OR_EQUAL_INT(-extra_height, top);
+                        TEST_ASSERT_LESS_OR_EQUAL_INT(height + extra_height, top + size->digit_height);
 #if defined(PBL_ROUND)
                         TEST_ASSERT_INT_WITHIN(1, left, width - right);
 #else
@@ -579,6 +584,11 @@ void test_fonts_use_the_height_of_the_row(void) {
     const GSize row = GSize(141, 35);
 #endif
     TEST_ASSERT_EQUAL_INT(row.h, time_font_find_size(TIME_FONT_JETBRAINS_MONO, "00:00", row)->digit_height);
+#if defined(PBL_PLATFORM_EMERY) || defined(PBL_PLATFORM_GABBRO)
+    TEST_ASSERT_EQUAL_INT(42, time_font_find_size(TIME_FONT_LECO, "00:00", row)->digit_height);
+#else
+    TEST_ASSERT_EQUAL_INT(29, time_font_find_size(TIME_FONT_LECO, "00:00", row)->digit_height); // no larger size fits
+#endif
 }
 
 int main() {

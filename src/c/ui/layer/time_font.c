@@ -18,11 +18,29 @@ int time_font_text_width(const TimeFontSize *size, const char *text) {
     return width;
 }
 
+int time_font_centered_y(const int row_height, const int digit_height) {
+    const int free_height = row_height - digit_height;
+    return free_height > 0 ? (free_height + 1) / 2 : free_height / 2;
+}
+
+GFont time_font_load(const TimeFontSize *size) {
+    return size->is_system_font
+        ? fonts_get_system_font(size->system_font)
+        : fonts_load_custom_font(resource_get_handle(size->resource_id));
+}
+
+void time_font_unload(const TimeFontSize *size, const GFont font) {
+    if (!size->is_system_font) {
+        fonts_unload_custom_font(font);
+    }
+}
+
 const TimeFontSize *time_font_find_size(const TimeFont font, const char *text, const GSize available) {
     const TimeFontSize *largest = NULL;
     for (size_t i = 0; i < ARRAY_LENGTH(TIME_FONT_SIZES); i++) {
         const TimeFontSize *size = &TIME_FONT_SIZES[i];
-        if (size->font == font && size->digit_height <= available.h
+        const int max_height = available.h + (size->is_system_font ? SYSTEM_FONT_EXTRA_HEIGHT : 0);
+        if (size->font == font && size->digit_height <= max_height
             && time_font_text_width(size, text) <= available.w) {
             largest = size; // they are sorted
         }

@@ -233,6 +233,12 @@ void test_time_is_drawn_with_the_selected_font(void) {
     TEST_ASSERT_EQUAL_INT(5, s_graphics_draw_text_call_count);
 }
 
+void test_system_font_is_not_unloaded(void) {
+    draw_with_font(TIME_FONT_LECO, 35);
+    TEST_ASSERT_EQUAL_INT(5, s_graphics_draw_text_call_count);
+    TEST_ASSERT_EQUAL_STRING("", s_last_dotted_text);
+}
+
 void test_dots_are_used_without_a_font(void) {
     draw_with_font(TIME_FONT_DOTS, 35);
     TEST_ASSERT_EQUAL_INT(0, s_graphics_draw_text_call_count);
@@ -269,6 +275,7 @@ int main() {
     RUN_TEST(test_am_pm_marker);
     RUN_TEST(test_no_am_pm_marker_with_24h_clock_or_if_turned_off);
     RUN_TEST(test_time_is_drawn_with_the_selected_font);
+    RUN_TEST(test_system_font_is_not_unloaded);
     RUN_TEST(test_dots_are_used_without_a_font);
     RUN_TEST(test_dots_are_used_if_the_font_does_not_fit_or_load);
     RUN_TEST(test_am_pm_marker_with_a_font);

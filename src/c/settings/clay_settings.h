@@ -38,6 +38,7 @@ typedef enum TemperatureUnit {
 typedef enum TimeFont {
     TIME_FONT_DOTS = 0,
     TIME_FONT_JETBRAINS_MONO = 1, // ExtraBold, its strokes are about as thick as the dots
+    TIME_FONT_LECO = 2, // part of the firmware
 } TimeFont;
 
 // When the seconds are shown. 0 and 1 are the values of the former on/off setting.

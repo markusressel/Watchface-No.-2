@@ -184,6 +184,10 @@ typedef void *GFont; // A simple void pointer for testing purposes
 // Mock font keys
 #define FONT_KEY_LECO_32_BOLD_NUMBERS ((const char*)1)
 #define FONT_KEY_LECO_42_NUMBERS      ((const char*)2)
+#define FONT_KEY_LECO_26_BOLD_NUMBERS_AM_PM ((const char*)3)
+#define FONT_KEY_LECO_36_BOLD_NUMBERS ((const char*)4)
+#define FONT_KEY_LECO_38_BOLD_NUMBERS ((const char*)5)
+#define FONT_KEY_LECO_60_NUMBERS_AM_PM ((const char*)6)
 
 // Mock fonts_get_system_font function
 static inline GFont fonts_get_system_font(const char *font_key) {
@@ -828,6 +832,8 @@ static inline void mock_timer_fire() {
     s_mock_active_timer_count--;
     s_mock_timer_callback(NULL);
 }
+
+static inline void layer_set_clips(Layer *layer, bool clips) { (void) layer; (void) clips; }
 
 // AccelTapService mocks
 typedef enum { ACCEL_AXIS_X = 0, ACCEL_AXIS_Y = 1, ACCEL_AXIS_Z = 2 } AccelAxisType;
