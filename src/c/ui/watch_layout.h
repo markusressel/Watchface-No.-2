@@ -29,6 +29,13 @@ LayerBuilder watch_layout_make_builder(
     int row_index
 );
 
+// Space between the time and the line of the seconds. It is smaller than all gaps between rows, so that the line is seen
+// as a part of the time.
+#define SECONDS_LINE_GAP 2
+
+// Height that the line of the seconds adds to the time row, including SECONDS_LINE_GAP. 0 if the seconds are not shown.
+int watch_layout_get_seconds_height();
+
 // Height of all rows but the time in pixels, as of the last watch_layout_make_builder()
 int watch_layout_get_standard_row_height();
 

@@ -24,7 +24,7 @@ Unlike traditional watchfaces, Watchface No. 2 **does not use a pre-rendered fon
 
 Check out [dotted_text_layer.c](./src/c/ui/layer/dotted_text_layer.c) and [pixel_matrix_drawer.h](./src/c/ui/graphics/pixel_matrix_drawer.h) to see how it works under the hood.
 
-Text that is too wide for the screen, like a time with seconds, is drawn with narrower gaps or smaller dots until it fits.
+Text that is too wide for the screen is drawn with narrower gaps or smaller dots until it fits.
 
 ## Layout Customization
 
@@ -55,7 +55,7 @@ Every widget is highly configurable to suit your information needs:
 
 ### 🕒 Time Widget
 * Supports standard `12h` or `24h` time formatting, with an optional **AM/PM** marker (an `A` or a `P`).
-* Toggling **Show Seconds** is available (though discouraged to preserve battery).
+* **Show Seconds** adds a line of dots below the time that fills up every minute (discouraged to preserve battery).
 
 ### 📅 Date Widget
 * Shows the day and month, and optionally the year and weekday.

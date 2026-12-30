@@ -396,7 +396,7 @@ export default [
                 "type": "toggle",
                 "messageKey": "ShowSeconds",
                 "label": "Show Seconds",
-                "description": "(Discouraged: will cause battery drain)",
+                "description": "A line of dots below the time that fills up every minute. (Discouraged: will cause battery drain)",
                 "defaultValue": false
             },
             {

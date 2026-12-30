@@ -231,6 +231,39 @@ void test_gaps_between_rows_are_larger_than_between_dots(void) {
     }
 }
 
+// The line of the seconds belongs to the time: the next row is farther away than the time is
+void test_seconds_line_is_grouped_with_the_time(void) {
+#if defined(PBL_ROUND)
+    const int screen_height = 260;
+#elif defined(PBL_PLATFORM_EMERY)
+    const int screen_height = 228;
+#else
+    const int screen_height = 168;
+#endif
+    use_default_rows();
+    for (int rows = WATCH_LAYOUT_MIN_ROWS; rows <= WATCH_LAYOUT_MAX_ROWS; rows++) {
+        for (int percent = 100; percent <= 200; percent += 10) {
+            s_settings.LayoutRowCount = rows;
+            s_settings.TimeRowRatio = (float) percent / 100.0f;
+            RowMetrics metrics;
+
+            s_settings.ShowSeconds = false;
+            build_layout_from_settings(&s_settings);
+            compute_auto_rows(watch_layout_get_layout(), screen_height, &metrics);
+            TEST_ASSERT_EQUAL_INT(0, watch_layout_get_seconds_height());
+
+            s_settings.ShowSeconds = true;
+            build_layout_from_settings(&s_settings);
+            compute_auto_rows(watch_layout_get_layout(), screen_height, &metrics);
+            const int line_height = watch_layout_get_seconds_height() - SECONDS_LINE_GAP;
+            TEST_ASSERT_GREATER_THAN_INT(0, line_height);
+            TEST_ASSERT_EQUAL_INT(0, (metrics.heights[2] - watch_layout_get_seconds_height()) % 5);
+            TEST_ASSERT_GREATER_THAN_INT(SECONDS_LINE_GAP, metrics.time_gap);
+            TEST_ASSERT_GREATER_THAN_INT(metrics.standard_gap, metrics.time_gap);
+        }
+    }
+}
+
 void test_manual_scale_has_larger_gaps_next_to_the_time(void) {
     s_settings.DotScaleFactor = 0.5f;
     build_layout_from_settings(&s_settings);
@@ -251,6 +284,7 @@ int main() {
     RUN_TEST(test_standard_row_height);
     RUN_TEST(test_gaps_of_the_default_rows);
     RUN_TEST(test_gaps_between_rows_are_larger_than_between_dots);
+    RUN_TEST(test_seconds_line_is_grouped_with_the_time);
     RUN_TEST(test_manual_scale_has_larger_gaps_next_to_the_time);
     return UNITY_END();
 }
