@@ -520,7 +520,10 @@ static void handle_settings_message(DictionaryIterator *iterator) {
         clay_sanitize_settings(settings);
         settings->InitialSyncDone = true;
         clay_log_settings_debug("received settings update", settings);
-        clay_save_settings(settings);
+        // The phone sends the stored settings again when the preview ends
+        if (dict_find(iterator, MESSAGE_KEY_SettingsPreview) == NULL) {
+            clay_save_settings(settings);
+        }
         window_reload_layout(settings, main_get_window());
     }
 }

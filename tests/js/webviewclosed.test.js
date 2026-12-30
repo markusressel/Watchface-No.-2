@@ -176,65 +176,113 @@ describe('index.js webviewclosed', () => {
         expect(pendingMessages).toHaveLength(0);
     });
 
-    describe('configmessage', () => {
+    describe('preview', () => {
         const send = data => {
             const respond = jest.fn();
             trigger('configmessage', {data, respond});
             expect(respond).toHaveBeenCalledTimes(1);
             return respond.mock.calls[0][0];
         };
-        const change = changes => send({type: 'settings', settings: {...SETTINGS, ...changes}});
+        const preview = changes => send({type: 'preview', settings: {...SETTINGS, ...changes}});
+        const theme = message => [message['Theme:0'], message.SettingsPreview];
 
         beforeEach(() => {
+            jest.useFakeTimers({doNotFake: ['setImmediate']});
             store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
         });
 
-        test('tells the page that changes are sent right away', () => {
+        afterEach(() => {
+            // In all cases, only saving changes the stored settings
+            expect(JSON.parse(store[SETTINGS_KEY])).toEqual(STORED_SETTINGS);
+            jest.useRealTimers();
+        });
+
+        test('answers the page', () => {
             expect(send({type: 'hello'})).toEqual({ok: true});
             expect(pendingMessages).toHaveLength(0);
         });
 
-        test('stores a change and sends it, without downloading the weather', async () => {
-            expect(change({Theme: {value: 'LIGHT'}})).toEqual({ok: true});
-            expect(JSON.parse(store[SETTINGS_KEY])).toEqual({...STORED_SETTINGS, Theme: 'LIGHT'});
-            expect((await acknowledge())['Theme:0']).toBe('LIGHT');
+        test('shows a change without downloading the weather, and ends on request', async () => {
+            expect(preview({Theme: {value: 'LIGHT'}})).toEqual({ok: true});
+            expect(theme(await acknowledge())).toEqual(['LIGHT', 1]);
+            expect(store['settings-undelivered']).toBe('true');
+
+            expect(send({type: 'endPreview'})).toEqual({ok: true});
+            expect(theme(await acknowledge())).toEqual(['DARK', undefined]);
+            expect(store['settings-undelivered']).toBe('false');
+            jest.runAllTimers();
             expect(pendingMessages).toHaveLength(0);
             expect(requestedUrls).toHaveLength(0);
         });
 
+        test('ends when the page is gone, but not while it repeats its message', async () => {
+            preview({Theme: {value: 'LIGHT'}});
+            await acknowledge();
+            for (let i = 0; i < 10; i++) {
+                jest.advanceTimersByTime(2000);
+                preview({Theme: {value: 'LIGHT'}});
+            }
+            expect(pendingMessages).toHaveLength(0);
+            jest.advanceTimersByTime(7000);
+            expect(theme(await acknowledge())).toEqual(['DARK', undefined]);
+
+            // The app was only in the background
+            preview({Theme: {value: 'LIGHT'}});
+            expect(theme(await acknowledge())).toEqual(['LIGHT', 1]);
+        });
+
         test('only sends the latest of several fast changes', async () => {
-            ['LIGHT', 'OCEAN_L', 'OCEAN_D', 'NEON_D'].forEach(theme => change({Theme: {value: theme}}));
+            ['LIGHT', 'OCEAN_L', 'OCEAN_D', 'NEON_D'].forEach(value => preview({Theme: {value}}));
             expect(pendingMessages).toHaveLength(1);
-            expect((await acknowledge())['Theme:0']).toBe('LIGHT');
+            expect(theme(await acknowledge())).toEqual(['LIGHT', 1]);
             expect(pendingMessages).toHaveLength(1);
-            expect((await acknowledge())['Theme:0']).toBe('NEON_D');
-            expect(pendingMessages).toHaveLength(0);
-            expect(store['settings-undelivered']).toBe('false');
-        });
-
-        test('refreshes the weather if a setting of it changed, also for a replaced change', async () => {
-            change({Theme: {value: 'LIGHT'}});
-            change({SliderWeatherForecastPreviewHoursCount: {value: 6}});
-            change({SliderWeatherForecastPreviewHoursCount: {value: 6}, Theme: {value: 'LIGHT'}});
-            await acknowledge();
-            await acknowledge();
-            expect(requestedUrls).toHaveLength(1);
-            expect(isWeather(await acknowledge())).toBe(true);
-        });
-
-        test('clears the weather only once', async () => {
-            change({ClearWeatherCache: {value: true}});
-            await acknowledge();
-            expect((await acknowledge()).WEATHER_FORECAST_START_TS).toBe(0);
-            expect(isWeather(await acknowledge())).toBe(true);
-            change({ClearWeatherCache: {value: false}});
-            expect(isWeather(await acknowledge())).toBe(false);
+            expect(theme(await acknowledge())).toEqual(['NEON_D', 1]);
             expect(pendingMessages).toHaveLength(0);
         });
 
-        test.each([[undefined], [null], [{type: 'other'}], [{type: 'settings'}]])('rejects %p', data => {
+        test('saving ends the preview', async () => {
+            preview({Theme: {value: 'LIGHT'}});
+            await acknowledge();
+            save({...SETTINGS, Theme: {value: 'LIGHT'}});
+            await flushPromises();
+            expect(JSON.parse(store[SETTINGS_KEY]).Theme).toBe('LIGHT');
+            expect(theme(await acknowledge())).toEqual(['LIGHT', undefined]);
+            expect(isWeather(await acknowledge())).toBe(true);
+            jest.runAllTimers();
+            expect(pendingMessages).toHaveLength(0);
+            store[SETTINGS_KEY] = JSON.stringify(STORED_SETTINGS);
+        });
+
+        test('the stored settings are sent at the next launch if the phone could not end the preview', async () => {
+            preview({Theme: {value: 'LIGHT'}});
+            await acknowledge();
+            relaunch();
+            trigger('ready', {});
+            await acknowledge();
+            expect(theme(await acknowledge())).toEqual(['DARK', undefined]);
+        });
+
+        test('refreshes the weather for the preview and after it, if a setting of it changed', async () => {
+            preview({SliderWeatherForecastPreviewHoursCount: {value: 6}});
+            await acknowledge();
+            await flushPromises();
+            expect(requestedUrls[0]).toContain('forecast_minutely_15=24');
+            expect(isWeather(await acknowledge())).toBe(true);
+            send({type: 'endPreview'});
+            await acknowledge();
+            await flushPromises();
+            expect(requestedUrls[1]).toContain('forecast_minutely_15=48');
+            expect(isWeather(await acknowledge())).toBe(true);
+        });
+
+        test('does not clear the weather', async () => {
+            preview({ClearWeatherCache: {value: true}});
+            await acknowledge();
+            expect(pendingMessages).toHaveLength(0);
+        });
+
+        test.each([[undefined], [null], [{type: 'other'}], [{type: 'preview'}]])('rejects %p', data => {
             expect(send(data).error).toBeTruthy();
-            expect(JSON.parse(store[SETTINGS_KEY])).toEqual(STORED_SETTINGS);
             expect(pendingMessages).toHaveLength(0);
         });
     });

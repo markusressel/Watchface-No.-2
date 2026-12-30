@@ -110,7 +110,8 @@
             "TemperatureUnit",
             "TimeFont",
             "ThemeContrast",
-            "ThemeIntensity"
+            "ThemeIntensity",
+            "SettingsPreview"
         ],
         "projectType": "native",
         "resources": {

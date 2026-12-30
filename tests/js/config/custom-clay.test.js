@@ -31,10 +31,11 @@ function getSerializedFunction(minify) {
  * @param {string} source
  * @param {object} items - The config page items by id.
  * @param {object} [Pebble] - The API that the Pebble app gives to the page.
+ * @param {object} [browser] - More global objects.
  * @returns {{sandbox: object, components: string[]}}
  */
-function runInWebview(source, items, Pebble) {
-    const sandbox = {alert: jest.fn(), console: {error: jest.fn()}, ...(Pebble && {Pebble})};
+function runInWebview(source, items, Pebble, browser = {}) {
+    const sandbox = {alert: jest.fn(), console: {error: jest.fn()}, ...(Pebble && {Pebble}), ...browser};
     const components = [];
     const clayConfig = {
         EVENTS: {AFTER_BUILD: 'AFTER_BUILD'},
@@ -181,9 +182,9 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         expect(sandbox.alert).toHaveBeenCalledWith('Failed to queue cache clear: broken');
     });
 
-    describe('live updates', () => {
+    describe('preview', () => {
         const flushPromises = () => new Promise(resolve => setImmediate(resolve));
-        let items, sent, page, onReady;
+        let items, sent, page, onReady, onBack, repeat;
 
         beforeEach(() => {
             sent = [];
@@ -193,16 +194,29 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
                 ShowYear: withKey('ShowYear', false),
                 hidden_clear_cache: withKey('ClearWeatherCache', false),
                 clear_weather_cache_button: createItem('Clear'),
-                submit: createItem('Save Settings'),
+                submit: Object.assign(createItem('Save Settings'), {$manipulatorTarget: [{click: jest.fn()}]}),
             };
         });
 
+        const createElement = () => {
+            const element = {style: {}, children: [], setAttribute: () => {}};
+            element.appendChild = child => element.children.push(child);
+            element.removeChild = child => element.children.splice(element.children.indexOf(child), 1);
+            element.addEventListener = (type, callback) => { element.click = callback; };
+            return element;
+        };
         const open = () => {
             page = runInWebview(source, items, {
                 addEventListener: (type, callback) => { onReady = callback; },
                 sendMessage: (target, message) => new Promise((resolve, reject) => {
                     sent.push({target, message: JSON.parse(JSON.stringify(message)), resolve, reject});
                 }),
+            }, {
+                window: {addEventListener: (type, callback) => { onBack = callback; }},
+                document: {hidden: false, body: createElement(), createElement},
+                history: {pushState: jest.fn()},
+                location: {href: ''},
+                setInterval: callback => { repeat = callback; },
             });
         };
         const reply = async (answer = {ok: true}) => {
@@ -219,26 +233,42 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             onReady({target: 'pkjs'});
             expect(await reply()).toEqual({type: 'hello'});
         };
+        const dialogButton = label => page.sandbox.document.body.children[0].children[0].children
+            .find(child => child.textContent === label);
 
         test('keeps the button visible, and works without the API of the app', () => {
             runInWebview(source, items);
             expect(items.submit.$element.set).toHaveBeenCalledWith(expect.objectContaining({$position: 'sticky'}));
             items.Theme.change('DARK');
-            expect(items.submit.value).toBe('Save Settings');
         });
 
-        test('sends a change right away', async () => {
+        test('shows a change right away, and repeats it', async () => {
             await connect();
-            expect(items.submit.value).toBe('Done');
+            repeat();
             expect(sent).toHaveLength(0);
             items.Theme.change('DARK');
-            const {type, settings} = await reply();
-            expect(type).toBe('settings');
-            expect(settings.Theme).toEqual({value: 'DARK'});
+            const message = await reply();
+            expect(message.type).toBe('preview');
+            expect(message.settings.Theme).toEqual({value: 'DARK'});
+            expect(sent).toHaveLength(0);
+            repeat();
+            expect(await reply()).toEqual(message);
+            page.sandbox.document.hidden = true;
+            repeat();
             expect(sent).toHaveLength(0);
         });
 
-        test('sends changes made before the connection', async () => {
+        test('ends when all changes are undone', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            await reply();
+            items.Theme.change('LIGHT');
+            expect(await reply()).toEqual({type: 'endPreview'});
+            repeat();
+            expect(sent).toHaveLength(0);
+        });
+
+        test('shows changes made before the connection', async () => {
             open();
             items.Theme.change('DARK');
             expect(sent).toHaveLength(0);
@@ -252,6 +282,7 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             items.Theme.change('DARK');
             items.Theme.change('OCEAN_D');
             items.ShowYear.change(true);
+            repeat();
             expect(sent).toHaveLength(1);
             await reply();
             expect(sent).toHaveLength(1);
@@ -261,42 +292,61 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
             expect(sent).toHaveLength(0);
         });
 
-        test('sends nothing if the value is the same again', async () => {
-            await connect();
-            items.Theme.change('LIGHT');
-            expect(sent).toHaveLength(0);
-        });
-
-        test('clears the weather once', async () => {
-            await connect();
-            items.clear_weather_cache_button.change();
-            expect((await reply()).settings.ClearWeatherCache.value).toBe(true);
-            expect(items.hidden_clear_cache.value).toBe(false);
-            expect((await reply()).settings.ClearWeatherCache.value).toBe(false);
-            expect(sent).toHaveLength(0);
-        });
-
-        test('offers the save button again after an error, until the connection is back', async () => {
+        test('continues after an error once the connection is back', async () => {
             await connect();
             items.Theme.change('DARK');
             await reply({error: 'did not answer'});
-            expect(items.submit.value).toBe('Save Settings');
-            items.ShowYear.change(true);
+            expect(page.sandbox.console.error).toHaveBeenCalledTimes(1);
+            repeat();
             expect(sent).toHaveLength(0);
-
             onReady({target: 'pkjs'});
             await reply();
-            expect(items.submit.value).toBe('Done');
-            const {settings} = await reply();
-            expect([settings.Theme.value, settings.ShowYear.value]).toEqual(['DARK', true]);
+            expect((await reply()).settings.Theme.value).toBe('DARK');
         });
 
-        test('stays with the save button if index.js does not know the message', async () => {
-            open();
-            onReady({target: 'pkjs'});
-            await reply({error: 'no configmessage listener registered'});
-            expect(items.submit.value).toBe('Save Settings');
-            expect(page.sandbox.console.error).toHaveBeenCalledTimes(1);
+        test('going back asks only if there are changes', async () => {
+            await connect();
+            expect(page.sandbox.history.pushState).not.toHaveBeenCalled();
+            items.Theme.change('DARK');
+            items.ShowYear.change(true);
+            expect(page.sandbox.history.pushState).toHaveBeenCalledTimes(1);
+            items.Theme.change('LIGHT');
+            items.ShowYear.change(false);
+            onBack();
+            expect(page.sandbox.document.body.children).toHaveLength(0);
+            expect(page.sandbox.location.href).toBe('pebblejs://close#');
+        });
+
+        test('going back can save', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            onBack();
+            dialogButton('Save').click();
+            expect(items.submit.$manipulatorTarget[0].click).toHaveBeenCalledTimes(1);
+            expect(page.sandbox.location.href).toBe('');
+        });
+
+        test('going back can discard', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            await reply();
+            onBack();
+            dialogButton('Discard').click();
+            expect(await reply()).toEqual({type: 'endPreview'});
+            expect(page.sandbox.location.href).toBe('pebblejs://close#');
+            repeat();
+            expect(sent).toHaveLength(0);
+        });
+
+        test('going back can continue, and asks again the next time', async () => {
+            await connect();
+            items.Theme.change('DARK');
+            onBack();
+            dialogButton('Continue editing').click();
+            expect(page.sandbox.document.body.children).toHaveLength(0);
+            expect(page.sandbox.history.pushState).toHaveBeenCalledTimes(2);
+            onBack();
+            expect(dialogButton('Save')).toBeTruthy();
         });
     });
 

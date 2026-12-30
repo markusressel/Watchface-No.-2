@@ -35,50 +35,108 @@ Pebble.addEventListener('webviewclosed', function (e) {
     }
 });
 
-// The config page sends every change while it is open, see startLiveUpdates() in custom-clay.js. Older versions of the
-// Pebble app never call this.
+// The config page repeats its message every 2 seconds. Timers can be late, for example while the phone is busy.
+const PREVIEW_TIMEOUT_MS = 7000;
+let previewTimer = null;
+
+// The config page shows its changes on the watch while it is open, see startPreview() in custom-clay.js. Older versions
+// of the Pebble app never call this.
 Pebble.addEventListener('configmessage', function (e) {
     const message = e.data || {};
-    if (message.type === 'hello') {
-        e.respond({ok: true});
-    } else if (message.type === 'settings') {
-        try {
-            applySettings(JSON.stringify(message.settings), true);
-            e.respond({ok: true});
-        } catch (error) {
-            logger.error('Could not apply the change of the config page: ' + error);
-            e.respond({error: String(error)});
+    try {
+        if (message.type === 'preview') {
+            showPreview(message.settings);
+        } else if (message.type === 'endPreview') {
+            endPreview();
+        } else if (message.type !== 'hello') {
+            throw new Error('Unknown message type: ' + message.type);
         }
-    } else {
-        e.respond({error: 'Unknown message type: ' + message.type});
+        e.respond({ok: true});
+    } catch (error) {
+        logger.error('Could not handle the message of the config page: ' + error);
+        e.respond({error: String(error)});
     }
 });
 
 /**
- * Stores the settings of the config page, sends them to the watch and refreshes what depends on them.
- * @param {string} response - The settings as JSON, serialized by Clay.
- * @param {boolean} [onlyChanges] - Whether to leave the weather and the complications alone if no setting of them has
- * changed. Otherwise every single change on the page would download the weather.
+ * Shows settings on the watch without storing them, until endPreview() is called or the page stops repeating them.
+ * @param {object} claySettings - The settings, serialized by Clay.
  * @returns {void}
  */
-function applySettings(response, onlyChanges = false) {
+function showPreview(claySettings) {
+    const settings = config.flattenClaySettings(claySettings);
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+        logger.info('The config page was closed without saving');
+        endPreview();
+    }, PREVIEW_TIMEOUT_MS);
+    changePreview(settings);
+}
+
+/**
+ * Shows the stored settings on the watch again.
+ * @returns {void}
+ */
+function endPreview() {
+    clearTimeout(previewTimer);
+    changePreview(null);
+}
+
+/**
+ * Sends the settings of the preview, or the stored ones, and refreshes what depends on the changed settings.
+ * @param {object|null} preview - The settings by message key, null for the stored ones.
+ * @returns {void}
+ */
+function changePreview(preview) {
     const previousSettings = config.getClaySettings().toJSON();
+    config.setPreview(preview);
+    const changedKeys = config.getChangedKeys(previousSettings, config.getClaySettings().toJSON());
+    if (changedKeys.length === 0) {
+        return;
+    }
+    if (changedKeys.some(config.isComplicationSetting)) {
+        complications.start();
+    }
+    const refreshWeather = changedKeys.some(config.isWeatherSetting);
+    sendLatestSettingsToWatch(createSettingsMessage(), () => {
+        if (refreshWeather) {
+            weather.getWeather();
+        }
+    });
+}
+
+/**
+ * Creates the message with the current settings. The watch doesn't store the ones of a preview.
+ * @returns {object}
+ */
+function createSettingsMessage() {
+    const message = Clay.prepareSettingsForAppMessage(
+        config.withoutPhoneOnlySettings(config.getClaySettings().toJSON())
+    );
+    return config.isPreview() ? {...message, SettingsPreview: 1} : message;
+}
+
+/**
+ * Stores the settings of the config page, sends them to the watch and refreshes what depends on them.
+ * @param {string} response - The settings as JSON, serialized by Clay.
+ * @returns {void}
+ */
+function applySettings(response) {
     // This also stores the settings in localStorage
     const settings = config.storeKeepingOthers(() => clay.getSettings(response, false));
     const settingsDictionary = Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settings));
+    clearTimeout(previewTimer);
+    config.setPreview(null);
+
+    complications.start();
+
     const clearWeather = config.consumeClearWeatherCacheRequest();
-    const changedKeys = config.getChangedKeys(previousSettings, config.getClaySettings().toJSON());
 
-    if (!onlyChanges || changedKeys.some(config.isComplicationSetting)) {
-        complications.start();
-    }
-
-    const refreshWeather = !onlyChanges || changedKeys.some(config.isWeatherSetting);
     sendLatestSettingsToWatch(settingsDictionary, function () {
         if (clearWeather) {
             logger.info("ClearWeatherCache flag detected, clearing weather data.");
             weather.clearWeatherData(() => weather.getWeather());
-        } else if (refreshWeather) {
+        } else {
             weather.getWeather();
         }
     });
@@ -123,7 +181,10 @@ function sendSettingsToWatch(settingsDictionary, onDone = () => {}) {
         'Error sending settings to Pebble!',
         function (received) {
             isSendingSettings = false;
-            Persistence.putJson(StorageKeys.SETTINGS_UNDELIVERED_KEY, !received);
+            // The watch may still show a preview at the next launch, if the phone couldn't end it
+            Persistence.putJson(
+                StorageKeys.SETTINGS_UNDELIVERED_KEY, !received || 'SettingsPreview' in settingsDictionary
+            );
             onDone();
             if (nextSettings) {
                 const {settingsDictionary: latestSettings, callbacks} = nextSettings;
@@ -188,12 +249,7 @@ function sendAllSettings(onDone = () => {}) {
         onDone();
         return;
     }
-    const settingsJson = config.getClaySettings().toJSON();
-    if (settingsJson) {
-        sendSettingsToWatch(Clay.prepareSettingsForAppMessage(config.withoutPhoneOnlySettings(settingsJson)), onDone);
-    } else {
-        onDone();
-    }
+    sendSettingsToWatch(createSettingsMessage(), onDone);
 }
 
 // Listen for when an AppMessage is received

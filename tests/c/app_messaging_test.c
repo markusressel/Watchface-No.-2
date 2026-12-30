@@ -87,6 +87,7 @@ uint32_t MESSAGE_KEY_DateFormat = 904;
 uint32_t MESSAGE_KEY_TimeFont = 906;
 uint32_t MESSAGE_KEY_ThemeContrast = 907;
 uint32_t MESSAGE_KEY_ThemeIntensity = 908;
+uint32_t MESSAGE_KEY_SettingsPreview = 909;
 uint32_t MESSAGE_KEY_TemperatureUnit = 905;
 
 #include "../../src/c/app_messaging/app_messaging.h"
@@ -525,6 +526,18 @@ void test_received_settings_are_saved_and_shown(void) {
     TEST_ASSERT_TRUE(clay_load_settings()->ShowSeconds);
 }
 
+void test_preview_is_shown_but_not_saved(void) {
+    clay_save_settings(clay_reset_to_default_settings(clay_get_settings()));
+    s_layout_reload_count = 0;
+    add_mock_int_tuple(MESSAGE_KEY_ShowSeconds, 1);
+    add_mock_int_tuple(MESSAGE_KEY_SettingsPreview, 1);
+    inbox_received_callback(NULL, NULL);
+    TEST_ASSERT_EQUAL_INT(1, s_layout_reload_count);
+    TEST_ASSERT_TRUE(s_test_settings.ShowSeconds);
+
+    TEST_ASSERT_FALSE(clay_load_settings()->ShowSeconds);
+}
+
 void test_inbox_fits_the_largest_message(void) {
     // All settings, or a forecast of 24 hours, need up to about 860 bytes
     app_messaging_initialize();
@@ -835,6 +848,7 @@ int main() {
     RUN_TEST(test_weather_data_does_not_use_the_heap);
     RUN_TEST(test_received_weather_is_drawn_and_marked_for_saving);
     RUN_TEST(test_received_settings_are_saved_and_shown);
+    RUN_TEST(test_preview_is_shown_but_not_saved);
     RUN_TEST(test_inbox_fits_the_largest_message);
     RUN_TEST(test_clear_message_removes_the_forecast);
     RUN_TEST(test_inbox_received_weather_does_not_clear_sync_pending);

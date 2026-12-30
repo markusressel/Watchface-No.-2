@@ -139,73 +139,159 @@ export default function (minified) {
     }
 
     /**
-     * Sends every change to index.js right away, which stores it and updates the watch. This needs a Pebble app that
-     * connects the page with index.js ("configmessage"). Without it, the settings are only sent with the button.
-     * @param {object} submitItem - The button that saves the settings and closes the page.
-     * @param {function(object): void} onSent - Called with the settings that index.js has received.
-     * @returns {{isLive: function(): boolean}}
+     * Asks what to do with the changes, as the page is about to be closed without saving them.
+     * @param {function(): void} onSave
+     * @param {function(): void} onDiscard
+     * @param {function(): void} onContinue
+     * @returns {void}
      */
-    function startLiveUpdates(submitItem, onSent) {
-        var isLive = false;
+    function askForUnsavedChanges(onSave, onDiscard, onContinue) {
+        var overlay = document.createElement('div');
+        overlay.style.cssText = 'position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; display: flex; ' +
+            'align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.7);';
+        var dialog = document.createElement('div');
+        dialog.setAttribute('role', 'alertdialog');
+        dialog.style.cssText = 'width: 80%; max-width: 20rem; padding: 1rem; border-radius: 0.25rem; ' +
+            'background: #484848; text-align: center;';
+        var question = document.createElement('p');
+        question.textContent = 'Save your changes?';
+        question.style.cssText = 'margin-bottom: 0.5rem;';
+        dialog.appendChild(question);
+
+        function addButton(label, isPrimary, onClick) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.className = isPrimary ? 'primary' : '';
+            button.style.cssText = 'display: block; width: 100%; margin: 0.75rem 0 0;';
+            button.addEventListener('click', function () {
+                document.body.removeChild(overlay);
+                onClick();
+            });
+            dialog.appendChild(button);
+        }
+
+        addButton('Save', true, onSave);
+        addButton('Discard', false, onDiscard);
+        addButton('Continue editing', false, onContinue);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+    }
+
+    /**
+     * Shows every change on the watch right away, but only until the page is closed: the settings are stored when they
+     * are saved with the button. This needs a Pebble app that connects the page with index.js ("configmessage").
+     * @param {object} submitItem - The button that saves the settings and closes the page.
+     * @returns {void}
+     */
+    function startPreview(submitItem) {
+        if (typeof Pebble === 'undefined' || typeof Pebble.sendMessage !== 'function' ||
+            typeof Pebble.addEventListener !== 'function') {
+            return;
+        }
+
+        // index.js ends the preview if it hears nothing for a while, because the app doesn't tell when the page is closed
+        var REPEAT_INTERVAL_MS = 2000;
+
+        var isConnected = false;
         var isSending = false;
-        var saveLabel = submitItem.get();
-        var deliveredSettings = JSON.stringify(clayConfig.serialize());
+        var isClosing = false;
+        var savedSettings = getSettings();
+        var shownSettings = savedSettings;
+        var hasHistoryEntry = false;
+
+        function getSettings() {
+            return JSON.stringify(clayConfig.serialize());
+        }
 
         function stop(error) {
-            isLive = false;
+            isConnected = false;
             isSending = false;
-            submitItem.set(saveLabel);
-            console.error('Changes are not sent right away: ' + error);
+            console.error('The watch does not show a preview: ' + error);
         }
 
         // One message at a time. Changes in the meantime are sent together afterwards.
-        function sendChanges() {
-            var settings = JSON.stringify(clayConfig.serialize());
-            if (!isLive || isSending || settings === deliveredSettings) {
+        function update(repeat) {
+            var settings = getSettings();
+            if (!isConnected || isSending || isClosing || (settings === shownSettings && !repeat)) {
                 return;
             }
             isSending = true;
-            Pebble.sendMessage('pkjs', {type: 'settings', settings: JSON.parse(settings)}).then(function (reply) {
+            var message = settings === savedSettings ? {type: 'endPreview'}
+                : {type: 'preview', settings: JSON.parse(settings)};
+            Pebble.sendMessage('pkjs', message).then(function (reply) {
                 if (!reply || !reply.ok) {
                     stop(reply && reply.error);
                     return;
                 }
                 isSending = false;
-                deliveredSettings = settings;
-                onSent(JSON.parse(settings));
-                sendChanges();
+                shownSettings = settings;
+                update(false);
             })['catch'](stop);
         }
 
-        if (typeof Pebble !== 'undefined' && typeof Pebble.sendMessage === 'function' &&
-            typeof Pebble.addEventListener === 'function') {
-            clayConfig.getAllItems().forEach(function (item) {
-                if (item.messageKey) {
-                    item.on('change', sendChanges);
-                }
-            });
-            // Also called if index.js was ready before
-            Pebble.addEventListener('ready', function (event) {
-                if (event.target !== 'pkjs') {
-                    return;
-                }
-                Pebble.sendMessage('pkjs', {type: 'hello'}).then(function (reply) {
-                    if (!reply || !reply.ok) {
-                        stop(reply && reply.error);
-                        return;
-                    }
-                    isLive = true;
-                    submitItem.set('Done');
-                    sendChanges();
-                })['catch'](stop);
-            });
+        // The back gesture of Android first goes back in the history of the page. With an additional entry, the page
+        // notices that and can ask. It has to be added after a tap, otherwise the browser skips it.
+        function addHistoryEntry() {
+            if (!hasHistoryEntry) {
+                hasHistoryEntry = true;
+                history.pushState({}, '');
+            }
         }
 
-        return {
-            isLive: function () {
-                return isLive;
+        function close() {
+            isClosing = true;
+            location.href = 'pebblejs://close#';
+        }
+
+        function discard() {
+            isClosing = true;
+            Pebble.sendMessage('pkjs', {type: 'endPreview'}).then(close, close);
+        }
+
+        window.addEventListener('popstate', function () {
+            hasHistoryEntry = false;
+            if (getSettings() === savedSettings) {
+                close();
+                return;
             }
-        };
+            askForUnsavedChanges(function () {
+                submitItem.$manipulatorTarget[0].click();
+            }, discard, addHistoryEntry);
+        });
+
+        clayConfig.getAllItems().forEach(function (item) {
+            if (item.messageKey) {
+                item.on('change', function () {
+                    if (getSettings() !== savedSettings) {
+                        addHistoryEntry();
+                    }
+                    update(false);
+                });
+            }
+        });
+
+        setInterval(function () {
+            // While the app is in the background, the watch shows the saved settings
+            if (!document.hidden && getSettings() !== savedSettings) {
+                update(true);
+            }
+        }, REPEAT_INTERVAL_MS);
+
+        // Also called if index.js was ready before
+        Pebble.addEventListener('ready', function (event) {
+            if (event.target !== 'pkjs') {
+                return;
+            }
+            Pebble.sendMessage('pkjs', {type: 'hello'}).then(function (reply) {
+                if (!reply || !reply.ok) {
+                    stop(reply && reply.error);
+                    return;
+                }
+                isConnected = true;
+                update(false);
+            })['catch'](stop);
+        });
     }
 
     clayConfig.on(clayConfig.EVENTS.AFTER_BUILD, function () {
@@ -238,22 +324,16 @@ export default function (minified) {
 
         var submitItem = clayConfig.getItemsByType('submit')[0];
         keepVisible(submitItem);
-        var liveUpdates = startLiveUpdates(submitItem, function (settings) {
-            // Otherwise every later change would clear the weather again
-            if (settings.ClearWeatherCache && settings.ClearWeatherCache.value) {
-                hiddenClearCacheToggle.set(false);
-            }
-        });
+        startPreview(submitItem);
 
         clearWeatherButton.on('click', function () {
             try {
                 // We set the hidden toggle to true. 
-                // When the settings are sent, index.js will see this and clear the cache.
+                // When the user clicks "Save", index.js will see this and clear the cache.
                 hiddenClearCacheToggle.set(true);
 
                 // Provide feedback to the user
-                alert(liveUpdates.isLive() ? "The weather is being loaded again."
-                    : "Cache will be cleared when you click 'Save Settings'.");
+                alert("Cache will be cleared when you click 'Save Settings'.");
 
                 // Optional: change button text to indicate it's queued
                 // clearWeatherButton.set("Cache will clear on Save");

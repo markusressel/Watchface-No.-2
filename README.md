@@ -122,7 +122,8 @@ Fine-tune the character style:
 * **Gap Spacing**: Configurable vertical and horizontal gaps between dots.
 
 ### Live Settings
-* Every change on the settings page shows on your watch **right away**, without saving. This needs version 2.0.0 or later of the Pebble app, older versions apply all changes when you save.
+* Every change on the settings page shows on your watch **right away** as a preview. **Save** keeps the changes, leaving the page without saving brings back your settings.
+* The preview needs version 2.0.0 or later of the Pebble app. With older versions, the watch changes when you save.
 
 ### Colors & Themes
 * **Light Theme**: Black dots on white background.

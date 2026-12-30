@@ -30,11 +30,47 @@ export const WidgetId = Object.freeze({
     StepsOrHeartrate: 8,
 })
 
+// The settings that the watch shows while the config page is open, by message key. Never stored.
+let previewSettings = null;
+
+/**
+ * Returns the current settings: the stored ones, with the changes of the preview if there is one.
+ * @returns {Settings}
+ */
 export function getClaySettings() {
     return new Settings(
-        loadSettingsFromPersistence(),
+        {...loadSettingsFromPersistence(), ...previewSettings},
         getWatchInfo().platform
     )
+}
+
+/**
+ * Starts, changes or ends the preview.
+ * @param {object|null} settings - The settings by message key, null to use the stored ones again.
+ * @returns {void}
+ */
+export function setPreview(settings) {
+    previewSettings = settings;
+}
+
+/**
+ * @returns {boolean} Whether the current settings are a preview.
+ */
+export function isPreview() {
+    return previewSettings !== null;
+}
+
+/**
+ * Converts the settings of the config page to the format in which they are stored.
+ * @param {object} claySettings - The settings, serialized by Clay: {key: {value: ...}}.
+ * @returns {object} The values by message key.
+ */
+export function flattenClaySettings(claySettings) {
+    const settings = {};
+    Object.keys(claySettings).forEach(key => {
+        settings[key] = claySettings[key].value;
+    });
+    return settings;
 }
 
 /**
