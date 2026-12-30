@@ -432,6 +432,12 @@ describe('index.js webviewclosed', () => {
         expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('platform:"emery"');
     });
 
+    test.each([[1, 'true'], [0, 'false']])('tells the config page about the clock of the watch: %p', (value, expected) => {
+        trigger('appmessage', {payload: {AppReady: 1, Is24hClock: value}});
+        trigger('showConfiguration', {});
+        expect(decodeURIComponent(Pebble.openURL.mock.calls[0][0])).toContain('is24hClock:' + expected);
+    });
+
     test('opens the config page without a watch', () => {
         Pebble.getActiveWatchInfo = () => null;
         trigger('ready', {});

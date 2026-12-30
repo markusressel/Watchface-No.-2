@@ -38,6 +38,7 @@ function runInWebview(source, items, Pebble, browser = {}) {
     const sandbox = {alert: jest.fn(), console: {error: jest.fn()}, ...(Pebble && {Pebble}), ...browser};
     const components = [];
     const clayConfig = {
+        meta: {userData: browser.userData},
         EVENTS: {AFTER_BUILD: 'AFTER_BUILD'},
         registerComponent: component => components.push(component.name),
         on: (event, callback) => callback(),
@@ -152,6 +153,12 @@ describe.each([['transpiled', false], ['transpiled and minified', true]])('custo
         expect(dependentItem.visible).toBe(false);
         item.change(value);
         expect(dependentItem.visible).toBe(true);
+    });
+
+    test.each([[true, false], [false, true]])('AM/PM with the 24-hour clock: %p, visible: %p', (is24hClock, visible) => {
+        const item = createItem(false);
+        runInWebview(source, {ShowAmPm: item}, undefined, {userData: {is24hClock}});
+        expect(item.visible).toBe(visible);
     });
 
     test('queues clearing the weather cache on click', () => {

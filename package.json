@@ -112,7 +112,8 @@
             "ThemeContrast",
             "ThemeIntensity",
             "SettingsPreview",
-            "PreviewLight"
+            "PreviewLight",
+            "Is24hClock"
         ],
         "projectType": "native",
         "resources": {

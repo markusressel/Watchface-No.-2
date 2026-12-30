@@ -18,6 +18,7 @@ Pebble.addEventListener('showConfiguration', function () {
     clay.meta.activeWatchInfo = config.getWatchInfo();
     config.applyPlatformDefaults(clay.config);
     addReadingOptions(clay.config, config.getClaySettings());
+    clay.meta.userData = {is24hClock: Persistence.getJson(StorageKeys.IS_24H_CLOCK_KEY) === true};
     Pebble.openURL(clay.generateUrl());
 });
 
@@ -292,6 +293,9 @@ Pebble.addEventListener('appmessage',
 
         logger.info('AppMessage received: ' + JSON.stringify(dict));
 
+        if ("Is24hClock" in dict) {
+            Persistence.putJson(StorageKeys.IS_24H_CLOCK_KEY, dict.Is24hClock === 1);
+        }
         if ("AppReady" in dict) {
             onAppReady();
         }

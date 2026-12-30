@@ -89,6 +89,7 @@ uint32_t MESSAGE_KEY_ThemeContrast = 907;
 uint32_t MESSAGE_KEY_ThemeIntensity = 908;
 uint32_t MESSAGE_KEY_SettingsPreview = 909;
 uint32_t MESSAGE_KEY_PreviewLight = 910;
+uint32_t MESSAGE_KEY_Is24hClock = 911;
 uint32_t MESSAGE_KEY_TemperatureUnit = 905;
 
 #include "../../src/c/app_messaging/app_messaging.h"
@@ -617,6 +618,7 @@ void test_failed_settings_request_is_retried_after_a_delay(void) {
     mock_timer_fire();
     TEST_ASSERT_EQUAL_INT(2, s_app_message_outbox_send_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_AppReady));
+    TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_Is24hClock));
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
 
     mock_outbox_complete(APP_MSG_OK);
@@ -743,7 +745,7 @@ void test_pending_requests_are_sent_once_on_reconnect(void) {
     app_messaging_request_weather();
     app_messaging_connection_changed(true);
     TEST_ASSERT_EQUAL_INT(1, s_app_message_outbox_send_count);
-    TEST_ASSERT_EQUAL_INT(3, s_mock_outbox_key_count);
+    TEST_ASSERT_EQUAL_INT(4, s_mock_outbox_key_count);
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestSettings));
     TEST_ASSERT_TRUE(mock_outbox_has_key(MESSAGE_KEY_RequestWeatherData));
 

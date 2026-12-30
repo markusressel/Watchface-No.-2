@@ -349,6 +349,10 @@ export default function (minified) {
         showOnlyFor('ShowWeekdayAbbreviation', 'true', [
             clayConfig.getItemByMessageKey('WeekdayAbbreviationUppercase')
         ]);
+        var amPmItem = clayConfig.getItemByMessageKey('ShowAmPm');
+        if (amPmItem && clayConfig.meta.userData && clayConfig.meta.userData.is24hClock) {
+            amPmItem.hide();
+        }
         showOnlyFor('ToggleDotAutoScale', 'false', [
             clayConfig.getItemByMessageKey('SliderDotScaleFactorPercent')
         ]);

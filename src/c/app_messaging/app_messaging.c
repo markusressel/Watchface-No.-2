@@ -100,6 +100,8 @@ static void send_pending_requests() {
 
     if (s_pending_requests & PHONE_REQUEST_APP_READY) {
         dict_write_uint8(iter, MESSAGE_KEY_AppReady, 1);
+        // The settings page only offers AM/PM for the 12-hour clock
+        dict_write_uint8(iter, MESSAGE_KEY_Is24hClock, clock_is_24h_style());
     }
     if (s_pending_requests & PHONE_REQUEST_SETTINGS) {
         dict_write_uint8(iter, MESSAGE_KEY_RequestSettings, 1);
